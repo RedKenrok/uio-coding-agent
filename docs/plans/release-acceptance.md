@@ -2,33 +2,22 @@
 
 The first public release is `v0.1.0`. Pushing a version tag runs the [release workflow](../technical/development.md#releases): it runs CI, publishes the archive, `SHA256SUMS` and `uio.rb` as a GitHub Release, checks the formula with Homebrew, updates the `RedKenrok/homebrew-tap` repository and opens a pull request with the version's upgrade fixture. Check each step from an account with repository access.
 
-### 1. Prepare GitHub
-
-- Set the `HOMEBREW_TAP_TOKEN` secret, which the [tap job](../technical/development.md#releases) needs.
-- Confirm which versions will receive security fixes after alpha and update the [security policy](../../SECURITY.md).
-
-**Accepted when:** the secret is set, and a security report can be filed privately from the repository page.
-
-### 2. Run CI
-
-Review the changes and push the source to `main` when explicitly authorised. The push runs `.github/workflows/ci.yml` on a `macos-26` runner: the test suite, race tests, vet, lint, the release smoke test, packaging, and `govulncheck` in a job of its own. Require every job to pass. This is also the first run of the sandbox attack tests on macOS 26. So far they ran only on macOS 27.2.1.
-
-**Accepted when:** the reviewed source has a passing remote run.
-
-### 3. Verify the published release candidate
+### 1. Verify the published release candidate
 
 The schema line starts at `store.FloorSchema` without alpha upgrade steps ([storage](../technical/storage.md)), so the first release's database is the oldest one that later versions upgrade.
 
-Push `v0.1.0-rc.1` first. Check that:
+`v0.1.0-rc.1` cannot run Maven with the default data folder, so the checks need a later candidate. Check that:
 
 - the prerelease holds one archive, `SHA256SUMS`, `uio.rb` and notes, and the tap is unchanged;
 - the notes describe what uio is and what this first version does, and explain how to back up and remove databases below schema 32, and point to the archive without offering Homebrew;
-- the archive passes `shasum -a 256 -c SHA256SUMS`, and `gh attestation verify` once the repository is public;
+- the archive passes `shasum -a 256 -c SHA256SUMS`, and `gh attestation verify`;
 - `uio --version --verbose` from the archive reports the tag's version and commit, on macOS 26 as well as on the newest macOS.
 
 Complete the clean-installation checks below on the candidate before publishing a final release.
 
-### 4. Exercise the candidate on clean installations
+### 2. Exercise the candidate on clean installations
+
+A scripted model already covered the offline part in a clean home folder: the trust question, `--no-tools`, continuing from a subfolder, redirected output, an interrupted and a killed run with recovery, parallel named conversations and unrelated files. What remains needs a real model, and waits for the release of oiu.
 
 Use real repositories and an appropriate account or API key. Confirm that help makes Bash's filesystem and network permissions clear, trust appears on the first tool-enabled message, and `--no-tools` executes nothing.
 
@@ -40,7 +29,7 @@ Also check that an unattended invocation never waits for the terminal and never 
 
 **Accepted when:** a clean installation completes the basic workflow and recovers an interrupted run without assistance. Record any failures as concrete fixes before declaring release acceptance complete.
 
-### 5. Publish v0.1.0
+### 3. Publish v0.1.0
 
 Before tagging the final version, check that the release candidate database opens in the final build. The README and the guides already describe uio as released, so a release candidate needs no Homebrew route: its testers install from the archive.
 
@@ -55,6 +44,6 @@ Also check the failure paths once: running the workflow by hand with the existin
 
 **Accepted when:** a new user can install the published release with Homebrew or from an archive, verify its checksum, run `uio --version --verbose` and `uio --help` without developer assistance, and remove it again by following the guide.
 
-### 6. Work after the release
+### 4. Work after the release
 
 Stop committing directly to `main`. Work on a branch, run the local checks, and merge finished work, so that CI runs once per merge.

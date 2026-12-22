@@ -157,7 +157,7 @@ func newSandboxedMode(t testing.TB, network NetworkMode, proxyPort int) sandboxe
 		t.Fatal(err)
 	}
 	space := sandboxed{t: t, project: project, home: home, executable: executable}
-	space.options = Options{WorkingDirectory: project, DataDirectory: filepath.Join(base, "data"), Run: "run", Executable: executable, Network: network, ProxyPort: proxyPort}
+	space.options = Options{WorkingDirectory: project, DataDirectory: filepath.Join(base, "Application Support", "uio"), Run: "run", Executable: executable, Network: network, ProxyPort: proxyPort}
 	space.policy = space.build(space.options)
 	return space
 }

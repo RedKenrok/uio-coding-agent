@@ -109,7 +109,8 @@ jobs:
   formula:
     needs: [resolve, publish]
     # The formula downloads the public release archive, which a private repository does not serve to Homebrew.
-    if: ${{ !failure() && !cancelled() && !github.event.repository.private }}
+    # A run by hand publishes nothing and checks the existing release. For a tag, the publish job must have succeeded: when GitHub finds no runner, the jobs before it end as cancelled, which !failure() lets through.
+    if: ${{ !failure() && !cancelled() && (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success') && !github.event.repository.private }}
     runs-on: macos-26
     env:
       TAG: ${{ needs.resolve.outputs.tag }}
@@ -134,7 +135,7 @@ jobs:
   tap:
     needs: [resolve, formula]
     # Homebrew users get final versions only.
-    if: ${{ !failure() && !cancelled() && needs.resolve.outputs.prerelease == 'false' && !github.event.repository.private }}
+    if: ${{ !cancelled() && needs.formula.result == 'success' && needs.resolve.outputs.prerelease == 'false' && !github.event.repository.private }}
     runs-on: ubuntu-24.04
     env:
       TAG: ${{ needs.resolve.outputs.tag }}
@@ -172,7 +173,7 @@ jobs:
 
   fixture:
     needs: [resolve, publish]
-    if: ${{ !failure() && !cancelled() && needs.resolve.outputs.prerelease == 'false' }}
+    if: ${{ !failure() && !cancelled() && (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success') && needs.resolve.outputs.prerelease == 'false' }}
     # The script builds and runs the released uio, which needs macOS.
     runs-on: macos-26
     permissions:

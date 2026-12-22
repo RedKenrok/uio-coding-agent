@@ -73,7 +73,7 @@ Static files also live in `completions/` of the archive. Completions stay offlin
 
 1. Run `uio doctor` and note the actual data and settings folders. They can differ from the defaults below. If you signed in with ChatGPT, sign out first, so OpenAI revokes the sign-in: `uio logout chatgpt`.
 2. Remove the program: `brew uninstall uio`, or delete the `uio` file you copied and the completion files you installed.
-3. [Back up](data-and-recovery.md#backups-and-restore) anything you need before deleting data. Delete the data folder. It holds the conversations, `chatgpt-host.json` and, when uio could not use the login Keychain, `credentials.json`: `~/Library/Application Support/uio`, or the folder `UIO_DATA_DIR` names.
+3. [Back up](data-and-recovery.md#backups-and-restore) anything you need before deleting data. Delete the data folder. It holds the conversations, `chatgpt-host.json` and, when uio could not use the login Keychain, `credentials.json`: `~/Library/Application Support/uio`, or the folder `UIO_DATA_DIR` names. Delete `~/Library/Caches/uio` too, which holds only links to the data folder.
 4. Delete the settings folder `~/.config/uio`, which holds your settings and global skills.
 
 Project files in `.agents/`, such as `.agents/uio.toml` and project skills, stay in each repository, because they belong to the project.

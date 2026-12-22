@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestToolchainCredentials protects the credentials that package managers keep next to their downloads: a command reads the packages and programs of each toolchain folder, but not its tokens, keys or private source code.
@@ -68,7 +69,19 @@ func TestJavaBuildVariables(t *testing.T) {
 	t.Setenv("MAVEN_OPTS", "-Xmx1g")
 	t.Setenv("GRADLE_USER_HOME", "/own")
 	space.rebuild(func(options *Options) { options.PassEnv = []string{"MAVEN_OPTS", "GRADLE_USER_HOME"} })
-	for _, want := range []string{"-Duser.home=" + space.policy.Home, "-Dmaven.repo.local.tail=" + filepath.Join(space.home, ".m2", "repository"), "-Dhttps.proxyPort=4321"} {
+	// The data folder has a space, as it has by default, and Maven would split the option there.
+	var link string
+	for _, field := range strings.Fields(value("MAVEN_OPTS")) {
+		if found, ok := strings.CutPrefix(field, "-Duser.home="); ok {
+			link = found
+		}
+	}
+	if target, err := filepath.EvalSymlinks(link); err != nil || target != space.policy.Home {
+		t.Errorf("Maven gets the home folder %q, %v", link, err)
+	}
+	space.expect("echo written > '"+link+"/file' && cat ~/file", true)
+	space.attack("rm '"+link+"'", "ln -s / '"+link+"-other'")
+	for _, want := range []string{"-Dmaven.repo.local.tail=" + filepath.Join(space.home, ".m2", "repository"), "-Dhttps.proxyPort=4321"} {
 		if !slices.Contains(strings.Fields(value("MAVEN_OPTS")), want) {
 			t.Errorf("%s is missing in %q", want, value("MAVEN_OPTS"))
 		}
@@ -79,5 +92,14 @@ func TestJavaBuildVariables(t *testing.T) {
 	space.rebuild(func(options *Options) { options.Network, options.ProxyPort, options.PassEnv = NetworkOff, 0, nil })
 	if strings.Contains(value("MAVEN_OPTS"), "proxy") || value("NODE_USE_ENV_PROXY") != "" {
 		t.Fatalf("environment without a proxy %v", space.policy.Env)
+	}
+	if leftovers := Leftovers(space.options.DataDirectory, []string{space.project}, time.Hour, time.Now()); len(leftovers) != 0 {
+		t.Errorf("leftovers of a project in use: %v", leftovers)
+	}
+	if err := Remove(ProjectFolder(space.options.DataDirectory, space.project)); err != nil {
+		t.Fatal(err)
+	}
+	if leftovers := Leftovers(space.options.DataDirectory, []string{space.project}, time.Hour, time.Now()); !slices.Equal(leftovers, []string{link}) {
+		t.Errorf("leftovers %v, want the link %s", leftovers, link)
 	}
 }

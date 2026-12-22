@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -392,7 +393,7 @@ func ProjectFolder(dataDirectory, root string) string {
 	return filepath.Join(dataDirectory, "sandbox", hex.EncodeToString(digest[:8]))
 }
 
-// Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary folder of a run older than the longest a run may last, which a run that crashed left behind, and the copies of changed protected paths that a run kept for the user, after the same time.
+// Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary folder of a run older than the longest a run may last, which a run that crashed left behind, and the copies of changed protected paths that a run kept for the user, after the same time. A link to a private home that an earlier cleanup removed is listed too.
 func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.Duration, now time.Time) []string {
 	used := map[string]bool{}
 	for _, directory := range workDirectories {
@@ -409,7 +410,7 @@ func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.D
 	}
 	base := filepath.Join(dataDirectory, "sandbox")
 	projects, _ := os.ReadDir(base)
-	var leftovers []string
+	leftovers := unusedHomeLinks(dataDirectory)
 	for _, project := range projects {
 		folder := filepath.Join(base, project.Name())
 		if !used[folder] {
@@ -621,7 +622,7 @@ func javaBuildVariables(variables []string, policy Policy, home string) []string
 	if info, err := os.Stat(filepath.Join(caches, "modules-2")); err == nil && info.IsDir() && passed("GRADLE_RO_DEP_CACHE") < 0 {
 		variables = append(variables, "GRADLE_RO_DEP_CACHE="+caches)
 	}
-	settings := []string{"-Duser.home=" + policy.Home}
+	settings := []string{"-Duser.home=" + pathWithoutSpace(home, policy.Home)}
 	repository := filepath.Join(home, ".m2", "repository")
 	if info, err := os.Stat(repository); err == nil && info.IsDir() {
 		settings = append(settings, "-Dmaven.repo.local.tail="+repository)
@@ -638,6 +639,56 @@ func javaBuildVariables(variables []string, policy Policy, home string) []string
 		return variables
 	}
 	return append(variables, "MAVEN_OPTS="+options)
+}
+
+// homeLinks is the folder of the links that pathWithoutSpace makes, below the user's home folder. Commands cannot write there.
+const homeLinks = "Library/Caches/uio/homes"
+
+// pathWithoutSpace returns another path to a private home whose own path has a space, as below ~/Library/Application Support, for tools that split their options at spaces: a link in the user's cache folder. It returns the path itself when that has no space, or when the link cannot be made.
+func pathWithoutSpace(home, privateHome string) string {
+	if home == "" || !strings.ContainsAny(privateHome, " \t") {
+		return privateHome
+	}
+	digest := sha256.Sum256([]byte(privateHome))
+	link := filepath.Join(home, homeLinks, hex.EncodeToString(digest[:8]))
+	if target, err := os.Readlink(link); err == nil && target == privateHome {
+		return link
+	}
+	if os.MkdirAll(filepath.Dir(link), 0o700) != nil {
+		return privateHome
+	}
+	if err := os.Symlink(privateHome, link); err != nil {
+		// Another run in the project can have made the same link in the meantime.
+		if target, err := os.Readlink(link); err != nil || target != privateHome {
+			return privateHome
+		}
+	}
+	return link
+}
+
+// unusedHomeLinks lists the links of pathWithoutSpace to private homes in this data folder that no longer exist.
+func unusedHomeLinks(dataDirectory string) []string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	if resolved, err := filepath.EvalSymlinks(dataDirectory); err == nil {
+		dataDirectory = resolved
+	}
+	folder := filepath.Join(home, homeLinks)
+	entries, _ := os.ReadDir(folder)
+	var unused []string
+	for _, entry := range entries {
+		link := filepath.Join(folder, entry.Name())
+		target, err := os.Readlink(link)
+		if err != nil || !pathWithin(target, dataDirectory) {
+			continue
+		}
+		if _, err = os.Stat(target); errors.Is(err, os.ErrNotExist) {
+			unused = append(unused, link)
+		}
+	}
+	return unused
 }
 
 // collectReadablePaths gathers every folder that a sandboxed command may read: system paths, toolchain folders below home, environment-selected Cargo/Rustup/Java folders, any Go root on PATH, Go module downloads, the uio binary and links, and explicit sandbox.read_paths.
