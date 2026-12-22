@@ -1,0 +1,214 @@
+#
+Read
+able
+answ
+er
+
+##
+Deta
+ils
+
+Ordi
+nary
+bold
+,
+ital
+ic,
+remo
+ved
+and
+a  b
+&amp
+;
+with
+&
+enti
+ties
+.
+
+- Fi
+  rs
+  t
+  it
+  em
+  wr
+  ap
+  s
+  be
+  ne
+  at
+  h
+  it
+  s
+  pr
+  os
+  e
+  wh
+  en
+  th
+  e
+  te
+  rm
+  in
+  al
+  ge
+  ts
+  na
+  rr
+  ow
+  .
+ - [
+   x
+   ]
+   N
+   e
+   s
+   t
+   e
+   d
+   t
+   a
+   s
+   k
+ - [
+   ]
+   O
+   p
+   e
+   n
+   t
+   a
+   s
+   k
+
+
+3. T
+   h
+   i
+   r
+   d
+4. F
+   o
+   u
+   r
+   t
+   h
+
+> A
+> qu
+> ot
+> ed
+> pa
+> ra
+> gr
+> ap
+> h
+> wi
+> th
+> a
+> re
+> ad
+> ab
+> le
+> de
+> st
+> in
+> at
+> io
+> n
+> do
+> cs
+> (h
+> tt
+> ps
+> :/
+> /e
+> xa
+> mp
+> le
+> .t
+> es
+> t/
+> do
+> cs
+> ).
+
+diag
+ram
+(htt
+ps:/
+/exa
+mple
+.tes
+t/im
+age.
+png)
+
+http
+s://
+exam
+ple.
+test
+
+go
+	fmt.Println("keep  spaces and **markers**")
+
+indented code
+
+----
+
+Name
+  :
+  界
+Valu
+  e:
+  En
+  ti
+  re
+  ce
+  ll
+  re
+  ma
+  in
+  s
+  vi
+  si
+  bl
+  e
+
+Name
+  :
+  Pl
+  ai
+  n
+Valu
+  e:
+  A
+  se
+  co
+  nd
+  va
+  lu
+  e
+
+
+<div
+>Raw
+HTML
+stay
+s
+visi
+ble<
+/div
+>
+
+
+Unfi
+nish
+ed
+**em
+phas
+is
+and
+[lin
+k

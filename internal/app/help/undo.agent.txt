@@ -1,0 +1,4 @@
+uio undo --dry-run [--run RUN_ID] [--json] [-- PATH...]
+
+Preview undo for a completed run of this conversation. Paths are literal and
+relative to the project root. Only the user can restore files.

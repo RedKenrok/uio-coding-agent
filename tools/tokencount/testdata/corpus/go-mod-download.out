@@ -1,0 +1,100 @@
+# get https://proxy.golang.org/gopkg.in/yaml.v3/@v/v3.0.1.mod
+# get https://proxy.golang.org/golang.org/x/sync/@v/v0.15.0.mod
+# get https://proxy.golang.org/golang.org/x/mod/@v/v0.25.0.mod
+# get https://proxy.golang.org/golang.org/x/tools/@v/v0.33.0.mod
+# get https://proxy.golang.org/golang.org/x/tools/@v/v0.33.0.mod: 200 OK (0.126s)
+# get https://proxy.golang.org/golang.org/x/sync/@v/v0.15.0.mod: 200 OK (0.126s)
+# get https://proxy.golang.org/gopkg.in/yaml.v3/@v/v3.0.1.mod: 200 OK (0.126s)
+# get https://proxy.golang.org/gopkg.in/check.v1/@v/v0.0.0-20161208181325-20d25e280405.mod
+# get https://proxy.golang.org/golang.org/x/mod/@v/v0.25.0.mod: 200 OK (0.131s)
+# get https://proxy.golang.org/gopkg.in/check.v1/@v/v0.0.0-20161208181325-20d25e280405.mod: 200 OK (0.022s)
+# get https://proxy.golang.org/golang.org/x/telemetry/@v/v0.0.0-20240521205824-bda55230c457.info
+# get https://proxy.golang.org/golang.org/x/tools/@v/v0.33.0.info
+# get https://proxy.golang.org/golang.org/x/net/@v/v0.40.0.info
+# get https://proxy.golang.org/github.com/google/go-cmp/@v/v0.6.0.info
+# get https://proxy.golang.org/golang.org/x/sync/@v/v0.15.0.info
+# get https://proxy.golang.org/golang.org/x/sys/@v/v0.33.0.info
+# get https://proxy.golang.org/github.com/yuin/goldmark/@v/v1.4.13.info
+# get https://proxy.golang.org/golang.org/x/mod/@v/v0.25.0.info
+# get https://proxy.golang.org/golang.org/x/tools/@v/v0.33.0.info: 200 OK (0.030s)
+# get https://proxy.golang.org/golang.org/x/mod/@v/v0.25.0.info: 200 OK (0.030s)
+# get https://proxy.golang.org/golang.org/x/telemetry/@v/v0.0.0-20240521205824-bda55230c457.info: 200 OK (0.030s)
+# get https://proxy.golang.org/github.com/google/go-cmp/@v/v0.6.0.info: 200 OK (0.030s)
+# get https://proxy.golang.org/golang.org/x/net/@v/v0.40.0.info: 200 OK (0.030s)
+# get https://proxy.golang.org/github.com/yuin/goldmark/@v/v1.4.13.info: 200 OK (0.030s)
+# get https://proxy.golang.org/golang.org/x/sync/@v/v0.15.0.info: 200 OK (0.030s)
+# get https://proxy.golang.org/golang.org/x/sys/@v/v0.33.0.info: 200 OK (0.030s)
+# get https://proxy.golang.org/gopkg.in/check.v1/@v/v0.0.0-20161208181325-20d25e280405.info
+# get https://proxy.golang.org/gopkg.in/yaml.v3/@v/v3.0.1.info
+# get https://proxy.golang.org/golang.org/x/net/@v/v0.40.0.mod
+# get https://proxy.golang.org/golang.org/x/telemetry/@v/v0.0.0-20240521205824-bda55230c457.mod
+# get https://proxy.golang.org/github.com/yuin/goldmark/@v/v1.4.13.mod
+# get https://proxy.golang.org/github.com/google/go-cmp/@v/v0.6.0.mod
+# get https://proxy.golang.org/golang.org/x/sys/@v/v0.33.0.mod
+# get https://proxy.golang.org/golang.org/x/sys/@v/v0.33.0.mod: 200 OK (0.027s)
+# get https://proxy.golang.org/github.com/google/go-cmp/@v/v0.6.0.mod: 200 OK (0.027s)
+# get https://proxy.golang.org/github.com/yuin/goldmark/@v/v1.4.13.mod: 200 OK (0.027s)
+# get https://proxy.golang.org/gopkg.in/check.v1/@v/v0.0.0-20161208181325-20d25e280405.info: 200 OK (0.028s)
+# get https://proxy.golang.org/gopkg.in/yaml.v3/@v/v3.0.1.info: 200 OK (0.028s)
+# get https://proxy.golang.org/golang.org/x/net/@v/v0.40.0.mod: 200 OK (0.028s)
+# get https://proxy.golang.org/golang.org/x/telemetry/@v/v0.0.0-20240521205824-bda55230c457.mod: 200 OK (0.027s)
+# get https://proxy.golang.org/sumdb/sum.golang.org/supported
+# get https://proxy.golang.org/sumdb/sum.golang.org/supported: 404 Not Found (0.041s)
+# get https://sum.golang.org/tile/8/3/000.p/4
+# get https://sum.golang.org/tile/8/1/x001/056.p/8
+# get https://sum.golang.org/tile/8/0/x270/344.p/245
+# get https://sum.golang.org/tile/8/2/004.p/32
+# get https://sum.golang.org/tile/8/3/000.p/4: 200 OK (0.089s)
+# get https://sum.golang.org/tile/8/0/x270/344.p/245: 200 OK (0.089s)
+# get https://sum.golang.org/tile/8/1/x001/056.p/8: 200 OK (0.090s)
+# get https://sum.golang.org/tile/8/2/004.p/32: 200 OK (0.090s)
+# get https://sum.golang.org/lookup/golang.org/x/sys@v0.33.0
+# get https://sum.golang.org/lookup/github.com/yuin/goldmark@v1.4.13
+# get https://sum.golang.org/lookup/golang.org/x/telemetry@v0.0.0-20240521205824-bda55230c457
+# get https://sum.golang.org/lookup/golang.org/x/net@v0.40.0
+# get https://sum.golang.org/lookup/github.com/yuin/goldmark@v1.4.13: 200 OK (0.020s)
+# get https://sum.golang.org/lookup/golang.org/x/telemetry@v0.0.0-20240521205824-bda55230c457: 200 OK (0.020s)
+# get https://sum.golang.org/lookup/golang.org/x/sys@v0.33.0: 200 OK (0.020s)
+# get https://sum.golang.org/tile/8/0/x270/340
+# get https://sum.golang.org/tile/8/0/x044/462
+# get https://sum.golang.org/tile/8/2/000
+# get https://sum.golang.org/tile/8/2/002
+# get https://sum.golang.org/tile/8/1/173
+# get https://sum.golang.org/tile/8/0/x144/091
+# get https://sum.golang.org/tile/8/1/562
+# get https://sum.golang.org/lookup/golang.org/x/net@v0.40.0: 200 OK (0.022s)
+# get https://sum.golang.org/tile/8/0/x144/125
+# get https://sum.golang.org/tile/8/0/x044/462: 200 OK (0.022s)
+# get https://sum.golang.org/tile/8/0/x270/340: 200 OK (0.028s)
+# get https://sum.golang.org/tile/8/0/x144/125: 200 OK (0.028s)
+# get https://sum.golang.org/tile/8/0/x101/273
+# get https://sum.golang.org/tile/8/2/001
+# get https://sum.golang.org/tile/8/1/395
+# get https://sum.golang.org/tile/8/0/x144/091: 200 OK (0.036s)
+# get https://sum.golang.org/tile/8/2/002: 200 OK (0.040s)
+# get https://sum.golang.org/tile/8/1/562: 200 OK (0.045s)
+# get https://sum.golang.org/tile/8/2/000: 200 OK (0.049s)
+# get https://sum.golang.org/tile/8/1/173: 200 OK (0.056s)
+# get https://sum.golang.org/tile/8/2/001: 200 OK (0.043s)
+# get https://sum.golang.org/tile/8/1/395: 200 OK (0.043s)
+# get https://sum.golang.org/tile/8/0/x101/273: 200 OK (0.046s)
+# get https://proxy.golang.org/golang.org/x/net/@v/v0.40.0.zip
+# get https://proxy.golang.org/golang.org/x/tools/@v/v0.33.0.zip
+# get https://proxy.golang.org/golang.org/x/mod/@v/v0.25.0.zip
+# get https://proxy.golang.org/golang.org/x/sync/@v/v0.15.0.zip
+# get https://proxy.golang.org/golang.org/x/sys/@v/v0.33.0.zip
+# get https://proxy.golang.org/github.com/yuin/goldmark/@v/v1.4.13.zip
+# get https://proxy.golang.org/golang.org/x/telemetry/@v/v0.0.0-20240521205824-bda55230c457.zip
+# get https://proxy.golang.org/github.com/google/go-cmp/@v/v0.6.0.zip
+# get https://proxy.golang.org/golang.org/x/mod/@v/v0.25.0.zip: 200 OK (0.028s)
+# get https://proxy.golang.org/github.com/yuin/goldmark/@v/v1.4.13.zip: 200 OK (0.034s)
+# get https://proxy.golang.org/github.com/google/go-cmp/@v/v0.6.0.zip: 200 OK (0.045s)
+# get https://proxy.golang.org/golang.org/x/telemetry/@v/v0.0.0-20240521205824-bda55230c457.zip: 200 OK (0.056s)
+# get https://proxy.golang.org/golang.org/x/sync/@v/v0.15.0.zip: 200 OK (0.066s)
+# get https://proxy.golang.org/golang.org/x/tools/@v/v0.33.0.zip: 200 OK (0.070s)
+# get https://proxy.golang.org/golang.org/x/net/@v/v0.40.0.zip: 200 OK (0.070s)
+# get https://proxy.golang.org/gopkg.in/check.v1/@v/v0.0.0-20161208181325-20d25e280405.zip
+# get https://proxy.golang.org/golang.org/x/sys/@v/v0.33.0.zip: 200 OK (0.152s)
+# get https://proxy.golang.org/gopkg.in/yaml.v3/@v/v3.0.1.zip
+# get https://proxy.golang.org/gopkg.in/check.v1/@v/v0.0.0-20161208181325-20d25e280405.zip: 200 OK (0.192s)
+# get https://proxy.golang.org/gopkg.in/yaml.v3/@v/v3.0.1.zip: 200 OK (0.171s)

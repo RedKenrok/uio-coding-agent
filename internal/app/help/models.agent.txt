@@ -1,0 +1,4 @@
+uio models [PROVIDER] [--json]
+
+List available models and their effort levels, to choose --model and --effort
+for a subagent.

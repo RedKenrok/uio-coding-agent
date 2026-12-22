@@ -1,0 +1,34 @@
+# Build products and local experiment output can be regenerated.
+/bin/
+/dist/
+/temp/
+/uio
+*.test
+
+# Personal Claude Code settings stay on each machine.
+.claude/settings.local.json
+
+# Credentials stay local; example environment files can be shared.
+.env
+.env.*
+!.env.example
+!.env.sample
+credentials.json
+
+# Runtime databases contain conversations; named upgrade fixtures remain tracked.
+uio.db
+uio.db-wal
+uio.db-shm
+uio.db-journal
+
+# Coverage and profiling output is generated during local checks.
+coverage.out
+coverage.html
+*.prof
+
+# Operating system metadata and editor backups are machine specific.
+.DS_Store
+._*
+*.swp
+*.swo
+*~

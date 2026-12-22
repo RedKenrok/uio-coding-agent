@@ -1,0 +1,8 @@
+uio last [-c REF] [--run RUN_ID] [--json]
+
+Print only the last successful prompt's answer, as for redirected output.
+A newer unfinished or unsuccessful prompt causes a warning on stderr.
+Use --run with an ID or unique prefix from uio history --runs to select an
+exact answer. With --schema the answer is the accepted compact JSON value.
+
+  uio last > design.md

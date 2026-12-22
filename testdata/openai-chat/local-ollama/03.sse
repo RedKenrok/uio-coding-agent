@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-719","object":"chat.completion.chunk","created":1791105664,"model":"uio-qwen3-0.6b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":"\u003cthink\u003e\n\n\u003c/think\u003e\n\nThe returned output is \"hello\"."},"finish_reason":"stop"}]}
+
+data: {"id":"chatcmpl-719","object":"chat.completion.chunk","created":1791105664,"model":"uio-qwen3-0.6b","system_fingerprint":"fp_ollama","choices":[],"usage":{"prompt_tokens":236,"completion_tokens":12,"total_tokens":248}}
+
+data: [DONE]
+

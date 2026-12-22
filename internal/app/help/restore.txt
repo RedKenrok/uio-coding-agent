@@ -1,0 +1,4 @@
+uio restore ID [NAME] [--json]
+
+Restore a deleted conversation before cleanup purges it. NAME renames it; an
+empty NAME ('') restores it without a name.

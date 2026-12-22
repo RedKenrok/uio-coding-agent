@@ -1,0 +1,254 @@
+# Bash tool
+
+The model has one tool, `bash`. A conversation freezes the declaration of this tool with its first message. The frozen declaration includes the command list limit of that run (`tools.max_parallel_commands`, default 8). The neutral declaration is below. Each protocol wraps it in its own tool format.
+
+```json
+[{"name":"bash","description":"Run Bash in the pinned working directory. Up to 8 commands run at the same time, each in a fresh process; join dependent steps with && in one command. Separate calls run in order. timeout_seconds overrides the configured default (60 seconds unless changed) per command, including for longer commands; null uses that default. The overall run deadline still applies. Long output may be minified, and its label then says so; verbatim: true returns every command's output unchanged, for example before matching its text with patch or sed. Results of commands listed as still running arrive automatically later; do not rerun or poll them.","parameters":{"type":"object","properties":{"commands":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":8},"timeout_seconds":{"type":["integer","null"],"minimum":1},"verbatim":{"type":["boolean","null"]}},"required":["commands","timeout_seconds","verbatim"],"additionalProperties":false}}]
+```
+
+This is tool schema version 3. A conversation that was frozen with another schema is refused. The error asks you to start a new conversation (`uio clear`).
+
+Commands find [`apply_patch`](apply-patch.md) on `PATH`. This is a patch command built into uio. `UIO_EDIT_FORMAT` names the edit format of the model of the run. The first message names the format in the list of available commands. It also explains the edit format of the model in one line.
+
+## Arguments
+
+| Argument | Meaning |
+| --- | --- |
+| `commands` | One or more non-empty command strings. |
+| `timeout_seconds` | A positive timeout for each command, or null for `tools.timeout_seconds`. The run deadline still applies. |
+| `verbatim` | `true` returns the output of every command of the call unchanged. Null or `false` lets uio [minify](#minified-output) output that the model will not edit. |
+
+Each command in `commands` runs as `bash -c` in its own supervised process group. All commands of one call run at the same time. Steps that depend on each other belong in one command, joined with `&&`. Several calls in one model turn run one after another. The next call starts when every command of the previous call has finished.
+
+### Other forms of `commands`
+
+Small models often send `commands` in other forms. Refusing them would cost a step without teaching the model the array. So uio accepts these forms:
+
+- A string that encodes a JSON array of strings, such as `"[\"pwd\",\"ls\"]"`, is read as that array.
+- A string that starts with `["` but does not decode is broken JSON. uio refuses it.
+- Any other string is one command. So `{"commands":"cd sub && ls"}` runs `cd sub && ls`.
+
+A heredoc can be split over several entries, one line each. uio joins these entries back into one command. For example, `["apply_patch <<'EOF'", "*** Begin Patch", ..., "EOF"]` runs as one `apply_patch` command with the patch as its input. uio joins the entries from the one that opens a heredoc up to the first later entry that closes it. When no later entry closes it, the entries run as sent.
+
+### Calls that run nothing
+
+A call whose arguments do not match the schema runs nothing. The run continues with the next request. These cases are covered:
+
+- a field of the wrong JSON type, such as `commands` sent as a number
+- an unknown field
+- an empty list
+- an empty command
+- a `timeout_seconds` that is not positive
+- a call to a tool other than `bash` or `apply_patch`
+
+The result has status `not_run`, exit code 0 and a text. The text names the problem and repeats the expected shape. For example: `Invalid bash arguments: commands holds a JSON number, but it must be an array of non-empty strings. Nothing ran. Send a JSON object such as {"commands":["first command","second command"],"timeout_seconds":null,"verbatim":null}.`
+
+Other cases have their own results:
+
+- A call to another tool gets `Unknown tool "NAME". Nothing ran. The only tool is bash.`
+- A call to a tool named `apply_patch` or `applypatch` runs as Bash instead. Models that were trained with such a tool call it even when it is not declared.
+  - Arguments with `commands` run as a Bash call.
+  - A patch given as a JSON string, or as a string field of an object (such as `{"patch": "..."}` or `{"command": "..."}`), runs as `apply_patch` with the patch on stdin. Next to the patch, the object may only hold `timeout_seconds` and `verbatim`.
+  - `timeout_seconds` and `verbatim` may be text, such as `"30"` or `"false"`. The tool is not declared, so a model server does not know their types.
+- Arguments that are not valid JSON at all are a malformed provider response. They fail the request.
+- A list longer than the `tools.max_parallel_commands` of the run runs nothing. Its result has status `not_run` and the text `Refused: N commands exceed tools.max_parallel_commands (M). Nothing ran; send at most M commands per call.`
+
+Each model request counts as a step. So `limits.max_steps` and the token budget bound how often a model can retry a call that ran nothing.
+
+### Revoked tool access
+
+Tool access can be revoked with `--no-tools` or `tools.enabled = false`. The tool then stays declared. uio answers every call before it checks the arguments. The result has status `not_run` and one of these texts:
+
+- `Tool access is revoked for this turn; the command was not run.`
+- `Tool access is revoked for this turn; the commands were not run.` (for a list of several commands)
+
+Nothing starts. The run continues with the next request.
+
+### Failures and stops
+
+A non-zero exit does not stop the other commands. These events stop every running command:
+
+- an interruption
+- the run deadline
+- the token budget
+
+A command that cannot run at all stops the others and ends the run, as a single command does.
+
+Two events stop only the command that caused them:
+
+- The command reaches its timeout.
+- The command prints more than the total output limit.
+
+The result of such a command has the status `timed_out` or `output_limit`. Its exit code is 124, which is what the `timeout` command reports for a command that it stopped. The result holds the output that the command printed until then. The run continues. The label says what happened, such as `(stopped at its timeout after 60.0 s, output so far)`.
+
+When the run reaches its deadline, uio stops every command that still runs. The result of such a command has the status `deadline` and the exit code `null`, because the command has no exit status of its own. The result holds the output that the command printed and the time it ran. The label says `(stopped at the run deadline after 3.0 s, output so far)`. The run then ends.
+
+A command that a signal killed has the exit code 128 plus the signal number, as a shell reports it. Its label names the signal, such as `(exit 137, killed by SIGKILL, 0.3 s)`.
+
+## Results
+
+The output of each command has a label with three parts:
+
+- its position (only when the call lists several commands)
+- the first line of the command, cut to about 60 characters
+- its outcome
+
+```text
+$ [2/3] go test ./internal/... (exit 1, 4.2 s)
+<output, at most tools.output_tokens>
+$ [1/3] ls -R (exit 0, 0.1 s)
+<output>
+```
+
+Outputs appear in the order in which the commands finished. These labels mark commands without a normal end:
+
+- `(interrupted, outcome unknown)` for a command whose run ended before it finished
+- `(not run)` for a command that never started
+
+`tools.output_tokens` bounds the output of each command, not of the call.
+
+### When a call returns
+
+The last call of a turn waits up to 5 seconds for all of its commands to finish before returning early; earlier calls wait for every command to finish. When a command is still running after the 5-second grace window, the early result lists the other commands under `Still running; their results arrive automatically before a later request. Do not run them again or poll for them:`. Before each later request, uio sends the outputs that finished since then as one note. The note starts with `Results of commands that were still running when call <provider call ID> returned:`. Their labelled outputs follow.
+
+The note is placed in one of two ways:
+
+- When the note goes out in the same request as the tool results it follows, it ends the last of those tool results, after a blank line.
+- Otherwise, uio adds a `bash` call of its own to the conversation, with an empty command list and the ID `uio_late_` followed by 12 hexadecimal characters. The note is the result of that call. An example is a model that answered while commands still ran.
+
+So command output always reaches the model as a tool result, never as the user's own words. On Chat Completions, a note with images or PDFs also becomes such a call, because a tool message holds text only. Its files follow in a user message that names the call. When the model answers while commands still run, uio waits for them. It appends their results and asks the model again. So a run never ends with results that the model has not seen.
+
+### Result wire format and stored fields
+
+The model receives each tool result as plain text: the labelled command output itself, without wrapping it in JSON. This avoids double-escaping newlines, tabs and quotes, and makes exact lines easy to copy into `apply_patch`. The structured fields (`status`, `exit_code`, `bytes` and `duration_ms`) remain stored in the `tool_result` event and visible in `uio history --events --json`.
+
+| Field | Value |
+| --- | --- |
+| `status` | `unknown` when the outcome of a delivered command is unknown. `not_run` when no delivered command ran. `completed` otherwise. |
+| `exit_code` | The first non-zero exit among the delivered commands. |
+| `bytes` | The sum of the output sizes of the delivered commands. |
+| `duration_ms` | The longest duration among the delivered commands. |
+
+### Images
+
+Output that contains a NUL byte is binary. uio never cleans binary output into text. It looks for whole PNG, JPEG, GIF and WebP images and for PDFs in the output. It also looks for PDFs in output that contains `%PDF-`, because a PDF can be written without NUL bytes. uio keeps a whole copy of the output for this search. It drops the copy after 256 KiB of text without a NUL byte or `%PDF-`, so a long text output keeps only its start and end in memory.
+
+Each image format states where an image ends. A PDF ends with its last `%%EOF` before the next PDF. So text before, between and after the files keeps its place. Each file becomes one line of text.
+
+| Output | Model reads that kind of file | Text in the result |
+| --- | --- | --- |
+| Whole images of at most 20 MiB and 8000 pixels per side, with or without text around them | yes | `[image: PNG 800x600, 120 KiB, shown after the text of this result]` in place of each image (`[image 1: ...]`, `[image 2: ...]` when there are several), and the images. A shrunk image adds its original size: `[image: JPEG 2576x1449, 91 KiB, shrunk from 5120x2880, shown after the text of this result]` |
+| An image that is too large | yes | `[image: PNG 9000x600, 6 MiB, not shown: REASON]`, with a `magick` command that shrinks it |
+| Whole PDFs of at most 100 pages and 20 MiB | yes | `[pdf: 12 pages, 1.4 MiB, shown after the text of this result]`, and the documents. They are named `output-1.pdf`, `output-2.pdf` and so on, by their place in the output |
+| A PDF that is too large or encrypted | yes | `[pdf: 140 pages, 9.1 MiB, not shown: REASON]`, with a `pdftotext` or `qpdf` command |
+| Whole images | no | `[image: PNG 800x600, 120 KiB, not shown: this model does not read images]` |
+| Whole PDFs | no | `[pdf: 3 pages, 212 KiB, not shown: this model does not read PDFs; print the text with: pdftotext FILE -]` |
+| Files together with other binary data, such as a cut or animated image | either | `[binary output, N bytes, not shown: it holds whole files and other binary data. ...]` |
+| Files after more than 256 KiB of text | yes | `[binary output, N bytes, not shown: images and PDFs reach you only when at most 256 KiB of text comes before them. ...]` |
+| Binary output of more than 20 MiB | yes | `[binary output, N bytes, not shown: images and PDFs reach you only in output of at most 20 MiB. ...]` |
+| Other binary data | yes | `[binary output, N bytes, not shown: only whole PNG, JPEG, GIF and WebP still images reach you as images; convert others with: magick 'FILE[0]' png:-]`, with "and PDFs" for a model that reads both, or `only whole PDFs reach you as files` for a model that reads only PDFs |
+| Other binary data | no | `[binary output, N bytes, not shown]` |
+
+#### Which models read files
+
+- A model reads images when its record sets `image_input = "supported"` ([settings](settings.md#additional-setting-leaves)).
+- A model reads PDFs when its record sets `pdf_input = "supported"`.
+
+uio recognises an image by its bytes, so any command that prints one works. Examples are `cat shot.png`, `cat before.png after.png`, `for f in *.png; do echo "$f"; cat "$f"; done`, `curl -s https://example.com/chart.png` and `magick diagram.svg png:-`.
+
+The first message gives the model one of three hints, by what the model reads: "To see image files, print them with cat.", "To see PDF files, print them with cat." or "To see image or PDF files, print them with cat." The notes in the table name the formats when a model prints another one.
+
+#### Where files appear in the request
+
+The files of a call follow its text, in the order of their commands. Their place depends on the protocol:
+
+- **Responses:** inside the `function_call_output`, as `input_image` and `input_file` parts.
+- **Anthropic Messages:** inside the `tool_result`, as `image` and `document` blocks.
+- **Chat Completions:** Tool messages carry text only. So the files go in a user message after the last tool message of the turn, as `image_url` and `file` parts. This message starts with `Files printed by the commands of call ID:`.
+
+The files of a late result follow its note in the same user message. The OpenAI shapes ask for `detail: "high"`, which bounds an image to 2,500 patches.
+
+#### Shrinking images
+
+uio shrinks each image to the size that the `image_resize` rule of the model allows. This happens before uio stores and sends the image ([settings](settings.md#additional-setting-leaves)). The shrunk image must then fit 5 MiB. The result is the smallest of three candidates:
+
+- PNG
+- JPEG at quality 90 (only for an image without transparent pixels)
+- the original
+
+A JPEG with an EXIF orientation tag, such as a portrait photo from a phone, is first turned upright. Its size is then that of the upright photo. It is always written anew as PNG or JPEG, never kept as the original, because the new file has no tag that tells a viewer to turn it.
+
+### Minified output
+
+`tools.minify_output` defaults to `auto`. When it is `auto` or `lossless` and `verbatim` is not `true`, uio rewrites the output of a command for the model if the output is at least 1 KiB. In `auto` mode it works in two stages (lossless transforms, then lossy shortening when the excerpt still exceeds `tools.output_tokens`). In `lossless` mode it runs only the first stage and leaves the rest to the token cut. In `off` mode it skips both stages. The label then names the transforms that changed the output, in order. It also gives the size before and after. The sizes are measured before the cut to `tools.output_tokens`.
+
+```text
+curl -s api/items (exit 0, 0.3 s, minified: json, strings, urls; 223 KiB to 53 KiB; verbatim: true for the exact output)
+```
+
+
+#### Transforms that keep all information
+
+These transforms apply to every eligible output:
+
+| Transform | Version | Applies to | Effect |
+| --- | --- | --- | --- |
+| `json` | 2 | Output that is one JSON object or array, or JSON lines | uio removes insignificant whitespace. Keys, their order, numbers and strings stay byte for byte. An array longer than 1 KiB puts each element on its own line, unindented, and each element stays on one line. An array inside an object is laid out the same way. An array inside such an element is not. JSON lines keep one value per line. |
+| `markup` | 1 | Output that is one whole XML or HTML document, from its first start tag to the end tag that closes it | In XML, uio removes whitespace that is the whole text between two tags and holds a line break. In HTML (a document whose root element is `html`), this whitespace becomes one line break instead, because a browser shows a line break between inline elements as a space. Text, attributes, comments, CDATA, the content of `pre`, `textarea`, `script` and `style`, and elements with `xml:space="preserve"` stay byte for byte. In HTML, an end tag without a matching start tag is ignored, as browsers do. In XML, such an end tag leaves the output unchanged. Any text before the first tag or after the root element also leaves the output unchanged. |
+| `whitespace` | 1 | Other output | uio removes trailing spaces and tabs. It turns each run of blank lines into one. |
+
+#### Transforms that lose information
+
+These transforms apply in order. They apply only while the output still costs more tokens than `tools.output_tokens`.
+
+| Transform | Version | Applies to | Effect |
+| --- | --- | --- | --- |
+| `strings` | 2 | JSON | A string value (not a key) that is more than 32 bytes longer than 1024 keeps its first 1024 bytes. uio cuts between whole characters and escapes. The value ends with `... [N bytes omitted]` inside the quotes. While the output is still too long, uio repeats this with 256 bytes and then with 64 bytes. The JSON stays valid. In `go test -json` lines, uio first shortens only the lines of tests that did not fail. It shortens the lines of a failed test only when that is not enough. |
+| `urls` | 2 | JSON | This step changes object members whose value is a string that starts with `http://` or `https://`. uio leaves out such a member when its key is `url` or ends in `_url`, as GitHub links do. Any other such member, such as `endpoint` or `redirect_uri`, keeps its key, and its value becomes `"[URL omitted]"`. Array elements stay. |
+| `repeats` | 1 | Other output | Three or more identical lines become the first line and `[repeated N more times]`. Six or more lines that differ only in numbers keep their first two and last two lines around `[N similar lines]`. uio never folds a line that contains `error`, `fail`, `panic`, `warning` or `fatal` into a family. |
+
+#### Output that stays unchanged
+
+Output stays unchanged, whatever its content, in three cases:
+
+- The last stage of any pipeline in the command prints files or differences. These are `cat`, `tac`, `head`, `tail`, `sed`, `awk`, `nl`, `less`, `more`, `bat`, `cut`, `grep`, `rg`, `diff`, `cmp`, `od`, `xxd`, `hexdump`, and `git diff`, `show`, `blame`, `grep`, `log -p` and `stash show`. So ending a pipeline with `| cat` also keeps the output unchanged.
+- The last stage hands its words to another program (`sh -c`, `xargs`, `env`, `time`, `sudo`, `eval` and similar).
+- The command uses syntax that uio does not follow: unbalanced quotes, command substitution, subshells, groups, functions, loops, conditionals and here-documents.
+
+#### Steps for every output
+
+A line that redraws itself with carriage returns keeps only its final frame, as a terminal shows it. This holds for every output.
+
+Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[N bytes omitted, about T tokens]` sits between the two parts. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
+
+#### Token counting
+
+uio counts tokens with the `tokenizer` of the model record:
+
+- `o200k` (OpenAI models) is exact.
+- `claude` (Anthropic models) and `generic` (every other model) are estimates from character classes. On the measured corpus, they are within about a fifth of the count of Claude.
+- `generic` uses the Claude weights. These give the highest estimate of the measured tokenizers. So a model with an unknown tokenizer usually sees a little less than the limit, not more.
+
+The same limit therefore shows an OpenAI model more bytes than a Claude model. On build and test logs, 8192 tokens are about 26 to 28 KiB for `o200k` and about 15 to 17 KiB for `claude`.
+
+## History events
+
+`uio history --events --json` shows the start of each command and the deliveries.
+
+- `tool_started` (one per command) has these fields:
+  - `boot_id`, `pid` and `start`: the process identity of the supervisor, in the same shape as `owner` in `doctor --json`
+  - `pgid`: the process group
+  - `command_index`: the position of the command, counted from 0
+- `tool_result` (one per call) has these fields:
+  - `call_id`, `provider_id`, `result` and `commands`
+  - `result.output` holds the labelled full captures. `result.model_output` holds the labelled excerpts that the model read.
+  - `commands` lists each delivered command in finish order as `{"index","label","status","exit_code","bytes","duration_ms"}`. Extra fields appear in some cases:
+    - `"signal"` (such as `"SIGKILL"`) when a signal killed the command
+    - a `status` of `timed_out` or `output_limit` when uio stopped the command, or `deadline` with an `exit_code` of `null` when the run reached its deadline
+    - `"minified":{"transforms":[{"name","version"}],"bytes","minified_bytes"}` when the excerpt of the command was minified
+  - After the delivered commands, `commands` lists `{"index","label","running":true}` for each command that is still running.
+- `notice` with `reason` `late_results` (no `call_id`) has these fields:
+  - `text`: the note that the model read
+  - `calls`: a list of payloads in the `tool_result` form, each with the commands of one call that finished since the delivery of its result
+
+[Reference index](README.md) | [Tools user guide](../tools-and-subagents.md)

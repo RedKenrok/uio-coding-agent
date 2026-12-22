@@ -1,0 +1,7 @@
+uio diff [--run RUN_ID | --all | --since RUN_ID [--until RUN_ID]] [--stat | --name-only] [--json] [-- PATH...]
+
+Show the next undo patch for this conversation. Use an ID from uio history --runs
+for the original patch of a completed run. --all and --since combine completed
+runs into one net patch. Use uio agent diff for edits since this run began.
+Paths after -- are literal and relative to the project root.
+A patch that includes a hidden file is refused.

@@ -1,0 +1,3 @@
+uio clear [--json]
+
+Attach this shell to a new, empty conversation. The previous one is kept.

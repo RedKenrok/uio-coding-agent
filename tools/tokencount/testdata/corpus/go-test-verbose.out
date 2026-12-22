@@ -1,0 +1,1169 @@
+=== RUN   TestAgentHelpMatchesPolicy
+--- PASS: TestAgentHelpMatchesPolicy (0.00s)
+=== RUN   TestAgentOverviewNamesExactlyTheAllowedCommands
+--- PASS: TestAgentOverviewNamesExactlyTheAllowedCommands (0.00s)
+=== RUN   TestAgentTextsNameOnlyAllowedCommands
+--- PASS: TestAgentTextsNameOnlyAllowedCommands (0.00s)
+=== RUN   TestHelpChoosesItsReader
+--- PASS: TestHelpChoosesItsReader (0.01s)
+=== RUN   TestSubagentIsRefusedEveryCommand
+--- PASS: TestSubagentIsRefusedEveryCommand (0.00s)
+=== RUN   TestRemediesFitTheReader
+--- PASS: TestRemediesFitTheReader (0.00s)
+=== RUN   TestChildChoiceDefaultsOverridesAndStickyFields
+=== RUN   TestChildChoiceDefaultsOverridesAndStickyFields/new
+=== RUN   TestChildChoiceDefaultsOverridesAndStickyFields/override
+=== RUN   TestChildChoiceDefaultsOverridesAndStickyFields/sticky
+=== RUN   TestChildChoiceDefaultsOverridesAndStickyFields/provider_default
+--- PASS: TestChildChoiceDefaultsOverridesAndStickyFields (0.00s)
+    --- PASS: TestChildChoiceDefaultsOverridesAndStickyFields/new (0.00s)
+    --- PASS: TestChildChoiceDefaultsOverridesAndStickyFields/override (0.00s)
+    --- PASS: TestChildChoiceDefaultsOverridesAndStickyFields/sticky (0.00s)
+    --- PASS: TestChildChoiceDefaultsOverridesAndStickyFields/provider_default (0.00s)
+=== RUN   TestDelegationEnvironmentAndFlagPresence
+--- PASS: TestDelegationEnvironmentAndFlagPresence (0.00s)
+=== RUN   TestChooseRequestsOrderAndBudget
+--- PASS: TestChooseRequestsOrderAndBudget (0.00s)
+=== RUN   TestCompactedStartKeepsContextRequestsAndSteps
+--- PASS: TestCompactedStartKeepsContextRequestsAndSteps (0.00s)
+=== RUN   TestCompactedStartShrinksTheTail
+--- PASS: TestCompactedStartShrinksTheTail (0.00s)
+=== RUN   TestCompactedStartMustFitHalfTheWindow
+--- PASS: TestCompactedStartMustFitHalfTheWindow (0.00s)
+=== RUN   TestCompactionNotice
+--- PASS: TestCompactionNotice (0.00s)
+=== RUN   TestStorageDiagnostics
+--- PASS: TestStorageDiagnostics (0.00s)
+=== RUN   TestDispatchAndAgentRefusals
+Named this conversation renamed.
+--- PASS: TestDispatchAndAgentRefusals (0.01s)
+=== RUN   TestPrepareRunChoicesAndBudgets
+--- PASS: TestPrepareRunChoicesAndBudgets (0.01s)
+=== RUN   TestOutputCeilingAgreesAcrossCommands
+--- PASS: TestOutputCeilingAgreesAcrossCommands (0.07s)
+=== RUN   TestDoctorPathProbes
+--- PASS: TestDoctorPathProbes (0.00s)
+=== RUN   TestDoctorIndependentChecksAndSecretKey
+--- PASS: TestDoctorIndependentChecksAndSecretKey (0.00s)
+=== RUN   TestDoctorDirectoryPermissions
+--- PASS: TestDoctorDirectoryPermissions (0.00s)
+=== RUN   TestAPIEquivalent
+=== RUN   TestAPIEquivalent/priced_per_request
+=== RUN   TestAPIEquivalent/no_API_record
+=== RUN   TestAPIEquivalent/API_profile
+=== RUN   TestAPIEquivalent/missing_cache_write_counter
+--- PASS: TestAPIEquivalent (0.13s)
+    --- PASS: TestAPIEquivalent/priced_per_request (0.01s)
+    --- PASS: TestAPIEquivalent/no_API_record (0.02s)
+    --- PASS: TestAPIEquivalent/API_profile (0.06s)
+    --- PASS: TestAPIEquivalent/missing_cache_write_counter (0.05s)
+=== RUN   TestCollectRunsFoldsEventsPerRun
+--- PASS: TestCollectRunsFoldsEventsPerRun (0.00s)
+=== RUN   TestReasoningLine
+--- PASS: TestReasoningLine (0.00s)
+=== RUN   TestCompactCountAndDigits
+--- PASS: TestCompactCountAndDigits (0.00s)
+=== RUN   TestShortIDsStayUnambiguous
+--- PASS: TestShortIDsStayUnambiguous (0.00s)
+=== RUN   TestAgo
+--- PASS: TestAgo (0.00s)
+=== RUN   TestTableAlignsWideText
+--- PASS: TestTableAlignsWideText (0.00s)
+=== RUN   TestGeneratedFiles
+--- PASS: TestGeneratedFiles (0.00s)
+=== RUN   TestGrammar
+--- PASS: TestGrammar (0.00s)
+=== RUN   TestMaintenanceGrammar
+--- PASS: TestMaintenanceGrammar (0.00s)
+=== RUN   TestSettingsAndVerbosityGrammar
+--- PASS: TestSettingsAndVerbosityGrammar (0.00s)
+=== RUN   TestDelegationFlagsAndMixedWrites
+--- PASS: TestDelegationFlagsAndMixedWrites (0.00s)
+=== RUN   TestThemeIsNotAFlag
+--- PASS: TestThemeIsNotAFlag (0.00s)
+=== RUN   TestHelpCommandAndFlags
+--- PASS: TestHelpCommandAndFlags (0.00s)
+=== RUN   TestCompactGrammar
+--- PASS: TestCompactGrammar (0.00s)
+=== RUN   TestCommandTableIsComplete
+--- PASS: TestCommandTableIsComplete (0.00s)
+=== RUN   TestHistoryGrammar
+--- PASS: TestHistoryGrammar (0.00s)
+=== RUN   TestGarbageCollectionDatabaseContentionIsBusy
+--- PASS: TestGarbageCollectionDatabaseContentionIsBusy (0.05s)
+=== RUN   TestAnthropicModelListPaginationAndHeaders
+--- PASS: TestAnthropicModelListPaginationAndHeaders (0.00s)
+=== RUN   TestStatusLineOnlyForTopLevelRuns
+--- PASS: TestStatusLineOnlyForTopLevelRuns (0.00s)
+=== RUN   TestRequestUsageReportsCacheShareAndKeepsUnknowns
+--- PASS: TestRequestUsageReportsCacheShareAndKeepsUnknowns (0.01s)
+=== RUN   TestSummarizeUsageGroupsByMissReason
+--- PASS: TestSummarizeUsageGroupsByMissReason (0.00s)
+PASS
+ok  	uio/internal/app	0.467s
+?   	uio/internal/buildinfo	[no test files]
+=== RUN   TestMixedLifetimeCreationPrices
+--- PASS: TestMixedLifetimeCreationPrices (0.00s)
+PASS
+ok  	uio/internal/capability	0.079s
+=== RUN   TestCommandWordsAndPrompts
+--- PASS: TestCommandWordsAndPrompts (0.00s)
+=== RUN   TestFlagErrors
+--- PASS: TestFlagErrors (0.00s)
+=== RUN   TestHelpFlagNamesTheCommand
+--- PASS: TestHelpFlagNamesTheCommand (0.00s)
+=== RUN   TestOverridesKeepExplicitEmptyValues
+--- PASS: TestOverridesKeepExplicitEmptyValues (0.00s)
+PASS
+ok  	uio/internal/cli	0.101s
+=== RUN   TestIndexedResolutionMatchesWholeCatalog
+--- PASS: TestIndexedResolutionMatchesWholeCatalog (0.20s)
+=== RUN   TestIndexedLoadRefusesDamagedRecordsItReads
+--- PASS: TestIndexedLoadRefusesDamagedRecordsItReads (0.07s)
+=== RUN   TestCatalogValidationKeySelectsWholeValidation
+--- PASS: TestCatalogValidationKeySelectsWholeValidation (0.13s)
+=== RUN   TestSuppliedEffortsAreValidatedAgainstLocalSettings
+--- PASS: TestSuppliedEffortsAreValidatedAgainstLocalSettings (0.03s)
+=== RUN   TestChildAppliesPinnedDownloadedGeneration
+--- PASS: TestChildAppliesPinnedDownloadedGeneration (0.08s)
+=== RUN   TestGenerationPinningAndSemanticFingerprint
+--- PASS: TestGenerationPinningAndSemanticFingerprint (0.00s)
+=== RUN   TestRetentionConfiguration
+--- PASS: TestRetentionConfiguration (0.01s)
+=== RUN   TestFreeFallbackDoesNotInventEffortLevels
+--- PASS: TestFreeFallbackDoesNotInventEffortLevels (0.00s)
+=== RUN   TestGPT61SolEffortsAndPricing
+--- PASS: TestGPT61SolEffortsAndPricing (0.00s)
+=== RUN   TestProviderCapabilityCostsAndEfforts
+--- PASS: TestProviderCapabilityCostsAndEfforts (0.00s)
+=== RUN   TestDelegationPresenceLayersAndInspection
+--- PASS: TestDelegationPresenceLayersAndInspection (0.01s)
+=== RUN   TestDelegationStartingChoice
+=== RUN   TestDelegationStartingChoice/unconfigured
+=== RUN   TestDelegationStartingChoice/model
+=== RUN   TestDelegationStartingChoice/provider_default
+=== RUN   TestDelegationStartingChoice/both
+--- PASS: TestDelegationStartingChoice (0.02s)
+    --- PASS: TestDelegationStartingChoice/unconfigured (0.01s)
+    --- PASS: TestDelegationStartingChoice/model (0.01s)
+    --- PASS: TestDelegationStartingChoice/provider_default (0.00s)
+    --- PASS: TestDelegationStartingChoice/both (0.00s)
+=== RUN   TestLayeredRetainsExplicitEmptyPolicy
+--- PASS: TestLayeredRetainsExplicitEmptyPolicy (0.00s)
+=== RUN   TestDelegationJSONFixtures
+=== RUN   TestDelegationJSONFixtures/inherited
+=== RUN   TestDelegationJSONFixtures/configured
+--- PASS: TestDelegationJSONFixtures (0.00s)
+    --- PASS: TestDelegationJSONFixtures/inherited (0.00s)
+    --- PASS: TestDelegationJSONFixtures/configured (0.00s)
+=== RUN   TestEditSetKeepsOtherSettingsButNotComments
+--- PASS: TestEditSetKeepsOtherSettingsButNotComments (0.02s)
+=== RUN   TestEditUnsetLeavesOtherKeysOfEveryTableShape
+--- PASS: TestEditUnsetLeavesOtherKeysOfEveryTableShape (0.07s)
+=== RUN   TestEditNestedTablesAndProviderMaps
+--- PASS: TestEditNestedTablesAndProviderMaps (0.05s)
+=== RUN   TestEndpointCompatibilitySettings
+--- PASS: TestEndpointCompatibilitySettings (0.00s)
+=== RUN   TestChatCacheKeySetting
+--- PASS: TestChatCacheKeySetting (0.01s)
+=== RUN   TestPrecedenceAndEffort
+--- PASS: TestPrecedenceAndEffort (0.00s)
+=== RUN   TestBareModelFlagUsesConfiguredProvider
+--- PASS: TestBareModelFlagUsesConfiguredProvider (0.00s)
+=== RUN   TestOverridesSetVerbosityAndTools
+--- PASS: TestOverridesSetVerbosityAndTools (0.00s)
+=== RUN   TestPlanOutputCeiling
+=== RUN   TestPlanOutputCeiling/default
+=== RUN   TestPlanOutputCeiling/configured_lower_than_capability
+=== RUN   TestPlanOutputCeiling/configured_higher_than_capability
+=== RUN   TestPlanOutputCeiling/unknown_capability
+=== RUN   TestPlanOutputCeiling/codex
+=== RUN   TestPlanOutputCeiling/fake
+--- PASS: TestPlanOutputCeiling (0.00s)
+    --- PASS: TestPlanOutputCeiling/default (0.00s)
+    --- PASS: TestPlanOutputCeiling/configured_lower_than_capability (0.00s)
+    --- PASS: TestPlanOutputCeiling/configured_higher_than_capability (0.00s)
+    --- PASS: TestPlanOutputCeiling/unknown_capability (0.00s)
+    --- PASS: TestPlanOutputCeiling/codex (0.00s)
+    --- PASS: TestPlanOutputCeiling/fake (0.00s)
+=== RUN   TestPlanCachePolicy
+--- PASS: TestPlanCachePolicy (0.00s)
+=== RUN   TestAPIEquivalent
+=== RUN   TestAPIEquivalent/embedded_API_record
+=== RUN   TestAPIEquivalent/local_override_of_the_API_record
+=== RUN   TestAPIEquivalent/no_API_record
+=== RUN   TestAPIEquivalent/API_record_without_prices
+=== RUN   TestAPIEquivalent/not_a_subscription_model
+--- PASS: TestAPIEquivalent (0.00s)
+    --- PASS: TestAPIEquivalent/embedded_API_record (0.00s)
+    --- PASS: TestAPIEquivalent/local_override_of_the_API_record (0.00s)
+    --- PASS: TestAPIEquivalent/no_API_record (0.00s)
+    --- PASS: TestAPIEquivalent/API_record_without_prices (0.00s)
+    --- PASS: TestAPIEquivalent/not_a_subscription_model (0.00s)
+=== RUN   TestProviderOverlayCanonicalDigestAndPresence
+--- PASS: TestProviderOverlayCanonicalDigestAndPresence (0.00s)
+=== RUN   TestProviderOverlayDoesNotMutateInheritedRecords
+--- PASS: TestProviderOverlayDoesNotMutateInheritedRecords (0.00s)
+=== RUN   TestProviderOverlayValidatesUnselectedRecords
+--- PASS: TestProviderOverlayValidatesUnselectedRecords (0.00s)
+=== RUN   TestProviderFieldOverlayAndPinnedGeneration
+--- PASS: TestProviderFieldOverlayAndPinnedGeneration (0.03s)
+=== RUN   TestSettingsTableMatchesSchema
+--- PASS: TestSettingsTableMatchesSchema (0.00s)
+=== RUN   TestDefaultRecordsShareNothing
+--- PASS: TestDefaultRecordsShareNothing (0.00s)
+=== RUN   TestValidationReadsTableBounds
+--- PASS: TestValidationReadsTableBounds (0.00s)
+=== RUN   TestRuntimeSnapshotRetainsAssertionsWithoutDuplicatingCatalog
+--- PASS: TestRuntimeSnapshotRetainsAssertionsWithoutDuplicatingCatalog (0.00s)
+=== RUN   TestPresenceAndRecordMerge
+--- PASS: TestPresenceAndRecordMerge (0.00s)
+=== RUN   TestProjectCandidates
+--- PASS: TestProjectCandidates (0.00s)
+=== RUN   TestConcurrentEditsAndRollback
+--- PASS: TestConcurrentEditsAndRollback (0.03s)
+=== RUN   TestHintValidation
+--- PASS: TestHintValidation (0.00s)
+=== RUN   TestSettingsEntryJSONFixture
+--- PASS: TestSettingsEntryJSONFixture (0.00s)
+=== RUN   TestThemeRegistryFixture
+--- PASS: TestThemeRegistryFixture (0.00s)
+=== RUN   TestEncodePlainCommandLineValues
+--- PASS: TestEncodePlainCommandLineValues (0.00s)
+=== RUN   TestConfigRejectsTyposAndInvalidRecords
+=== RUN   TestConfigRejectsTyposAndInvalidRecords/invalid_TOMLmax_step
+=== RUN   TestConfigRejectsTyposAndInvalidRecords/invalid_TOML[limits]
+=== RUN   TestConfigRejectsTyposAndInvalidRecords/unsupported_protocol[provide
+=== RUN   TestConfigRejectsTyposAndInvalidRecords/without_credentials[provide
+=== RUN   TestConfigRejectsTyposAndInvalidRecords/replay_field[provide
+=== RUN   TestConfigRejectsTyposAndInvalidRecords/limits[models.
+=== RUN   TestConfigRejectsTyposAndInvalidRecords/effort[models.
+=== RUN   TestConfigRejectsTyposAndInvalidRecords/prices[models.
+--- PASS: TestConfigRejectsTyposAndInvalidRecords (0.01s)
+    --- PASS: TestConfigRejectsTyposAndInvalidRecords/invalid_TOMLmax_step (0.00s)
+    --- PASS: TestConfigRejectsTyposAndInvalidRecords/invalid_TOML[limits] (0.00s)
+    --- PASS: TestConfigRejectsTyposAndInvalidRecords/unsupported_protocol[provide (0.00s)
+    --- PASS: TestConfigRejectsTyposAndInvalidRecords/without_credentials[provide (0.00s)
+    --- PASS: TestConfigRejectsTyposAndInvalidRecords/replay_field[provide (0.00s)
+    --- PASS: TestConfigRejectsTyposAndInvalidRecords/limits[models. (0.00s)
+    --- PASS: TestConfigRejectsTyposAndInvalidRecords/effort[models. (0.00s)
+    --- PASS: TestConfigRejectsTyposAndInvalidRecords/prices[models. (0.00s)
+PASS
+ok  	uio/internal/config	0.896s
+=== RUN   TestContextEstimate
+--- PASS: TestContextEstimate (0.00s)
+=== RUN   TestCompactionTrigger
+--- PASS: TestCompactionTrigger (0.00s)
+=== RUN   TestCompactionWithoutProgressStops
+--- PASS: TestCompactionWithoutProgressStops (0.00s)
+=== RUN   TestCompactionRetriesInvalidSummaryAndCaps
+--- PASS: TestCompactionRetriesInvalidSummaryAndCaps (0.00s)
+=== RUN   TestCompactionContinuesTheStep
+--- PASS: TestCompactionContinuesTheStep (0.00s)
+=== RUN   TestTokenBudgetAllowsForPrefixCacheMiss
+--- PASS: TestTokenBudgetAllowsForPrefixCacheMiss (0.00s)
+=== RUN   TestTokenBudgetReservesOnlyNewInput
+--- PASS: TestTokenBudgetReservesOnlyNewInput (0.00s)
+=== RUN   TestReasoningRetryRequiresNoVisibleOutputAndIsBounded
+--- PASS: TestReasoningRetryRequiresNoVisibleOutputAndIsBounded (0.00s)
+=== RUN   TestTerminalStatusMapping
+--- PASS: TestTerminalStatusMapping (0.00s)
+=== RUN   TestListDeliversInFinishOrder
+--- PASS: TestListDeliversInFinishOrder (0.00s)
+=== RUN   TestEarlyResultsWaitForOutstandingCommandsBeforeTheRunEnds
+--- PASS: TestEarlyResultsWaitForOutstandingCommandsBeforeTheRunEnds (0.00s)
+=== RUN   TestListLongerThanLimitIsRefused
+--- PASS: TestListLongerThanLimitIsRefused (0.00s)
+=== RUN   TestRevokedAccessRefusesEveryCall
+--- PASS: TestRevokedAccessRefusesEveryCall (0.00s)
+=== RUN   TestInterruptionStopsEveryRunningCommand
+=== RUN   TestInterruptionStopsEveryRunningCommand/early=false
+=== RUN   TestInterruptionStopsEveryRunningCommand/early=true
+--- PASS: TestInterruptionStopsEveryRunningCommand (0.00s)
+    --- PASS: TestInterruptionStopsEveryRunningCommand/early=false (0.00s)
+    --- PASS: TestInterruptionStopsEveryRunningCommand/early=true (0.00s)
+=== RUN   TestCommandFailureStopsTheList
+--- PASS: TestCommandFailureStopsTheList (0.00s)
+=== RUN   TestDeliveryLabelsResults
+--- PASS: TestDeliveryLabelsResults (0.00s)
+=== RUN   TestUsageAbsenceAndZero
+--- PASS: TestUsageAbsenceAndZero (0.00s)
+=== RUN   TestMissingRequiredUsageStopsBeforeTools
+--- PASS: TestMissingRequiredUsageStopsBeforeTools (0.00s)
+=== RUN   TestMissReason
+--- PASS: TestMissReason (0.00s)
+PASS
+ok  	uio/internal/core	0.084s
+=== RUN   TestBoundaries
+--- PASS: TestBoundaries (0.00s)
+=== RUN   TestLinkedStartsAndGitFiles
+--- PASS: TestLinkedStartsAndGitFiles (0.00s)
+=== RUN   TestGlobalFolder
+--- PASS: TestGlobalFolder (0.00s)
+=== RUN   TestRealGitWorktreesAndBareRepositories
+--- PASS: TestRealGitWorktreesAndBareRepositories (0.30s)
+=== RUN   TestMarkerFailuresStayInsideSelectedProject
+=== RUN   TestMarkerFailuresStayInsideSelectedProject/broken-target
+=== RUN   TestMarkerFailuresStayInsideSelectedProject/broken-link
+=== RUN   TestMarkerFailuresStayInsideSelectedProject/unreadable-head
+=== RUN   TestMarkerFailuresStayInsideSelectedProject/unreadable-config
+=== RUN   TestMarkerFailuresStayInsideSelectedProject/unreadable-objects
+--- PASS: TestMarkerFailuresStayInsideSelectedProject (0.05s)
+    --- PASS: TestMarkerFailuresStayInsideSelectedProject/broken-target (0.02s)
+    --- PASS: TestMarkerFailuresStayInsideSelectedProject/broken-link (0.00s)
+    --- PASS: TestMarkerFailuresStayInsideSelectedProject/unreadable-head (0.00s)
+    --- PASS: TestMarkerFailuresStayInsideSelectedProject/unreadable-config (0.01s)
+    --- PASS: TestMarkerFailuresStayInsideSelectedProject/unreadable-objects (0.00s)
+=== RUN   TestSubmoduleAndLinkedObjectMetadata
+--- PASS: TestSubmoduleAndLinkedObjectMetadata (0.02s)
+PASS
+ok  	uio/internal/discovery	0.445s
+=== RUN   TestRepositoryLinks
+--- PASS: TestRepositoryLinks (0.04s)
+=== RUN   TestMarkdownContracts
+--- PASS: TestMarkdownContracts (0.01s)
+PASS
+ok  	uio/internal/doccheck	0.114s
+=== RUN   TestBoundedContentFreeReport
+--- PASS: TestBoundedContentFreeReport (0.00s)
+=== RUN   TestDisabledRecorder
+--- PASS: TestDisabledRecorder (0.00s)
+=== RUN   TestReleaseIgnoresProfileVariable
+--- PASS: TestReleaseIgnoresProfileVariable (0.00s)
+PASS
+ok  	uio/internal/measure	0.072s
+=== RUN   TestProviderMetadataNormalization
+=== RUN   TestProviderMetadataNormalization/list
+=== RUN   TestProviderMetadataNormalization/router-lifetimes
+=== RUN   TestProviderMetadataNormalization/router-variable-price
+=== RUN   TestProviderMetadataNormalization/router
+=== RUN   TestProviderMetadataNormalization/anthropic
+--- PASS: TestProviderMetadataNormalization (0.01s)
+    --- PASS: TestProviderMetadataNormalization/list (0.00s)
+    --- PASS: TestProviderMetadataNormalization/router-lifetimes (0.00s)
+    --- PASS: TestProviderMetadataNormalization/router-variable-price (0.00s)
+    --- PASS: TestProviderMetadataNormalization/router (0.00s)
+    --- PASS: TestProviderMetadataNormalization/anthropic (0.00s)
+=== RUN   TestRejectedMetadataAndCredentialRedirect
+--- PASS: TestRejectedMetadataAndCredentialRedirect (0.01s)
+=== RUN   TestCachePublicationIsolationAndOfflineRead
+--- PASS: TestCachePublicationIsolationAndOfflineRead (0.02s)
+=== RUN   TestIndexedCacheRoundTripsGenerationJSON
+--- PASS: TestIndexedCacheRoundTripsGenerationJSON (0.05s)
+=== RUN   TestIndexedCacheRefusesInvalidPublication
+--- PASS: TestIndexedCacheRefusesInvalidPublication (0.00s)
+=== RUN   TestIndexedCacheRefusesDamagedStructure
+=== RUN   TestIndexedCacheRefusesDamagedStructure/header_source
+=== RUN   TestIndexedCacheRefusesDamagedStructure/empty_record
+=== RUN   TestIndexedCacheRefusesDamagedStructure/empty
+=== RUN   TestIndexedCacheRefusesDamagedStructure/extended
+=== RUN   TestIndexedCacheRefusesDamagedStructure/format
+=== RUN   TestIndexedCacheRefusesDamagedStructure/plain_JSON
+=== RUN   TestIndexedCacheRefusesDamagedStructure/index_order
+=== RUN   TestIndexedCacheRefusesDamagedStructure/truncated_header
+=== RUN   TestIndexedCacheRefusesDamagedStructure/records_over_size
+=== RUN   TestIndexedCacheRefusesDamagedStructure/header_over_limit
+=== RUN   TestIndexedCacheRefusesDamagedStructure/header_digest
+=== RUN   TestIndexedCacheRefusesDamagedStructure/index_bounds
+=== RUN   TestIndexedCacheRefusesDamagedStructure/truncated
+=== RUN   TestIndexedCacheRefusesDamagedStructure/truncated_prefix
+=== RUN   TestIndexedCacheRefusesDamagedStructure/magic
+=== RUN   TestIndexedCacheRefusesDamagedStructure/count_over_limit
+=== RUN   TestIndexedCacheRefusesDamagedStructure/header_JSON
+--- PASS: TestIndexedCacheRefusesDamagedStructure (0.28s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/header_source (0.02s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/empty_record (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/empty (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/extended (0.02s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/format (0.02s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/plain_JSON (0.02s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/index_order (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/truncated_header (0.02s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/records_over_size (0.02s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/header_over_limit (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/header_digest (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/index_bounds (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/truncated (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/truncated_prefix (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/magic (0.02s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/count_over_limit (0.01s)
+    --- PASS: TestIndexedCacheRefusesDamagedStructure/header_JSON (0.01s)
+=== RUN   TestIndexedCacheRefusesDamagedRecords
+--- PASS: TestIndexedCacheRefusesDamagedRecords (0.01s)
+=== RUN   TestIndexedCacheValidatesEveryRecordRead
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/long_identity
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/blank_in_identity
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/duplicate_key
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/trailing_data
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/not_an_object
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/output_beyond_context
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/nested_too_deep
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/unknown_field
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/invalid_limit
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/unsupported_field
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/filed_under_another
+=== RUN   TestIndexedCacheValidatesEveryRecordRead/duplicate_identity
+--- PASS: TestIndexedCacheValidatesEveryRecordRead (0.03s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/long_identity (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/blank_in_identity (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/duplicate_key (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/trailing_data (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/not_an_object (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/output_beyond_context (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/nested_too_deep (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/unknown_field (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/invalid_limit (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/unsupported_field (0.00s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/filed_under_another (0.01s)
+    --- PASS: TestIndexedCacheValidatesEveryRecordRead/duplicate_identity (0.00s)
+PASS
+ok  	uio/internal/modeldata	0.526s
+=== RUN   TestActivityCompactTerminal
+--- PASS: TestActivityCompactTerminal (0.00s)
+=== RUN   TestCompactFallbackAndSecretPreview
+--- PASS: TestCompactFallbackAndSecretPreview (0.00s)
+=== RUN   TestCustomCredentialEnvironmentIsRedacted
+--- PASS: TestCustomCredentialEnvironmentIsRedacted (0.00s)
+=== RUN   TestToolsLevelShowsLiveStatusLine
+--- PASS: TestToolsLevelShowsLiveStatusLine (0.00s)
+=== RUN   TestActivityDescription
+--- PASS: TestActivityDescription (0.00s)
+=== RUN   TestActivityTickAndStreamingKeepLineHidden
+--- PASS: TestActivityTickAndStreamingKeepLineHidden (0.00s)
+=== RUN   TestToolBlockPlain
+--- PASS: TestToolBlockPlain (0.00s)
+=== RUN   TestToolBlockTintSharesPadding
+--- PASS: TestToolBlockTintSharesPadding (0.00s)
+=== RUN   TestResultSummaryUsesBytesForTruncatedOutput
+--- PASS: TestResultSummaryUsesBytesForTruncatedOutput (0.00s)
+=== RUN   TestTintedRowFillsEveryCell
+--- PASS: TestTintedRowFillsEveryCell (0.00s)
+=== RUN   TestCommandListShowsResultsInFinishOrder
+--- PASS: TestCommandListShowsResultsInFinishOrder (0.00s)
+=== RUN   TestMarkdownGolden
+--- PASS: TestMarkdownGolden (0.00s)
+=== RUN   TestMarkdownFilteringAndLiteralCode
+--- PASS: TestMarkdownFilteringAndLiteralCode (0.00s)
+=== RUN   TestMarkdownWrappingCodeAndWidths
+--- PASS: TestMarkdownWrappingCodeAndWidths (0.00s)
+=== RUN   TestUnicodeClustersRemainWhole
+--- PASS: TestUnicodeClustersRemainWhole (0.00s)
+=== RUN   TestDeclaredEmphasisAttributes
+--- PASS: TestDeclaredEmphasisAttributes (0.00s)
+=== RUN   TestTerminalCapabilities
+--- PASS: TestTerminalCapabilities (0.00s)
+=== RUN   TestPresentationDescriptorsAndPalette
+=== RUN   TestPresentationDescriptorsAndPalette/light
+=== RUN   TestPresentationDescriptorsAndPalette/lightdisabled
+=== RUN   TestPresentationDescriptorsAndPalette/dark
+=== RUN   TestPresentationDescriptorsAndPalette/darkdisabled
+=== RUN   TestPresentationDescriptorsAndPalette/plain
+=== RUN   TestPresentationDescriptorsAndPalette/plaindisabled
+--- PASS: TestPresentationDescriptorsAndPalette (0.01s)
+    --- PASS: TestPresentationDescriptorsAndPalette/light (0.00s)
+    --- PASS: TestPresentationDescriptorsAndPalette/lightdisabled (0.00s)
+    --- PASS: TestPresentationDescriptorsAndPalette/dark (0.00s)
+    --- PASS: TestPresentationDescriptorsAndPalette/darkdisabled (0.00s)
+    --- PASS: TestPresentationDescriptorsAndPalette/plain (0.00s)
+    --- PASS: TestPresentationDescriptorsAndPalette/plaindisabled (0.00s)
+=== RUN   TestMarkdownDescriptorFallback
+--- PASS: TestMarkdownDescriptorFallback (0.00s)
+=== RUN   TestCompletionSummary
+--- PASS: TestCompletionSummary (0.00s)
+=== RUN   TestCompactPresentationCleanup
+--- PASS: TestCompactPresentationCleanup (0.01s)
+=== RUN   TestTranscriptSamples
+--- PASS: TestTranscriptSamples (0.00s)
+=== RUN   TestDifferentTerminalsHaveIndependentPresentation
+--- PASS: TestDifferentTerminalsHaveIndependentPresentation (0.00s)
+=== RUN   TestPresentationWriteFailureDoesNotEmitMore
+--- PASS: TestPresentationWriteFailureDoesNotEmitMore (0.00s)
+=== RUN   TestStreamingEscapeAndUTF8
+--- PASS: TestStreamingEscapeAndUTF8 (0.00s)
+=== RUN   TestCompactTokens
+--- PASS: TestCompactTokens (0.00s)
+=== RUN   TestFillIcon
+--- PASS: TestFillIcon (0.00s)
+=== RUN   TestFooterLine
+--- PASS: TestFooterLine (0.00s)
+=== RUN   TestFooterList
+--- PASS: TestFooterList (0.00s)
+=== RUN   TestUTF8Locale
+--- PASS: TestUTF8Locale (0.00s)
+=== RUN   TestFooterCellsMatchTheLine
+--- PASS: TestFooterCellsMatchTheLine (0.00s)
+PASS
+ok  	uio/internal/output	0.106s
+?   	uio/internal/pause	[no test files]
+=== RUN   TestIdentity
+--- PASS: TestIdentity (0.00s)
+=== RUN   TestRoutingEvidence
+--- PASS: TestRoutingEvidence (0.00s)
+=== RUN   TestStopGroupStopsVerifiedGroup
+--- PASS: TestStopGroupStopsVerifiedGroup (0.32s)
+=== RUN   TestStopGroupIgnoresReusedIdentity
+--- PASS: TestStopGroupIgnoresReusedIdentity (0.01s)
+=== RUN   TestStopGroupRefusesLeaderlessSurvivors
+--- PASS: TestStopGroupRefusesLeaderlessSurvivors (0.03s)
+PASS
+ok  	uio/internal/procinfo	0.424s
+=== RUN   TestReasoningFromRecordedTurns
+--- PASS: TestReasoningFromRecordedTurns (0.00s)
+=== RUN   TestSkillRegistryStaysLocal
+=== RUN   TestSkillRegistryStaysLocal/openai-responses
+=== RUN   TestSkillRegistryStaysLocal/openai-chat
+=== RUN   TestSkillRegistryStaysLocal/anthropic
+--- PASS: TestSkillRegistryStaysLocal (0.00s)
+    --- PASS: TestSkillRegistryStaysLocal/openai-responses (0.00s)
+    --- PASS: TestSkillRegistryStaysLocal/openai-chat (0.00s)
+    --- PASS: TestSkillRegistryStaysLocal/anthropic (0.00s)
+PASS
+ok  	uio/internal/projection	0.067s
+=== RUN   TestLabeledContextAndRelativePaths
+--- PASS: TestLabeledContextAndRelativePaths (0.00s)
+=== RUN   TestInstructionSectionLayout
+--- PASS: TestInstructionSectionLayout (0.00s)
+=== RUN   TestSkillInvocation
+--- PASS: TestSkillInvocation (0.00s)
+=== RUN   TestToolSchemaFreezesItsListLimit
+--- PASS: TestToolSchemaFreezesItsListLimit (0.00s)
+=== RUN   TestContextSettingNotices
+--- PASS: TestContextSettingNotices (0.00s)
+=== RUN   TestDelegationInstructions
+--- PASS: TestDelegationInstructions (0.00s)
+=== RUN   TestSystemPromptLengths
+    request_test.go:85: system pointer: 56 bytes; instructions are in initial context
+--- PASS: TestSystemPromptLengths (0.00s)
+=== RUN   TestPolicyChangesAreModelVisibleWithoutOriginChanges
+--- PASS: TestPolicyChangesAreModelVisibleWithoutOriginChanges (0.00s)
+=== RUN   TestToolAccessNoticesOnTransitionsOnly
+--- PASS: TestToolAccessNoticesOnTransitionsOnly (0.00s)
+=== RUN   TestFirstMessagesShareProjectContext
+--- PASS: TestFirstMessagesShareProjectContext (0.00s)
+PASS
+ok  	uio/internal/prompt	0.089s
+=== RUN   TestSignedThinkingAndUsage
+--- PASS: TestSignedThinkingAndUsage (0.05s)
+=== RUN   TestCacheLifetimeCounters
+--- PASS: TestCacheLifetimeCounters (0.00s)
+=== RUN   TestIncompleteSignedCalls
+--- PASS: TestIncompleteSignedCalls (0.00s)
+=== RUN   TestRefusalOutcome
+--- PASS: TestRefusalOutcome (0.00s)
+=== RUN   TestSyntheticSignedRequestGolden
+--- PASS: TestSyntheticSignedRequestGolden (0.00s)
+=== RUN   TestUsageExtensionsAreNotTokenCounts
+--- PASS: TestUsageExtensionsAreNotTokenCounts (0.00s)
+=== RUN   TestCapturedAnthropic
+--- PASS: TestCapturedAnthropic (0.19s)
+=== RUN   TestCacheTTLAndEffortMapping
+--- PASS: TestCacheTTLAndEffortMapping (0.00s)
+=== RUN   TestSharedContextBreakpoint
+--- PASS: TestSharedContextBreakpoint (0.00s)
+=== RUN   TestDialectAuthenticatesWithKeyHeader
+--- PASS: TestDialectAuthenticatesWithKeyHeader (0.00s)
+=== RUN   FuzzStream
+=== RUN   FuzzStream/seed#0
+=== RUN   FuzzStream/seed#1
+=== RUN   FuzzStream/seed#2
+--- PASS: FuzzStream (0.00s)
+    --- PASS: FuzzStream/seed#0 (0.00s)
+    --- PASS: FuzzStream/seed#1 (0.00s)
+    --- PASS: FuzzStream/seed#2 (0.00s)
+PASS
+ok  	uio/internal/provider/anthropic	0.360s
+=== RUN   TestTurnsHaveChatShape
+--- PASS: TestTurnsHaveChatShape (0.00s)
+=== RUN   TestFailure
+--- PASS: TestFailure (0.00s)
+PASS
+ok  	uio/internal/provider/fake	0.081s
+=== RUN   TestValidateID
+--- PASS: TestValidateID (0.04s)
+=== RUN   TestRefreshRotationAndPermissions
+--- PASS: TestRefreshRotationAndPermissions (0.04s)
+=== RUN   TestLoginPKCEAndState
+--- PASS: TestLoginPKCEAndState (0.09s)
+=== RUN   TestUnsafeCredentialFile
+--- PASS: TestUnsafeCredentialFile (0.01s)
+PASS
+ok  	uio/internal/provider/openaiauth	0.282s
+=== RUN   TestLocalServer
+    local_test.go:18: set UIO_LOCAL_CHAT_URL for a running llama.cpp or Ollama /v1 endpoint
+--- SKIP: TestLocalServer (0.00s)
+=== RUN   TestFragmentedCallsAndReplay
+--- PASS: TestFragmentedCallsAndReplay (0.03s)
+=== RUN   TestIncompleteCallsNeverComplete
+--- PASS: TestIncompleteCallsNeverComplete (0.00s)
+=== RUN   TestReasoningFragments
+--- PASS: TestReasoningFragments (0.00s)
+=== RUN   TestCapturedOpenRouter
+--- PASS: TestCapturedOpenRouter (0.32s)
+=== RUN   TestCapturedRequestGoldens
+--- PASS: TestCapturedRequestGoldens (0.01s)
+=== RUN   TestExplicitChatCompatibilityOptions
+--- PASS: TestExplicitChatCompatibilityOptions (0.00s)
+=== RUN   TestMissingUsageRemainsUnknown
+--- PASS: TestMissingUsageRemainsUnknown (0.00s)
+=== RUN   TestParallelToolCallsFollowDeclaredTools
+--- PASS: TestParallelToolCallsFollowDeclaredTools (0.00s)
+=== RUN   TestCapturedLocalServerCallsAndUsage
+=== RUN   TestCapturedLocalServerCallsAndUsage/local-ollama
+=== RUN   TestCapturedLocalServerCallsAndUsage/local-llama
+--- PASS: TestCapturedLocalServerCallsAndUsage (0.00s)
+    --- PASS: TestCapturedLocalServerCallsAndUsage/local-ollama (0.00s)
+    --- PASS: TestCapturedLocalServerCallsAndUsage/local-llama (0.00s)
+=== RUN   TestCacheKeyOnlyForEnabledEndpoints
+--- PASS: TestCacheKeyOnlyForEnabledEndpoints (0.00s)
+=== RUN   FuzzStream
+=== RUN   FuzzStream/seed#0
+=== RUN   FuzzStream/seed#1
+=== RUN   FuzzStream/seed#2
+--- PASS: FuzzStream (0.00s)
+    --- PASS: FuzzStream/seed#0 (0.00s)
+    --- PASS: FuzzStream/seed#1 (0.00s)
+    --- PASS: FuzzStream/seed#2 (0.00s)
+PASS
+ok  	uio/internal/provider/openaichat	0.477s
+=== RUN   TestCapturedStreams
+--- PASS: TestCapturedStreams (0.01s)
+=== RUN   TestMissingCredentialsIdentifyAuthentication
+=== RUN   TestMissingCredentialsIdentifyAuthentication/api
+=== RUN   TestMissingCredentialsIdentifyAuthentication/subscription
+=== RUN   TestMissingCredentialsIdentifyAuthentication/custom
+--- PASS: TestMissingCredentialsIdentifyAuthentication (0.00s)
+    --- PASS: TestMissingCredentialsIdentifyAuthentication/api (0.00s)
+    --- PASS: TestMissingCredentialsIdentifyAuthentication/subscription (0.00s)
+    --- PASS: TestMissingCredentialsIdentifyAuthentication/custom (0.00s)
+=== RUN   TestCancelledCapturedStream
+--- PASS: TestCancelledCapturedStream (0.00s)
+=== RUN   TestRequestFrozenBytes
+--- PASS: TestRequestFrozenBytes (0.00s)
+=== RUN   TestEffortMappingKeepsConversationChoice
+--- PASS: TestEffortMappingKeepsConversationChoice (0.00s)
+=== RUN   TestRetryAndSecretErrors
+--- PASS: TestRetryAndSecretErrors (0.00s)
+=== RUN   TestFailureAfterDeltaDoesNotRetry
+--- PASS: TestFailureAfterDeltaDoesNotRetry (0.00s)
+=== RUN   TestContextLimit
+--- PASS: TestContextLimit (0.00s)
+=== RUN   TestGoldenRequest
+--- PASS: TestGoldenRequest (0.00s)
+=== RUN   TestCacheKeyRoutesRequests
+--- PASS: TestCacheKeyRoutesRequests (0.00s)
+=== RUN   TestStreamItemsWithEmptyCompletedEnvelope
+=== RUN   TestStreamItemsWithEmptyCompletedEnvelope/text
+=== RUN   TestStreamItemsWithEmptyCompletedEnvelope/refusal
+=== RUN   TestStreamItemsWithEmptyCompletedEnvelope/reasoning-and-calls
+--- PASS: TestStreamItemsWithEmptyCompletedEnvelope (0.00s)
+    --- PASS: TestStreamItemsWithEmptyCompletedEnvelope/text (0.00s)
+    --- PASS: TestStreamItemsWithEmptyCompletedEnvelope/refusal (0.00s)
+    --- PASS: TestStreamItemsWithEmptyCompletedEnvelope/reasoning-and-calls (0.00s)
+=== RUN   TestStreamItemsRequireOverallCompletion
+--- PASS: TestStreamItemsRequireOverallCompletion (0.00s)
+=== RUN   TestStreamItemIndicesAndMissingOutput
+--- PASS: TestStreamItemIndicesAndMissingOutput (0.00s)
+PASS
+ok  	uio/internal/provider/openairesponses	0.116s
+=== RUN   TestEveryBoundary
+--- PASS: TestEveryBoundary (0.00s)
+=== RUN   TestBounds
+--- PASS: TestBounds (0.00s)
+=== RUN   FuzzRead
+=== RUN   FuzzRead/seed#0
+=== RUN   FuzzRead/seed#1
+--- PASS: FuzzRead (0.00s)
+    --- PASS: FuzzRead/seed#0 (0.00s)
+    --- PASS: FuzzRead/seed#1 (0.00s)
+PASS
+ok  	uio/internal/provider/sse	0.074s
+=== RUN   TestErrorUsageDoesNotUndercountExcludedCounters
+--- PASS: TestErrorUsageDoesNotUndercountExcludedCounters (0.00s)
+=== RUN   TestDisabledToolsDoNotReserveToolOutput
+--- PASS: TestDisabledToolsDoNotReserveToolOutput (0.00s)
+=== RUN   TestRetryAuthAndRedaction
+=== RUN   TestRetryAuthAndRedaction/bearer
+=== RUN   TestRetryAuthAndRedaction/custom
+--- PASS: TestRetryAuthAndRedaction (0.00s)
+    --- PASS: TestRetryAuthAndRedaction/bearer (0.00s)
+    --- PASS: TestRetryAuthAndRedaction/custom (0.00s)
+=== RUN   TestMissingCredentialRemedy
+--- PASS: TestMissingCredentialRemedy (0.00s)
+=== RUN   TestTypedLimitsAndReasoningRejection
+--- PASS: TestTypedLimitsAndReasoningRejection (0.00s)
+=== RUN   TestTransportFailurePreservesSanitizedCause
+--- PASS: TestTransportFailurePreservesSanitizedCause (0.00s)
+=== RUN   TestRedirectDoesNotForwardPrompt
+--- PASS: TestRedirectDoesNotForwardPrompt (0.00s)
+=== RUN   TestPhysicalAttemptObserversPrecedeHTTPAndRetainKnownRetryUsage
+--- PASS: TestPhysicalAttemptObserversPrecedeHTTPAndRetainKnownRetryUsage (0.00s)
+=== RUN   TestStreamFailureKeepsProviderMessage
+--- PASS: TestStreamFailureKeepsProviderMessage (0.00s)
+=== RUN   TestContextCheckEstimatesTokensFromBytes
+--- PASS: TestContextCheckEstimatesTokensFromBytes (0.00s)
+=== RUN   TestAdvertisedKeepAliveAmbiguousPOSTIsNotRepeated
+--- PASS: TestAdvertisedKeepAliveAmbiguousPOSTIsNotRepeated (0.00s)
+=== RUN   TestCanceledStreamingResponseAllowsNextRequest
+=== RUN   TestCanceledStreamingResponseAllowsNextRequest/http1
+=== RUN   TestCanceledStreamingResponseAllowsNextRequest/http2
+--- PASS: TestCanceledStreamingResponseAllowsNextRequest (0.01s)
+    --- PASS: TestCanceledStreamingResponseAllowsNextRequest/http1 (0.01s)
+    --- PASS: TestCanceledStreamingResponseAllowsNextRequest/http2 (0.01s)
+=== RUN   TestTransportTraceReuse
+=== RUN   TestTransportTraceReuse/http1
+=== RUN   TestTransportTraceReuse/tls-http1
+=== RUN   TestTransportTraceReuse/tls-http2
+--- PASS: TestTransportTraceReuse (0.01s)
+    --- PASS: TestTransportTraceReuse/http1 (0.00s)
+    --- PASS: TestTransportTraceReuse/tls-http1 (0.00s)
+    --- PASS: TestTransportTraceReuse/tls-http2 (0.00s)
+=== RUN   TestTransportTraceIncludesCallbacksAfterHeaders
+--- PASS: TestTransportTraceIncludesCallbacksAfterHeaders (0.00s)
+=== RUN   TestIdleExpiryClosesBeforeNextInvocationRequest
+=== RUN   TestIdleExpiryClosesBeforeNextInvocationRequest/tls-http1
+=== RUN   TestIdleExpiryClosesBeforeNextInvocationRequest/tls-http2
+--- PASS: TestIdleExpiryClosesBeforeNextInvocationRequest (0.22s)
+    --- PASS: TestIdleExpiryClosesBeforeNextInvocationRequest/tls-http1 (0.11s)
+    --- PASS: TestIdleExpiryClosesBeforeNextInvocationRequest/tls-http2 (0.11s)
+=== RUN   TestTraceServerClosePolicyRequiresAnotherConnection
+--- PASS: TestTraceServerClosePolicyRequiresAnotherConnection (0.00s)
+PASS
+ok  	uio/internal/provider/transport	0.356s
+=== RUN   TestAgentContextVerifiesToolAncestry
+--- PASS: TestAgentContextVerifiesToolAncestry (0.00s)
+=== RUN   TestAgentContextFindsSubagentAndRejectsDeadRoot
+--- PASS: TestAgentContextFindsSubagentAndRejectsDeadRoot (0.00s)
+=== RUN   TestStaleLeasesKeepUninspectableOwners
+--- PASS: TestStaleLeasesKeepUninspectableOwners (0.00s)
+=== RUN   TestInterruptedDistinguishesStartedCalls
+--- PASS: TestInterruptedDistinguishesStartedCalls (0.00s)
+PASS
+ok  	uio/internal/recovery	0.073s
+=== RUN   TestCollectAppliesRetentionPolicy
+--- PASS: TestCollectAppliesRetentionPolicy (0.00s)
+=== RUN   TestCollectRechecksUnderWriteLock
+--- PASS: TestCollectRechecksUnderWriteLock (0.00s)
+=== RUN   TestCollectKeepsInheritedHistoryAndLiveShells
+--- PASS: TestCollectKeepsInheritedHistoryAndLiveShells (0.00s)
+=== RUN   TestAutomaticPassBoundsWork
+--- PASS: TestAutomaticPassBoundsWork (0.00s)
+=== RUN   TestGCRetentionAndAttachmentOwners
+--- PASS: TestGCRetentionAndAttachmentOwners (0.08s)
+=== RUN   TestGCInheritedHistoryIsNonempty
+--- PASS: TestGCInheritedHistoryIsNonempty (0.04s)
+=== RUN   TestGCForkAncestorsAndNestedGroups
+--- PASS: TestGCForkAncestorsAndNestedGroups (0.02s)
+=== RUN   TestGCKeepsActiveBudgetTreesAndLeases
+--- PASS: TestGCKeepsActiveBudgetTreesAndLeases (0.03s)
+=== RUN   TestAutomaticGCDefersLarge
+--- PASS: TestAutomaticGCDefersLarge (0.03s)
+=== RUN   TestGCSnapshotIsNotPurgeAuthority
+=== RUN   TestGCSnapshotIsNotPurgeAuthority/name
+=== RUN   TestGCSnapshotIsNotPurgeAuthority/lease
+=== RUN   TestGCSnapshotIsNotPurgeAuthority/fork
+=== RUN   TestGCSnapshotIsNotPurgeAuthority/active
+--- PASS: TestGCSnapshotIsNotPurgeAuthority (0.01s)
+    --- PASS: TestGCSnapshotIsNotPurgeAuthority/name (0.00s)
+    --- PASS: TestGCSnapshotIsNotPurgeAuthority/lease (0.00s)
+    --- PASS: TestGCSnapshotIsNotPurgeAuthority/fork (0.00s)
+    --- PASS: TestGCSnapshotIsNotPurgeAuthority/active (0.00s)
+PASS
+ok  	uio/internal/retention	0.312s
+=== RUN   TestGlobalMergeAndManualShadow
+--- PASS: TestGlobalMergeAndManualShadow (0.02s)
+=== RUN   TestNonGitDoesNotReadAncestors
+--- PASS: TestNonGitDoesNotReadAncestors (0.00s)
+=== RUN   TestLinkedCatalogsAndInstructionOrigins
+--- PASS: TestLinkedCatalogsAndInstructionOrigins (0.01s)
+=== RUN   TestGlobalBudgetAndBothShadowDirections
+--- PASS: TestGlobalBudgetAndBothShadowDirections (0.48s)
+=== RUN   TestSkillLinkDecisions
+--- PASS: TestSkillLinkDecisions (0.01s)
+=== RUN   TestOpenSkillLinkReportMatchesFullResolution
+--- PASS: TestOpenSkillLinkReportMatchesFullResolution (0.00s)
+=== RUN   TestInvocationFlag
+=== RUN   TestInvocationFlag/true
+=== RUN   TestInvocationFlag/false
+=== RUN   TestInvocationFlag/TRUE
+=== RUN   TestInvocationFlag/False
+=== RUN   TestInvocationFlag/'true'
+=== RUN   TestInvocationFlag/1
+=== RUN   TestInvocationFlag/yes
+=== RUN   TestInvocationFlag/null
+=== RUN   TestInvocationFlag/[]
+=== RUN   TestInvocationFlag/{}
+--- PASS: TestInvocationFlag (0.00s)
+    --- PASS: TestInvocationFlag/true (0.00s)
+    --- PASS: TestInvocationFlag/false (0.00s)
+    --- PASS: TestInvocationFlag/TRUE (0.00s)
+    --- PASS: TestInvocationFlag/False (0.00s)
+    --- PASS: TestInvocationFlag/'true' (0.00s)
+    --- PASS: TestInvocationFlag/1 (0.00s)
+    --- PASS: TestInvocationFlag/yes (0.00s)
+    --- PASS: TestInvocationFlag/null (0.00s)
+    --- PASS: TestInvocationFlag/[] (0.00s)
+    --- PASS: TestInvocationFlag/{} (0.00s)
+=== RUN   TestManualSkillDiscovery
+--- PASS: TestManualSkillDiscovery (0.00s)
+=== RUN   TestSkillRequest
+--- PASS: TestSkillRequest (0.00s)
+=== RUN   TestMetadataYAML
+=== RUN   TestMetadataYAML/plain
+=== RUN   TestMetadataYAML/single-quoted
+=== RUN   TestMetadataYAML/double-quoted
+=== RUN   TestMetadataYAML/literal
+=== RUN   TestMetadataYAML/literal-strip
+=== RUN   TestMetadataYAML/literal-keep
+=== RUN   TestMetadataYAML/folded
+=== RUN   TestMetadataYAML/quoted-lines
+=== RUN   TestMetadataYAML/quoted-marker
+=== RUN   TestMetadataYAML/indented-marker
+=== RUN   TestMetadataYAML/quoted-bool
+=== RUN   TestMetadataYAML/quoted-number
+=== RUN   TestMetadataYAML/yaml11-plain
+=== RUN   TestMetadataYAML/utf8
+=== RUN   TestMetadataYAML/optional
+=== RUN   TestMetadataYAML/extension
+=== RUN   TestMetadataYAML/invalid-optional
+=== RUN   TestMetadataYAML/invalid-metadata
+=== RUN   TestMetadataYAML/invalid-compatibility
+=== RUN   TestMetadataYAML/duplicate-required
+=== RUN   TestMetadataYAML/duplicate-optional
+=== RUN   TestMetadataYAML/duplicate-nested
+=== RUN   TestMetadataYAML/null
+=== RUN   TestMetadataYAML/number
+=== RUN   TestMetadataYAML/bool
+=== RUN   TestMetadataYAML/list
+=== RUN   TestMetadataYAML/map
+=== RUN   TestMetadataYAML/blank
+=== RUN   TestMetadataYAML/missing-name
+=== RUN   TestMetadataYAML/missing-description
+=== RUN   TestMetadataYAML/wrong-name-type
+=== RUN   TestMetadataYAML/trimmed
+=== RUN   TestMetadataYAML/root-list
+=== RUN   TestMetadataYAML/empty-root
+=== RUN   TestMetadataYAML/colon
+=== RUN   TestMetadataYAML/alias
+=== RUN   TestMetadataYAML/merge
+=== RUN   TestMetadataYAML/tag
+=== RUN   TestMetadataYAML/explicit-string-tag
+=== RUN   TestMetadataYAML/multiple-documents
+=== RUN   TestMetadataYAML/unterminated-quote
+=== RUN   TestMetadataYAML/clean-empty
+=== RUN   TestMetadataYAML/name-too-long
+=== RUN   TestMetadataYAML/uppercase-compatible
+=== RUN   TestMetadataYAML/hyphen-compatible
+=== RUN   TestMetadataYAML/unicode-compatible
+--- PASS: TestMetadataYAML (0.00s)
+    --- PASS: TestMetadataYAML/plain (0.00s)
+    --- PASS: TestMetadataYAML/single-quoted (0.00s)
+    --- PASS: TestMetadataYAML/double-quoted (0.00s)
+    --- PASS: TestMetadataYAML/literal (0.00s)
+    --- PASS: TestMetadataYAML/literal-strip (0.00s)
+    --- PASS: TestMetadataYAML/literal-keep (0.00s)
+    --- PASS: TestMetadataYAML/folded (0.00s)
+    --- PASS: TestMetadataYAML/quoted-lines (0.00s)
+    --- PASS: TestMetadataYAML/quoted-marker (0.00s)
+    --- PASS: TestMetadataYAML/indented-marker (0.00s)
+    --- PASS: TestMetadataYAML/quoted-bool (0.00s)
+    --- PASS: TestMetadataYAML/quoted-number (0.00s)
+    --- PASS: TestMetadataYAML/yaml11-plain (0.00s)
+    --- PASS: TestMetadataYAML/utf8 (0.00s)
+    --- PASS: TestMetadataYAML/optional (0.00s)
+    --- PASS: TestMetadataYAML/extension (0.00s)
+    --- PASS: TestMetadataYAML/invalid-optional (0.00s)
+    --- PASS: TestMetadataYAML/invalid-metadata (0.00s)
+    --- PASS: TestMetadataYAML/invalid-compatibility (0.00s)
+    --- PASS: TestMetadataYAML/duplicate-required (0.00s)
+    --- PASS: TestMetadataYAML/duplicate-optional (0.00s)
+    --- PASS: TestMetadataYAML/duplicate-nested (0.00s)
+    --- PASS: TestMetadataYAML/null (0.00s)
+    --- PASS: TestMetadataYAML/number (0.00s)
+    --- PASS: TestMetadataYAML/bool (0.00s)
+    --- PASS: TestMetadataYAML/list (0.00s)
+    --- PASS: TestMetadataYAML/map (0.00s)
+    --- PASS: TestMetadataYAML/blank (0.00s)
+    --- PASS: TestMetadataYAML/missing-name (0.00s)
+    --- PASS: TestMetadataYAML/missing-description (0.00s)
+    --- PASS: TestMetadataYAML/wrong-name-type (0.00s)
+    --- PASS: TestMetadataYAML/trimmed (0.00s)
+    --- PASS: TestMetadataYAML/root-list (0.00s)
+    --- PASS: TestMetadataYAML/empty-root (0.00s)
+    --- PASS: TestMetadataYAML/colon (0.00s)
+    --- PASS: TestMetadataYAML/alias (0.00s)
+    --- PASS: TestMetadataYAML/merge (0.00s)
+    --- PASS: TestMetadataYAML/tag (0.00s)
+    --- PASS: TestMetadataYAML/explicit-string-tag (0.00s)
+    --- PASS: TestMetadataYAML/multiple-documents (0.00s)
+    --- PASS: TestMetadataYAML/unterminated-quote (0.00s)
+    --- PASS: TestMetadataYAML/clean-empty (0.00s)
+    --- PASS: TestMetadataYAML/name-too-long (0.00s)
+    --- PASS: TestMetadataYAML/uppercase-compatible (0.00s)
+    --- PASS: TestMetadataYAML/hyphen-compatible (0.00s)
+    --- PASS: TestMetadataYAML/unicode-compatible (0.00s)
+=== RUN   TestMetadataCharacterLimits
+--- PASS: TestMetadataCharacterLimits (0.00s)
+=== RUN   TestFrontmatterBoundaries
+--- PASS: TestFrontmatterBoundaries (0.00s)
+=== RUN   TestMetadataFiles
+--- PASS: TestMetadataFiles (0.00s)
+=== RUN   TestMetadataFIFO
+--- PASS: TestMetadataFIFO (0.01s)
+=== RUN   TestMetadataUnreadableFile
+--- PASS: TestMetadataUnreadableFile (0.00s)
+=== RUN   TestMetadataStructureLimits
+--- PASS: TestMetadataStructureLimits (0.00s)
+=== RUN   TestSkillDiscoveryPolicy
+--- PASS: TestSkillDiscoveryPolicy (0.33s)
+=== RUN   TestReviewedSkillFixtures
+=== RUN   TestReviewedSkillFixtures/quoted
+=== RUN   TestReviewedSkillFixtures/folded
+=== RUN   TestReviewedSkillFixtures/literal
+=== RUN   TestReviewedSkillFixtures/compatible
+=== RUN   TestReviewedSkillFixtures/duplicate
+=== RUN   TestReviewedSkillFixtures/alias
+=== RUN   TestReviewedSkillFixtures/invalid
+--- PASS: TestReviewedSkillFixtures (0.01s)
+    --- PASS: TestReviewedSkillFixtures/quoted (0.00s)
+    --- PASS: TestReviewedSkillFixtures/folded (0.00s)
+    --- PASS: TestReviewedSkillFixtures/literal (0.00s)
+    --- PASS: TestReviewedSkillFixtures/compatible (0.00s)
+    --- PASS: TestReviewedSkillFixtures/duplicate (0.00s)
+    --- PASS: TestReviewedSkillFixtures/alias (0.00s)
+    --- PASS: TestReviewedSkillFixtures/invalid (0.00s)
+=== RUN   TestSkillCandidateBudgetRetainsUsableEntry
+--- PASS: TestSkillCandidateBudgetRetainsUsableEntry (0.68s)
+=== RUN   TestExactSkillFilename
+    metadata_test.go:507: case-insensitive filesystem
+--- SKIP: TestExactSkillFilename (0.00s)
+=== RUN   TestFullExecutableSnapshot
+--- PASS: TestFullExecutableSnapshot (0.00s)
+=== RUN   TestEnvironmentSnapshot
+--- PASS: TestEnvironmentSnapshot (0.00s)
+=== RUN   TestCustomExecutableHintsDoNotExecuteCandidates
+--- PASS: TestCustomExecutableHintsDoNotExecuteCandidates (0.00s)
+=== RUN   FuzzMetadata
+=== RUN   FuzzMetadata/seed#0
+=== RUN   FuzzMetadata/seed#1
+=== RUN   FuzzMetadata/seed#2
+--- PASS: FuzzMetadata (0.00s)
+    --- PASS: FuzzMetadata/seed#0 (0.00s)
+    --- PASS: FuzzMetadata/seed#1 (0.00s)
+    --- PASS: FuzzMetadata/seed#2 (0.00s)
+PASS
+ok  	uio/internal/session	1.647s
+=== RUN   TestPhysicalRetryTotalsDoNotDoubleCountCompletedTurns
+=== RUN   TestPhysicalRetryTotalsDoNotDoubleCountCompletedTurns/unknown
+=== RUN   TestPhysicalRetryTotalsDoNotDoubleCountCompletedTurns/known
+--- PASS: TestPhysicalRetryTotalsDoNotDoubleCountCompletedTurns (0.05s)
+    --- PASS: TestPhysicalRetryTotalsDoNotDoubleCountCompletedTurns/unknown (0.03s)
+    --- PASS: TestPhysicalRetryTotalsDoNotDoubleCountCompletedTurns/known (0.03s)
+=== RUN   TestPhysicalAttemptRecoveryRetainsAmbiguousBilling
+--- PASS: TestPhysicalAttemptRecoveryRetainsAmbiguousBilling (0.03s)
+=== RUN   TestPhysicalAttemptResultRequiresPendingIdentity
+--- PASS: TestPhysicalAttemptResultRequiresPendingIdentity (0.02s)
+=== RUN   TestCacheMissReasonsFromStoredRequests
+--- PASS: TestCacheMissReasonsFromStoredRequests (0.05s)
+=== RUN   TestCacheMissBelowMinimum
+--- PASS: TestCacheMissBelowMinimum (0.01s)
+=== RUN   TestCacheMissForkComparesSharedPrefix
+--- PASS: TestCacheMissForkComparesSharedPrefix (0.03s)
+=== RUN   TestCatalogPartsAreStoredOnceAndSwept
+--- PASS: TestCatalogPartsAreStoredOnceAndSwept (0.01s)
+=== RUN   TestCatalogPartDigestMismatchRefusesAdmission
+--- PASS: TestCatalogPartDigestMismatchRefusesAdmission (0.01s)
+=== RUN   TestCredentialClaimSerializesAndRecovers
+--- PASS: TestCredentialClaimSerializesAndRecovers (0.20s)
+=== RUN   TestFinishComposesResultFromMixedCommands
+--- PASS: TestFinishComposesResultFromMixedCommands (0.01s)
+=== RUN   TestLateResultsReplayAndFinish
+--- PASS: TestLateResultsReplayAndFinish (0.01s)
+=== RUN   TestConcurrentCommandCommits
+--- PASS: TestConcurrentCommandCommits (0.01s)
+=== RUN   TestCompactEpochStartsAtTheMarker
+--- PASS: TestCompactEpochStartsAtTheMarker (0.01s)
+=== RUN   TestCompactEpochIsAtomic
+--- PASS: TestCompactEpochIsAtomic (0.01s)
+=== RUN   TestCompactEpochRefusesPendingCallsAndStaleHistory
+--- PASS: TestCompactEpochRefusesPendingCallsAndStaleHistory (0.01s)
+=== RUN   TestRebuildAndForksRespectTheMarker
+--- PASS: TestRebuildAndForksRespectTheMarker (0.02s)
+=== RUN   TestGCPurgesCompactedConversation
+--- PASS: TestGCPurgesCompactedConversation (0.01s)
+=== RUN   TestDiskFullRollsBack
+--- PASS: TestDiskFullRollsBack (0.01s)
+=== RUN   TestCorruptionDiagnostics
+--- PASS: TestCorruptionDiagnostics (0.00s)
+=== RUN   TestPromptLeaseRejectsDeletedConversation
+--- PASS: TestPromptLeaseRejectsDeletedConversation (0.01s)
+=== RUN   TestAutoGCClaimBoundsLockWait
+--- PASS: TestAutoGCClaimBoundsLockWait (0.02s)
+=== RUN   TestAutoGCNotDueTakesNoLock
+--- PASS: TestAutoGCNotDueTakesNoLock (0.01s)
+=== RUN   TestAutomaticGCConcurrentClaimAndRecovery
+--- PASS: TestAutomaticGCConcurrentClaimAndRecovery (0.02s)
+=== RUN   TestGCCandidateReportsProtection
+=== RUN   TestGCCandidateReportsProtection/lease
+=== RUN   TestGCCandidateReportsProtection/fork
+=== RUN   TestGCCandidateReportsProtection/active
+--- PASS: TestGCCandidateReportsProtection (0.01s)
+    --- PASS: TestGCCandidateReportsProtection/lease (0.00s)
+    --- PASS: TestGCCandidateReportsProtection/fork (0.00s)
+    --- PASS: TestGCCandidateReportsProtection/active (0.00s)
+=== RUN   TestConcurrentOpens
+=== RUN   TestConcurrentOpens/fresh
+=== RUN   TestConcurrentOpens/existing
+--- PASS: TestConcurrentOpens (0.12s)
+    --- PASS: TestConcurrentOpens/fresh (0.09s)
+    --- PASS: TestConcurrentOpens/existing (0.03s)
+=== RUN   TestTwoOpenersInitializeEmptyDatabase
+--- PASS: TestTwoOpenersInitializeEmptyDatabase (0.13s)
+=== RUN   TestPurgeGroupAndForkRefusal
+--- PASS: TestPurgeGroupAndForkRefusal (0.01s)
+=== RUN   TestRendererVersionIsBound
+=== RUN   TestRendererVersionIsBound/admission_and_reset
+=== RUN   TestRendererVersionIsBound/compaction
+=== RUN   TestRendererVersionIsBound/compacted_rebuild_and_forks
+--- PASS: TestRendererVersionIsBound (0.04s)
+    --- PASS: TestRendererVersionIsBound/admission_and_reset (0.01s)
+    --- PASS: TestRendererVersionIsBound/compaction (0.01s)
+    --- PASS: TestRendererVersionIsBound/compacted_rebuild_and_forks (0.02s)
+=== RUN   TestAtomicRequestAttemptRollbackAndRecovery
+--- PASS: TestAtomicRequestAttemptRollbackAndRecovery (0.01s)
+=== RUN   TestInterruptedRequestAccounting
+--- PASS: TestInterruptedRequestAccounting (0.01s)
+=== RUN   TestLastRequestSize
+--- PASS: TestLastRequestSize (0.01s)
+=== RUN   TestSettingsSnapshotSharingInspectionAndGC
+--- PASS: TestSettingsSnapshotSharingInspectionAndGC (0.01s)
+=== RUN   TestSettingsAndSemanticsRollbackWithEvent
+--- PASS: TestSettingsAndSemanticsRollbackWithEvent (0.01s)
+=== RUN   TestBoundedSharedBaselineCountsReferencedSettings
+=== RUN   TestBoundedSharedBaselineCountsReferencedSettings/combined
+=== RUN   TestBoundedSharedBaselineCountsReferencedSettings/snapshot
+--- PASS: TestBoundedSharedBaselineCountsReferencedSettings (0.03s)
+    --- PASS: TestBoundedSharedBaselineCountsReferencedSettings/combined (0.01s)
+    --- PASS: TestBoundedSharedBaselineCountsReferencedSettings/snapshot (0.02s)
+=== RUN   TestSkillCatalogFrozenAcrossForksAndLaterMessages
+--- PASS: TestSkillCatalogFrozenAcrossForksAndLaterMessages (0.01s)
+=== RUN   TestSkillCatalogEmptyFirstMessageStaysEmpty
+--- PASS: TestSkillCatalogEmptyFirstMessageStaysEmpty (0.01s)
+=== RUN   TestSkillCatalogEmptyForkDoesNotReadLaterParentTurns
+--- PASS: TestSkillCatalogEmptyForkDoesNotReadLaterParentTurns (0.01s)
+=== RUN   TestLeaseAndToolIntegrity
+--- PASS: TestLeaseAndToolIntegrity (0.01s)
+=== RUN   TestImmutableGraph
+--- PASS: TestImmutableGraph (0.01s)
+=== RUN   TestUnverifiableLease
+--- PASS: TestUnverifiableLease (0.01s)
+=== RUN   TestInitAndPermissions
+--- PASS: TestInitAndPermissions (0.01s)
+=== RUN   TestSchemaMatchesStorageDocumentation
+--- PASS: TestSchemaMatchesStorageDocumentation (0.00s)
+=== RUN   TestToolTextRepairAndStartedRecovery
+--- PASS: TestToolTextRepairAndStartedRecovery (0.01s)
+=== RUN   TestDeterministicReset
+--- PASS: TestDeterministicReset (0.01s)
+=== RUN   TestRawDeclarationMismatch
+--- PASS: TestRawDeclarationMismatch (0.01s)
+=== RUN   TestSubagentReservationsAtomicSettlementAndRecovery
+--- PASS: TestSubagentReservationsAtomicSettlementAndRecovery (0.01s)
+=== RUN   TestSubagentAdmissionRejectsRaisedLimitsAndTools
+--- PASS: TestSubagentAdmissionRejectsRaisedLimitsAndTools (0.01s)
+=== RUN   TestSubagentParentDeathBlocksRequests
+--- PASS: TestSubagentParentDeathBlocksRequests (0.01s)
+=== RUN   TestPolicyAdmissionAndRollback
+=== RUN   TestPolicyAdmissionAndRollback/default_choice
+=== RUN   TestPolicyAdmissionAndRollback/other_choice
+=== RUN   TestPolicyAdmissionAndRollback/raised_steps
+--- PASS: TestPolicyAdmissionAndRollback (0.02s)
+    --- PASS: TestPolicyAdmissionAndRollback/default_choice (0.01s)
+    --- PASS: TestPolicyAdmissionAndRollback/other_choice (0.01s)
+    --- PASS: TestPolicyAdmissionAndRollback/raised_steps (0.01s)
+=== RUN   TestMalformedRootPolicyRefusesNesting
+--- PASS: TestMalformedRootPolicyRefusesNesting (0.04s)
+=== RUN   TestTimingsJoinRequestsToTheirTurns
+--- PASS: TestTimingsJoinRequestsToTheirTurns (0.01s)
+PASS
+ok  	uio/internal/store	1.217s
+=== RUN   TestValidation
+--- PASS: TestValidation (0.00s)
+=== RUN   TestFormatExampleIsValid
+--- PASS: TestFormatExampleIsValid (0.00s)
+=== RUN   TestValidateExplainsIncompleteJSON
+--- PASS: TestValidateExplainsIncompleteJSON (0.00s)
+=== RUN   TestContinuationIndex
+--- PASS: TestContinuationIndex (0.00s)
+PASS
+ok  	uio/internal/summary	0.074s
+=== RUN   TestClean
+--- PASS: TestClean (0.00s)
+PASS
+ok  	uio/internal/textutil	0.064s
+=== RUN   TestFloodCapture
+--- PASS: TestFloodCapture (0.00s)
+=== RUN   TestInvalidBytesAndANSI
+--- PASS: TestInvalidBytesAndANSI (0.00s)
+=== RUN   TestSanitizedStorageCeiling
+--- PASS: TestSanitizedStorageCeiling (0.00s)
+=== RUN   TestTruncateAroundLimit
+--- PASS: TestTruncateAroundLimit (0.00s)
+=== RUN   TestTruncateKeepsQuarterHeadAndTail
+--- PASS: TestTruncateKeepsQuarterHeadAndTail (0.00s)
+=== RUN   TestTruncateMultiByteCutPoints
+--- PASS: TestTruncateMultiByteCutPoints (0.00s)
+=== RUN   TestTruncateTinyLimitAndInvalidBytes
+--- PASS: TestTruncateTinyLimitAndInvalidBytes (0.00s)
+=== RUN   TestFinalFrames
+--- PASS: TestFinalFrames (0.00s)
+=== RUN   TestCaptureKeepsFinalProgressFrame
+--- PASS: TestCaptureKeepsFinalProgressFrame (0.00s)
+=== RUN   TestCollapseBlankLines
+--- PASS: TestCollapseBlankLines (0.00s)
+=== RUN   TestFoldRepeats
+--- PASS: TestFoldRepeats (0.00s)
+=== RUN   TestFoldRepeatsKeepsErrorLines
+--- PASS: TestFoldRepeatsKeepsErrorLines (0.00s)
+=== RUN   TestCompactJSON
+--- PASS: TestCompactJSON (0.00s)
+=== RUN   TestCommandTimeout
+=== RUN   TestCommandTimeout/default
+=== RUN   TestCommandTimeout/configured_default
+=== RUN   TestCommandTimeout/shorter_override
+=== RUN   TestCommandTimeout/longer_override
+=== RUN   TestCommandTimeout/zero
+=== RUN   TestCommandTimeout/negative
+=== RUN   TestCommandTimeout/overflow
+--- PASS: TestCommandTimeout (0.00s)
+    --- PASS: TestCommandTimeout/default (0.00s)
+    --- PASS: TestCommandTimeout/configured_default (0.00s)
+    --- PASS: TestCommandTimeout/shorter_override (0.00s)
+    --- PASS: TestCommandTimeout/longer_override (0.00s)
+    --- PASS: TestCommandTimeout/zero (0.00s)
+    --- PASS: TestCommandTimeout/negative (0.00s)
+    --- PASS: TestCommandTimeout/overflow (0.00s)
+=== RUN   FuzzFinalFrames
+=== RUN   FuzzFinalFrames/seed#0
+=== RUN   FuzzFinalFrames/seed#1
+=== RUN   FuzzFinalFrames/seed#2
+=== RUN   FuzzFinalFrames/seed#3
+--- PASS: FuzzFinalFrames (0.00s)
+    --- PASS: FuzzFinalFrames/seed#0 (0.00s)
+    --- PASS: FuzzFinalFrames/seed#1 (0.00s)
+    --- PASS: FuzzFinalFrames/seed#2 (0.00s)
+    --- PASS: FuzzFinalFrames/seed#3 (0.00s)
+=== RUN   FuzzTransforms
+=== RUN   FuzzTransforms/seed#0
+=== RUN   FuzzTransforms/seed#1
+=== RUN   FuzzTransforms/seed#2
+=== RUN   FuzzTransforms/seed#3
+=== RUN   FuzzTransforms/seed#4
+--- PASS: FuzzTransforms (0.00s)
+    --- PASS: FuzzTransforms/seed#0 (0.00s)
+    --- PASS: FuzzTransforms/seed#1 (0.00s)
+    --- PASS: FuzzTransforms/seed#2 (0.00s)
+    --- PASS: FuzzTransforms/seed#3 (0.00s)
+    --- PASS: FuzzTransforms/seed#4 (0.00s)
+PASS
+ok  	uio/internal/tools/bash	0.071s
+?   	uio/internal/tools/fake	[no test files]

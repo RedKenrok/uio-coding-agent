@@ -1,0 +1,100 @@
+# Permissions
+
+Bash commands run inside the [shell sandbox](#shell-sandbox) by default: they can change the project, cannot read the rest of your home directory, and have no network access unless you allow it. Provider API keys (`api_key_env`) are never passed to commands, with or without the sandbox.
+
+```sh
+uio trust list
+uio trust remove /absolute/path/to/project
+uio --no-tools "explain this code"
+```
+
+The first prompt with tools in an untrusted directory asks on `/dev/tty` to trust the directory and its descendants. If the folder is not a Git root, the prompt warns how many nested Git repositories sit below it and previews the byte size and redacted first lines of `AGENTS.md` (or `none`). Any `.agents/uio.toml` file requires its own confirmation, even with `--no-tools`, and asks again whenever its content changes. Declining or having no terminal exits 6; pass `--trust` in scripts when you choose to trust upfront. Trust uses resolved paths; `uio trust remove DIR` also revokes project settings trust below `DIR`.
+
+With `sandbox.enabled = false`, the first tool-enabled run prints a one-time warning on stderr and commands run with your OS permissions. An agent can never grant trust; see [invocation constraints](reference/commands.md#invocation-constraints) and [undo](data-and-recovery.md#undo-the-file-changes-of-a-run).
+
+## Shell sandbox
+
+```sh
+uio --network "update dependencies"               # allowlisted registries via proxy for one run
+uio --network=on "reach an arbitrary host"        # full network for one run
+uio settings set sandbox.write_paths ~/code/shared
+uio doctor
+```
+
+uio does not run commands when the project is your home folder, a folder above it, or `/`, because your keys and private files would then be part of the project. Start uio in a subfolder instead. A Git repository in your home folder, such as one for dotfiles, does not count as the project of the folders below it.
+
+macOS itself enforces the sandbox. When the sandbox cannot start, tool calls are refused until you disable the sandbox at your own risk (`uio settings set sandbox.enabled false`) or use `--no-tools` ([supported systems](installation.md#supported-systems)).
+
+With the sandbox enabled, commands:
+
+- **Read and write** the project (the Git worktree, or the working directory outside Git), a private per-project `HOME`, and a private per-run `TMPDIR` (deleted when the run ends).
+- **Read only** system folders, the programs and downloaded packages of common toolchains (parts of `~/.cargo`, `~/go`, `~/.npm`, `~/.m2`, `~/.gradle`, `~/.nuget`, known build caches in `~/.cache` and `~/Library/Caches`, and similar), plus global skills in `~/.config/uio/skills`. The credentials and settings in those folders, such as `~/.m2/settings.xml` and `~/.gradle/gradle.properties`, stay out of reach. If a build needs another file there, add it to `sandbox.read_paths`. Unreadable `PATH` entries are dropped.
+- **Cannot read** the rest of your home folder (`~/.ssh`, `~/.aws`, `~/.config`), uio's data and settings folders (no setting opens them), the environment of your other processes, or [secret files in the project](#secret-files).
+- **Cannot change** [files that run code later](#protected-files), such as Git hooks, editor tasks and the settings of coding agents.
+- **Receive a short environment** (filtered `PATH`, locale, Git identity, toolchain variables and `sandbox.pass_env`), no network by default, Unix sockets inside `TMPDIR` only, no signalling of your other processes, and no access to your terminal windows. A program that opens a terminal of its own, such as `script`, works.
+
+### Secret files
+
+Commands cannot read, change or move these files in the project:
+
+- `.env` and `.env.*`, except `.env.example`, `.env.sample`, `.env.template` and `.env.dist`;
+- the patterns of `sandbox.hidden_files`;
+- `credentials.json`, `.netrc`, `.pypirc`, `id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.p12` and `*.pfx`, when Git does not track the file as it is now. Outside Git, all of them are hidden.
+
+A key that is part of the repository stays readable, because tests often use such keys. After you change a tracked file, it counts as untracked until you add it to Git again. A `.pem` file with only public certificates stays readable too. uio makes this list at the first command of a run, so a command can use a key that it creates during that run. To let commands use an existing key, such as a certificate for local development, add its full path to `sandbox.read_paths`.
+
+uio does not look for these key files in folders with installed packages or build output, such as `node_modules` and `.venv`. It also does not hide `.npmrc`, because npm must read it. Keep the token itself out of a project's `.npmrc`, and refer to a variable instead (`${NPM_TOKEN}`).
+
+uio leaves the same files out of the snapshots for `uio undo`, so undo cannot restore them.
+
+### Protected files
+
+Some files start programs outside the sandbox when you open a folder, use Git or start another tool. Commands can read these files but not change them:
+
+- Git hooks and configuration, including the folder that `core.hooksPath` names, files that the configuration includes, `.husky`, and the `.git` file of a submodule or linked work tree;
+- `.envrc` and shell startup files such as `.zshrc`;
+- tasks and settings of VS Code, JetBrains IDEs, Zed, Vim and Neovim;
+- settings, hooks and MCP servers (programs that give an agent extra tools) of Claude Code, Codex, Cursor and Gemini CLI;
+- `.agents/uio.toml`.
+
+This also holds in nested folders and nested repositories that exist when the run starts. In the project root, commands also cannot create `.git`, `.vscode`, `.idea`, `.agents` and similar folders while they are missing. Create the folder yourself once; after that, only the files listed above stay read-only.
+
+Two settings change the list. Patterns follow the rules of `sandbox.hidden_files`:
+
+```sh
+uio settings add sandbox.protected_paths "deploy/*.sh"   # commands may not change these either
+uio settings add sandbox.editable_paths .husky           # commands may change these after all
+```
+
+A project can add to `sandbox.protected_paths`, but it cannot remove what you protect. Only your own settings file can set `sandbox.editable_paths`. That setting never opens Git's own hooks and configuration, shell startup files or uio's settings.
+
+Commands can write the state of a rebase, because they cannot rebase otherwise. uio warns you when a run leaves a rebase, cherry-pick or bisect open. Check its remaining steps before you continue it, because a step can run a command.
+
+### What the sandbox cannot protect
+
+- **Ordinary project files.** Commands can change every ordinary project file, such as a `Makefile`, a script in `package.json`, `.pre-commit-config.yaml` or a dev container file. A new nested repository can also hold hooks of its own. Review the diff before you run project code outside the sandbox.
+- **Files with more than one name.** A hard link is a second name for the same file. When a file in the project is a hard link to a file elsewhere, a command that changes it changes both. Package managers such as pnpm can link the files in `node_modules` to one store for all projects. Set `package-import-method=copy` in pnpm to give each project its own copy.
+- **Data sent to allowed hosts.** In the `proxy` mode, a command can put data in a request to an allowed host, or upload it with an account of its own. macOS might also contact a server that a certificate names, outside the proxy. Keep the network `off` for code you do not trust.
+- **Names and sizes of files.** Commands cannot read files outside the allowed folders, but they can see whether a path exists, and its size and dates.
+
+### Loosening sandbox settings
+
+- `sandbox.network`: `off` (default), `proxy` or `on`. `proxy` allows ports 80 and 443 to built-in package registries (Go, npm, PyPI, crates.io, RubyGems, Maven Central, Packagist, NuGet, Hex, pub.dev, GitHub archive/release hosts) plus `sandbox.allowed_domains` (such as `*.example.com`), blocking loopback, private networks, `100.64.0.0/10` and cloud metadata endpoints. Bare `--network` enables `proxy` for one run; `--network=on` enables `on`.
+- `sandbox.allow_localhost_ports`: TCP ports on `127.0.0.1` and `::1` (such as `[5432, 6379]`) reachable while `sandbox.network` is `off` or `proxy`. With `off`, programs that verify certificates through macOS, such as Go programs, cannot make a TLS connection to such a port unless they load their own certificate list.
+- `sandbox.read_paths` and `sandbox.write_paths`: extra absolute or `~/` paths commands may read or write.
+- `sandbox.hidden_files`: extra case-insensitive `*`/`?` patterns hidden from commands (such as `*.pem` or `config/secrets.yml`). A project's list is added to yours.
+- `sandbox.pass_env`: extra host variable names or `PREFIX_*` wildcards to pass through. Provider keys are never passed; credential-like names (`TOKEN`, `SECRET`, `PASSWORD`, `KEY`, `PAT`) require exact user-config names.
+
+A continued conversation pins its `sandbox.*` values from its first message; `uio status` and `uio settings` show any drift from `.agents/uio.toml`. A project `.agents/uio.toml` cannot set `providers.*` or `sandbox.editable_paths`, and the trust prompt lists every loosened sandbox setting, [check](tools-and-subagents.md#check-commands-after-the-model-finishes) and [hook](tools-and-subagents.md#hooks).
+
+### Git, builds and secret redaction
+
+- **Go builds offline:** uio sets `GOPROXY` to your read-only module cache first and `GOSUMDB=off` when network is off, so cached modules work offline.
+- **Maven, Gradle and Node:** Maven and Gradle use the private `HOME`. Your own downloaded packages are a second, read-only source. Offline builds with Maven need version 3.9 or later. Maven does not read your `~/.m2/settings.xml`; to use it, add the file to `sandbox.read_paths` and pass its full path with `mvn -s`. Gradle needs local network sockets, so it works only with `sandbox.network` set to `on`. In the `proxy` mode, Maven and Node 24 or later use the proxy by themselves; other Java programs do not.
+- **Subagents:** a `uio` command inside the sandbox delegates outside the sandbox under the parent's limits and refuses broader paths or network modes.
+- **Git metadata:** `.git` is mostly read-only, so `git config`, `git remote add`, `git worktree add` and `git submodule` are blocked. Normal work such as commits, branches and rebases still works. Check `git status` for unexpected nested submodules after a run.
+- **Secret redaction:** before storing or sending tool output, uio redacts provider keys, `.env` values and credential-like environment values (at least 8 characters, including their URL-encoded and base64-encoded forms) to `[redacted NAME]`, and also redacts PEM private key blocks and well-known API token prefixes (OpenAI, Anthropic, Google, GitHub and AWS). Attaching a hidden file explicitly with `-f` warns and still sends it.
+
+For details of the macOS sandbox (Seatbelt), see [tools and supervision](technical/tools-and-supervision.md) and [data and recovery](data-and-recovery.md).
+
+[User documentation](README.md) | [Implementation](technical/tools-and-supervision.md)

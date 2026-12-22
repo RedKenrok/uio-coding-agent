@@ -1,0 +1,8 @@
+uio agent checks [--dry-run] [--json]
+uio agent usage [--json]
+uio agent diff [--stat | --name-only] [--json] [-- PATH...]
+
+Inspect the active primary run:
+  checks   preview configured automatic checks without running them
+  usage    show remaining steps, tokens, time and child slots
+  diff     compare the project with the run's starting snapshot

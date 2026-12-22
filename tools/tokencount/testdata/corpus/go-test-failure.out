@@ -1,0 +1,7 @@
+?   	golang.org/x/example/hello	[no test files]
+--- FAIL: TestString (0.00s)
+    reverse_test.go:19: String("Goodbye, world") == "dlrow ,eybdooG", want "dlrow ,olleH"
+    reverse_test.go:19: String("Goodbye, 世界") == "界世 ,eybdooG", want "界世 ,olleH"
+FAIL
+FAIL	golang.org/x/example/hello/reverse	0.204s
+FAIL

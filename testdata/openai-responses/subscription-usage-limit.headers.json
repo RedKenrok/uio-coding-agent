@@ -1,0 +1,51 @@
+{
+  "status": 200,
+  "headers": {
+    "Access-Control-Expose-Headers": [
+      "CF-Ray",
+      "CF-Ray"
+    ],
+    "Alt-Svc": [
+      "h3=\":443\"; ma=86400"
+    ],
+    "Cf-Cache-Status": [
+      "DYNAMIC"
+    ],
+    "Cf-Ray": [
+      "[removed]"
+    ],
+    "Date": [
+      "Tue, 08 Dec 2026 12:53:57 GMT"
+    ],
+    "Server": [
+      "cloudflare"
+    ],
+    "Set-Cookie": [
+      "[removed]"
+    ],
+    "Strict-Transport-Security": [
+      "max-age=31536000; includeSubDomains; preload"
+    ],
+    "X-Codex-Safety-Buffering-Enabled": [
+      "true"
+    ],
+    "X-Codex-Safety-Buffering-Faster-Model": [
+      "gpt-6-luna"
+    ],
+    "X-Codex-Turn-State": [
+      "[removed]"
+    ],
+    "X-Content-Type-Options": [
+      "nosniff"
+    ],
+    "X-Models-Etag": [
+      "W/\"00000000000000000000000000000000\""
+    ],
+    "X-Oai-Request-Id": [
+      "req_0123456789abcdef0123456789abcdef"
+    ],
+    "X-Openai-Proxy-Wasm": [
+      "v0.1"
+    ]
+  }
+}

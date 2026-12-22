@@ -1,0 +1,299 @@
+# The capability records uio ships with, in the shape of the [models] table of the settings file. A settings file can override any field of them. Each comment explains where the values of the records below it come from and when they were last checked against the provider; docs/technical/provider-fact-review.md records each check. A price or limit checked long ago may be stale, so check it again before relying on it.
+
+# Provider listings can omit effort vocabularies, so embedded records retain documented levels. The subscription endpoint is not billed per token, so its records carry no prices. Its prompt cache is not documented either, so the cache minimum and lifetime stay unknown. Limits and efforts checked on 2026-10-04, image and PDF input on 2026-12-07.
+[models."chatgpt/gpt-6-sol"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "openai-patches"
+tokenizer = "o200k"
+structured_output = "native"
+context_window = 1050000
+max_output_tokens = 128000
+efforts = ["none", "low", "medium", "high", "xhigh", "max"]
+
+[models."chatgpt/gpt-6.1-sol"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "openai-patches"
+tokenizer = "o200k"
+structured_output = "native"
+context_window = 1050000
+max_output_tokens = 128000
+efforts = ["low", "medium", "high", "xhigh", "max"]
+
+# The OpenAI cache guide documents a 1,024-token minimum and a 30-minute lifetime renewed by reuse for these models. OpenRouter routes requests to an upstream it chooses, so the routed records keep the cache minimum and lifetime unknown.
+# The direct OpenAI and Anthropic records compact natively: the OpenAI compaction guide documents compaction_trigger for API keys, and Anthropic documents compaction on demand for its current models. Nothing documents it for the subscription endpoint or through OpenRouter. Prices and limits checked on 2026-10-04, cache minimums and lifetimes on 2026-10-08, image and PDF input on 2026-12-07.
+[models."openai/gpt-6-sol"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "openai-patches"
+tokenizer = "o200k"
+structured_output = "native"
+compaction = "native"
+context_window = 1050000
+max_output_tokens = 128000
+efforts = ["none", "low", "medium", "high", "xhigh", "max"]
+input_price = 2
+output_price = 10
+cache_read_price = 0.2
+cache_write_price = 2.5
+long_context_threshold = 272000
+long_context_input_factor = 2
+long_context_output_factor = 1.5
+cache_min_tokens = 1024
+cache_lifetime_seconds = 1800
+
+[models."openrouter/openai/gpt-6-sol"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "openai-patches"
+tokenizer = "o200k"
+context_window = 1050000
+max_output_tokens = 128000
+efforts = ["none", "low", "medium", "high", "xhigh", "max"]
+input_price = 2
+output_price = 10
+cache_read_price = 0.2
+cache_write_price = 2.5
+long_context_threshold = 272000
+long_context_input_factor = 2
+long_context_output_factor = 1.5
+
+[models."openai/gpt-6.1-sol"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "openai-patches"
+tokenizer = "o200k"
+structured_output = "native"
+compaction = "native"
+context_window = 1050000
+max_output_tokens = 128000
+efforts = ["low", "medium", "high", "xhigh", "max"]
+input_price = 2
+output_price = 10
+cache_read_price = 0.1
+cache_write_price = 2.5
+long_context_threshold = 272000
+long_context_input_factor = 2
+long_context_output_factor = 1.5
+cache_min_tokens = 1024
+cache_lifetime_seconds = 1800
+
+[models."openrouter/openai/gpt-6.1-sol"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "openai-patches"
+tokenizer = "o200k"
+context_window = 1050000
+max_output_tokens = 128000
+efforts = ["low", "medium", "high", "xhigh", "max"]
+input_price = 2
+output_price = 10
+cache_read_price = 0.1
+cache_write_price = 2.5
+long_context_threshold = 272000
+long_context_input_factor = 2
+long_context_output_factor = 1.5
+
+# Native model limits and effort levels are pinned to the official model and effort records. No record sets edit_format, because the run's default already gives Claude models search_replace and every other model apply_patch. The direct OpenAI, subscription and Anthropic records send --schema natively: the providers document text.format and output_config.format, and live runs found the subscription endpoint accepting text.format with uio's sign-in token. The routed records use the prompt fallback, because OpenRouter may pass the request to an upstream that ignores response_format. The Claude cache guide documents a 512-token minimum and a five-minute default lifetime. Prices and limits checked on 2026-10-04, cache minimums and lifetimes on 2026-10-08, image and PDF input on 2026-12-07.
+[models."anthropic/claude-sonnet-5-5"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "claude-high"
+tokenizer = "claude"
+structured_output = "native"
+compaction = "native"
+context_window = 1000000
+max_output_tokens = 128000
+efforts = ["low", "medium", "high", "xhigh", "max"]
+thinking = "adaptive"
+tool_choice = "auto"
+cache_breakpoints = true
+input_price = 2
+output_price = 10
+cache_read_price = 0.1
+cache_write_price = 2.5
+cache_write_1h_price = 4
+cache_min_tokens = 512
+cache_lifetime_seconds = 300
+
+# The Claude 5.6 values come from Anthropic's model, pricing, effort, cache, structured output and compaction pages, checked on 2026-12-22, and were not confirmed with a live request.
+[models."anthropic/claude-sonnet-5-6"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "claude-high"
+tokenizer = "claude"
+structured_output = "native"
+compaction = "native"
+context_window = 1000000
+max_output_tokens = 128000
+efforts = ["low", "medium", "high", "xhigh", "max"]
+thinking = "adaptive"
+tool_choice = "auto"
+cache_breakpoints = true
+input_price = 2
+output_price = 10
+cache_read_price = 0.1
+cache_write_price = 2.5
+cache_write_1h_price = 4
+cache_min_tokens = 512
+cache_lifetime_seconds = 300
+
+[models."anthropic/claude-opus-5-6"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "claude-high"
+tokenizer = "claude"
+structured_output = "native"
+compaction = "native"
+context_window = 1000000
+max_output_tokens = 128000
+efforts = ["low", "medium", "high", "xhigh", "max"]
+thinking = "adaptive"
+tool_choice = "auto"
+cache_breakpoints = true
+input_price = 4
+output_price = 20
+cache_read_price = 0.2
+cache_write_price = 5
+cache_write_1h_price = 8
+cache_min_tokens = 512
+cache_lifetime_seconds = 300
+
+# Claude Haiku 5.5 prices a request whose prompt is over 100,000 tokens, cache reads and writes included, at five times every rate. long_context_cap keeps runs below that tier, because no default window should reach it.
+[models."anthropic/claude-haiku-5-5"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "claude-high"
+tokenizer = "claude"
+structured_output = "native"
+compaction = "native"
+context_window = 1000000
+max_output_tokens = 128000
+efforts = ["low", "medium", "high", "xhigh", "max"]
+thinking = "adaptive"
+tool_choice = "auto"
+cache_breakpoints = true
+input_price = 0.1
+output_price = 0.5
+cache_read_price = 0.01
+cache_write_price = 0.125
+cache_write_1h_price = 0.2
+long_context_threshold = 100000
+long_context_input_factor = 5
+long_context_output_factor = 5
+long_context_cap = true
+cache_min_tokens = 512
+cache_lifetime_seconds = 300
+
+[models."openrouter/anthropic/claude-sonnet-5.5"]
+image_input = "supported"
+pdf_input = "supported"
+image_resize = "claude-high"
+tokenizer = "claude"
+context_window = 1000000
+max_output_tokens = 128000
+efforts = ["low", "medium", "high", "xhigh", "max"]
+thinking = "adaptive"
+tool_choice = "auto"
+cache_breakpoints = true
+input_price = 2
+output_price = 10
+cache_read_price = 0.1
+cache_write_price = 2.5
+cache_write_1h_price = 4
+
+# Gemini records follow Google's model pages, its pricing page and its thinking guide, which lists the levels each model takes. A Gemini 4 window holds input and output together. Implicit caching needs a 4,096-token prefix on Gemini 3 and 4 models, and Google keeps cached prefixes for an unstated time, so the lifetime stays unknown. 3.1 Flash-Lite also accepted none in a live check, which turned its thinking off. Models whose price changes on a known date, such as gemini-3.8-flash, have no record, so a stale price is never shown; the listing still supplies their limits. Prices, limits and thinking levels checked on 2026-12-08.
+[models."gemini/gemini-4-carbon"]
+image_input = "supported"
+pdf_input = "supported"
+structured_output = "native"
+context_window = 1048576
+max_output_tokens = 32768
+efforts = ["low", "medium", "high"]
+input_price = 4
+output_price = 20
+cache_read_price = 0.2
+cache_min_tokens = 4096
+
+[models."gemini/gemini-4-neon"]
+image_input = "supported"
+pdf_input = "supported"
+structured_output = "native"
+context_window = 1048576
+max_output_tokens = 65536
+efforts = ["low", "medium", "high", "xhigh"]
+input_price = 3
+output_price = 15
+cache_read_price = 0.15
+cache_min_tokens = 4096
+
+[models."gemini/gemini-4-hydrogen"]
+image_input = "supported"
+pdf_input = "supported"
+structured_output = "native"
+context_window = 1048576
+max_output_tokens = 65536
+efforts = ["low", "medium", "high", "xhigh"]
+input_price = 1.5
+output_price = 7.5
+cache_read_price = 0.075
+cache_min_tokens = 4096
+
+[models."gemini/gemini-3.1-pro-preview"]
+image_input = "supported"
+pdf_input = "supported"
+structured_output = "native"
+context_window = 1048576
+max_output_tokens = 65536
+efforts = ["low", "medium", "high"]
+input_price = 2
+output_price = 12
+cache_read_price = 0.2
+long_context_threshold = 200000
+long_context_input_factor = 2
+long_context_output_factor = 1.5
+cache_min_tokens = 4096
+
+[models."gemini/gemini-3.5-flash-lite"]
+image_input = "supported"
+pdf_input = "supported"
+structured_output = "native"
+context_window = 1048576
+max_output_tokens = 65536
+efforts = ["minimal", "low", "medium", "high"]
+input_price = 0.3
+output_price = 2.5
+cache_read_price = 0.03
+cache_min_tokens = 4096
+
+[models."gemini/gemini-3.1-flash-lite"]
+image_input = "supported"
+pdf_input = "supported"
+structured_output = "native"
+context_window = 1048576
+max_output_tokens = 65536
+efforts = ["none", "minimal", "low", "medium", "high"]
+input_price = 0.25
+output_price = 1.5
+cache_read_price = 0.025
+cache_min_tokens = 4096
+
+# A routed reasoning flag does not document model-specific effort levels; explicit local assertions can supply them. Limits and prices checked on 2026-10-04.
+[models."openrouter/qwen/qwen3.8-27b:free"]
+context_window = 262144
+max_output_tokens = 235929
+efforts = []
+input_price = 0
+output_price = 0
+cache_read_price = 0
+cache_write_price = 0
+
+[models."openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"]
+context_window = 1000000
+max_output_tokens = 65536
+efforts = []
+input_price = 0
+output_price = 0
+cache_read_price = 0
+cache_write_price = 0

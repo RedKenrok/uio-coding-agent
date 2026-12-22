@@ -1,0 +1,18 @@
+uio undo [-c REF] [--run RUN_ID] [--dry-run] [--force] [--json] [-- PATH...]
+
+Put the project's files back as they were before the latest run of the attached
+conversation with changes still in place. Without paths, undo all remaining files.
+After --, give literal project-relative files or directories from that run.
+A conflict keeps all files and exits 11. Review the diff before forcing.
+Recovered or overlapping snapshots need both --run and --force.
+
+  --run RUN_ID   undo this run, from uio history --runs; refused while a later
+                 run that is not undone changed the same files
+  --dry-run      list what would change and change nothing
+  --force        also restore files that changed after the run, which loses
+                 those later changes
+
+Undo needs Git. It does not restore ignored files, changes outside the project,
+or effects outside the machine, and it never moves a branch: when the run made
+commits, it lists them and prints the git reset command. The conversation keeps
+the run; the next prompt tells the model which files changed back.

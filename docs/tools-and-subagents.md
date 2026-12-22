@@ -1,0 +1,103 @@
+# Tools and subagents
+
+The agent has one tool: Bash. Every command starts fresh in the pinned working directory with stdin from `/dev/null`, merged output streams, and the [shell sandbox](permissions.md#shell-sandbox) on by default.
+
+```sh
+uio --no-tools "explain this pasted code"
+uio --max-steps 10 --max-tokens 20000 --timeout 120 "investigate this failure"
+```
+
+Defaults: 50 steps, 30-minute run timeout, 60-second tool timeout and 8192 tokens of model-visible output per command (`tools.output_tokens`, keeping the first quarter and last three quarters around an omission marker). Stored capture is 256 KiB and hard command output cap is 16 MiB. Hitting a step, token, time or context limit stops cleanly with exit 4.
+
+## Parallel commands and output minification
+
+One Bash call can run up to `tools.max_parallel_commands` independent commands (default 8) at once; dependent steps stay chained with `&&`. Failing commands do not stop siblings, and results arrive early as each command finishes:
+
+```text
+> [1/2] go test ./...
+> [2/2] golangci-lint run ./...
+< [2/2] exit 0 · no output · 3.1 s
+< [1/2] exit 1 · 48 lines · 9.4 s
+```
+
+To save tokens across turns, `tools.minify_output` (default `auto`) compacts JSON, XML/HTML and whitespace on outputs of at least 1 KiB, and shortens strings, URLs and repeated log lines when output would otherwise be cut. File viewers (`cat`, `sed`, `grep`, `git diff`) and `verbatim: true` calls are never rewritten, and `uio history` always keeps full stored output ([details](reference/bash-tool.md#minified-output)):
+
+```sh
+uio settings set tools.minify_output lossless   # lossless transforms only
+uio settings set tools.minify_output off        # no rewriting, cut only
+```
+
+### Images
+
+When a command prints whole PNG, JPEG, GIF, WebP or PDF files (for example `cat screenshot.png` or `cat report.pdf`) and the model supports them (`image_input` or `pdf_input` = `"supported"`), uio attaches them to the tool result just like [attached images](input-output.md#images) and [PDFs](input-output.md#pdfs). Large images are shrunk to the model's `image_resize` rule ([details](reference/bash-tool.md#images)).
+
+## Editing files
+
+Every tool-enabled run puts `apply_patch` on `PATH` (also available as `uio apply_patch`). It accepts Codex patches, SEARCH/REPLACE blocks and unified diffs, applying changes only when every hunk matches uniquely so a failed patch never leaves a half-edited file. Claude models see SEARCH/REPLACE first and other models see Codex format first; override per model with `models."PROVIDER/MODEL".edit_format` ([apply_patch reference](reference/apply-patch.md)).
+
+## Check commands after the model finishes
+
+Configure commands that must pass after a primary run edits project files:
+
+```toml
+# .agents/uio.toml
+[checks]
+commands = ["make test", 'test -z "$(gofmt -l .)"']
+attempts = 2
+timeout_seconds = 600
+```
+
+Checks run in order from the project root inside the sandbox only when files changed; a failure returns its output to the model up to `checks.attempts` times before stopping with exit 7 (`check.failed`). Runs that stop at a step, token or context limit run checks once as a report (keeping exit 4). Skip checks for one prompt with `--set checks.commands=`. Checks in `.agents/uio.toml` are listed in the [trust question](permissions.md).
+
+## Hooks
+
+Run formatters or notifications at two fixed moments:
+
+```toml
+# .agents/uio.toml
+[hooks]
+after_edit = ["./scripts/format-changed"]
+after_run = ["./scripts/record-result"]
+```
+
+- `after_edit` runs once per batch of changed files after a final answer and before checks; its edits are included in `uio undo`, and a failure returns to the model up to `checks.attempts` times (exit 7, `hook.failed`).
+- `after_run` runs once after a prompt finishes (except after interrupt, timeout or crash); failures warn on stderr without changing exit code.
+- Each hook receives one JSON object on stdin (`version`, `event`, `run_id`, `conversation_id`, `project_root`, `paths`, `paths_truncated`, plus `status` and `cause` for `after_run`), with no prompt text or secrets.
+- **User hooks** (in `~/.config/uio/config.toml` or `--set`) run outside the sandbox with your normal permissions. **Project hooks** (in `.agents/uio.toml`) run inside the sandbox (`after_run` read-only) and are skipped with a warning if the sandbox is off.
+- Override empty with `--set hooks.after_edit=` or `--set hooks.after_run=`. Runs where hooks executed require `--repeat` on [`uio retry`](reference/commands.md#retry-details).
+
+## Run without tools
+
+`--no-tools` (or `tools.enabled = false`) revokes Bash for one run while keeping the frozen tool definition so the [prompt cache](conversations.md#prompt-cache) stays warm. Any model call to Bash returns `not_run` ([exact text](reference/bash-tool.md#arguments)) and counts as a step. Malformed Bash calls also return `not_run` with the expected shape so the model can retry.
+
+## Delegate work
+
+Primary agents can run subagents in parallel with `uio --name NAME "TASK"` (`&` and `wait`). Each subagent starts fresh with its own prompt, shares project files (use separate files or worktrees), and can never delegate further, grant trust or raise its parent's limits.
+
+```sh
+uio --subagent-effort low "delegate separate parser and lexer investigations"
+uio --subagent-model openai/gpt-6-sol --subagent-effort low "start children with this pair"
+```
+
+Defaults: at most 4 unfinished subagents (`subagents.max_count`) and a shared 2,000,000 billed-token pool (`subagents.max_tokens`, divided per child; see [settings reference](reference/settings.md#additional-setting-leaves)). Inspect a subagent from your shell with `-c PARENT/NAME` (or bare `NAME` when unique). While a subagent runs a command, your terminal status line shows the subagent's name and current command.
+
+## Primary agent inspection
+
+Inside a primary agent's Bash tool, `uio` allows read-only inspection of its own conversation and subagents:
+
+```sh
+uio list --active --name reviewer
+uio history --runs
+uio search "retry budget" --limit 5
+uio last -c reviewer
+uio usage
+uio agent usage
+uio agent checks --dry-run
+uio agent diff
+uio diff --all --stat
+uio undo --dry-run -- README.md
+```
+
+Agents cannot switch conversations, inspect hidden files, write settings, or apply real restores. Subagents cannot run `uio` at all ([invocation constraints](reference/commands.md#invocation-constraints)). Ctrl+C stops provider requests and tracked tool groups ([recovery](data-and-recovery.md)).
+
+[User documentation](README.md) | [Implementation](technical/tools-and-supervision.md)

@@ -1,0 +1,119 @@
+{
+	"Path": "uio",
+	"Main": true,
+	"Dir": "/home/user/Public/Drop Box/uio-coding-agent",
+	"GoMod": "/home/user/Public/Drop Box/uio-coding-agent/go.mod",
+	"GoVersion": "1.27.1"
+}
+{
+	"Path": "github.com/creack/pty",
+	"Version": "v1.1.24",
+	"Time": "2024-10-31T18:56:50Z",
+	"Dir": "/home/user/go/pkg/mod/github.com/creack/pty@v1.1.24",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/github.com/creack/pty/@v/v1.1.24.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=",
+	"GoModSum": "h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE="
+}
+{
+	"Path": "github.com/dlclark/regexp2/v2",
+	"Version": "v2.5.1",
+	"Time": "2026-07-17T02:05:55Z",
+	"Indirect": true,
+	"Dir": "/home/user/go/pkg/mod/github.com/dlclark/regexp2/v2@v2.5.1",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/github.com/dlclark/regexp2/v2/@v/v2.5.1.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:E5Ug7Dh264W1ymdySmiHNcDG7fmsR307APCE5R07a20=",
+	"GoModSum": "h1:avUrQvPaLz2DrFNHJF0taWAFFX2C1GMSSoeiqFjcBmU="
+}
+{
+	"Path": "github.com/dlclark/regexp2cg",
+	"Version": "v0.9.1",
+	"Time": "2026-07-17T02:12:20Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/google/uuid",
+	"Version": "v1.6.0",
+	"Time": "2024-01-23T18:54:04Z",
+	"Dir": "/home/user/go/pkg/mod/github.com/google/uuid@v1.6.0",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/github.com/google/uuid/@v/v1.6.0.mod",
+	"Sum": "h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=",
+	"GoModSum": "h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo="
+}
+{
+	"Path": "github.com/mattn/go-sqlite3",
+	"Version": "v1.14.52",
+	"Time": "2026-09-05T04:18:43Z",
+	"Dir": "/home/user/go/pkg/mod/github.com/mattn/go-sqlite3@v1.14.52",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/github.com/mattn/go-sqlite3/@v/v1.14.52.mod",
+	"GoVersion": "1.21",
+	"Sum": "h1:wVbm2Qnf4OXkqhBTSPuCRZDRnxfbVrrmiCEroVdog8U=",
+	"GoModSum": "h1:6JTjA44L93a0QCyJef5YvlPoKXntQPjzWv5gtm9sB6w="
+}
+{
+	"Path": "github.com/pelletier/go-toml/v2",
+	"Version": "v2.2.4",
+	"Time": "2025-04-07T11:11:38Z",
+	"Dir": "/home/user/go/pkg/mod/github.com/pelletier/go-toml/v2@v2.2.4",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/github.com/pelletier/go-toml/v2/@v/v2.2.4.mod",
+	"GoVersion": "1.21.0",
+	"Sum": "h1:mye9XuhQ6gvn5h28+VilKrrPoQVanw5PMw/TB0t5Ec4=",
+	"GoModSum": "h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY="
+}
+{
+	"Path": "github.com/pkg/errors",
+	"Version": "v0.9.1",
+	"Time": "2020-01-14T19:47:44Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/rivo/uniseg",
+	"Version": "v0.4.7",
+	"Time": "2024-02-08T13:16:15Z",
+	"Dir": "/home/user/go/pkg/mod/github.com/rivo/uniseg@v0.4.7",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/github.com/rivo/uniseg/@v/v0.4.7.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=",
+	"GoModSum": "h1:FN3SvrM+Zdj16jyLfmOkMNblXMcoc8DfTHruCPUcx88="
+}
+{
+	"Path": "github.com/tiktoken-go/tokenizer",
+	"Version": "v0.8.1",
+	"Time": "2026-07-17T16:05:43Z",
+	"Dir": "/home/user/go/pkg/mod/github.com/tiktoken-go/tokenizer@v0.8.1",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/github.com/tiktoken-go/tokenizer/@v/v0.8.1.mod",
+	"GoVersion": "1.26",
+	"Sum": "h1:4obDoB6/dhdBt9xMweX4nww5cjdOq/nYF4ecwPq2+mg=",
+	"GoModSum": "h1:eLA0t6nGvn9mDc7gt90qt7pMat+gE9ViqwQ6l9B+tA4="
+}
+{
+	"Path": "github.com/yuin/goldmark",
+	"Version": "v1.7.17",
+	"Time": "2026-03-19T06:21:23Z",
+	"Dir": "/home/user/go/pkg/mod/github.com/yuin/goldmark@v1.7.17",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/github.com/yuin/goldmark/@v/v1.7.17.mod",
+	"GoVersion": "1.22",
+	"Sum": "h1:p36OVWwRb246iHxA/U4p8OPEpOTESm4n+g+8t0EE5uA=",
+	"GoModSum": "h1:ip/1k0VRfGynBgxOz0yCqHrbZXhcjxyuS66Brc7iBKg="
+}
+{
+	"Path": "go.yaml.in/yaml/v3",
+	"Version": "v3.0.5",
+	"Time": "2026-07-26T14:51:55Z",
+	"Dir": "/home/user/go/pkg/mod/go.yaml.in/yaml/v3@v3.0.5",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/go.yaml.in/yaml/v3/@v/v3.0.5.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=",
+	"GoModSum": "h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg="
+}
+{
+	"Path": "golang.org/x/sys",
+	"Version": "v0.39.0",
+	"Time": "2025-11-25T15:35:26Z",
+	"Dir": "/home/user/go/pkg/mod/golang.org/x/sys@v0.39.0",
+	"GoMod": "/home/user/go/pkg/mod/cache/download/golang.org/x/sys/@v/v0.39.0.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:CvCKL8MeisomCi6qNZ+wbb0DN9E5AATixKsvNtMoMFk=",
+	"GoModSum": "h1:OgkHotnGiDImocRcuBABYBEXf8A9a87e/uXjp9XT3ks="
+}

@@ -1,0 +1,5 @@
+uio list [--project] [--json]
+uio list --active [--name NAME] [--project] [--json]
+
+List this conversation and its live subagent conversations, or with --active
+show active subagents started by this run.

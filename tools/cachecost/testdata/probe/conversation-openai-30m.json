@@ -1,0 +1,2905 @@
+{
+  "scenario": "conversation-openai-30m",
+  "started": "2026-12-07",
+  "nonce": "probe-00209331bdff",
+  "exchanges": [
+    {
+      "label": "prompt 1 step 1",
+      "elapsed_seconds": 0,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "48c862a4a903984471e4b65ba30d0c40f0d46dca993b64ee12381e06bfc5d3ff",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1796636407,
+        "created_at": 1796636406,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000043",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": null,
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "What would you like me to do with this code snippet?",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000050",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 10265,
+          "input_tokens_details": {
+            "cache_write_tokens": 10262,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 10262
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 10281
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 1 step 2",
+      "elapsed_seconds": 15,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "3fdca222b69d7ddbffd08f452889bcbb979fecd9b93c56df5b3e0a63e6e5722d",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636420,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000044",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "// keep the order of items735 stable for the report\nresult",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000051",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 11746,
+          "input_tokens_details": {
+            "cache_write_tokens": 1481,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1481
+            },
+            "cached_tokens": 10262
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 11762
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 1 step 3",
+      "elapsed_seconds": 30,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "b538e1c9bcdcdc8972a9d59972f2cddaec52d3f0386d3396fcf77236663da5e3",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636435,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000045",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "name613 := strings.TrimSpace(line614)\nfor index := range",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000052",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 13204,
+          "input_tokens_details": {
+            "cache_write_tokens": 1458,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1458
+            },
+            "cached_tokens": 11743
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 13220
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 1 step 4",
+      "elapsed_seconds": 45,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "dc4288635561e1ed6e36be49e0d3b0c188900b4a5b87a53f0ff1663d8c35de51",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636450,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000046",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "result744 = append(result745, item746)\ntotal121 :=",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000053",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 14700,
+          "input_tokens_details": {
+            "cache_write_tokens": 1496,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1496
+            },
+            "cached_tokens": 13201
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 14716
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 1 step 5",
+      "elapsed_seconds": 60,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "886eec9663b735487451a8f925e660a94f9b93945e24c8e659a912c606774da5",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636465,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000047",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "name864 := strings.TrimSpace(line865)\nfor index := range",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000054",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 16143,
+          "input_tokens_details": {
+            "cache_write_tokens": 1443,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1443
+            },
+            "cached_tokens": 14697
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 16159
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 2 step 1",
+      "elapsed_seconds": 180,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "e1d23066d8751610e92a060101e204f3c675e7a4fc90f321c386927770a6ad6c",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636585,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000048",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "name84 := strings.TrimSpace(line85)\ntotal698 := count",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000055",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 16981,
+          "input_tokens_details": {
+            "cache_write_tokens": 838,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 838
+            },
+            "cached_tokens": 16140
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 16997
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 2 step 2",
+      "elapsed_seconds": 195,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "9d03e5b439acf279d4b39157cb4f81e36878f5abe359798726f0a073c9a7c79c",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636600,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000049",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "total602 := count603 + index604\nfor index := range",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000056",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 18459,
+          "input_tokens_details": {
+            "cache_write_tokens": 1478,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1478
+            },
+            "cached_tokens": 16978
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 18475
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 2 step 3",
+      "elapsed_seconds": 210,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "704f6d80fab3e52f54d4fe957b69652b1b0e4c46ccd50a0cc88490a48c6d519c",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636615,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000050",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "if value418 \u003e limit419 { return nil }\nname288 :=",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000057",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 19948,
+          "input_tokens_details": {
+            "cache_write_tokens": 1489,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1489
+            },
+            "cached_tokens": 18456
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 19964
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 2 step 4",
+      "elapsed_seconds": 225,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "4c0af31550b9163507305a4b86dd03bef3093ca0d9662bddb5711b8ddde8accc",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636630,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000051",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "result442 = append(result443, item444)\ntotal738 :=",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000058",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 21439,
+          "input_tokens_details": {
+            "cache_write_tokens": 1491,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1491
+            },
+            "cached_tokens": 19945
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 21455
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 2 step 5",
+      "elapsed_seconds": 240,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "0f1af3b19feb942667fe777d193c4bc82cd4de8c77d4af950fdb45c77c81e9de",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796636645,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000052",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "result409 = append(result410, item411)\ntotal972 :=",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000059",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 22947,
+          "input_tokens_details": {
+            "cache_write_tokens": 1508,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1508
+            },
+            "cached_tokens": 21436
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 22963
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 3 step 1",
+      "elapsed_seconds": 720,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "1d9c2a4691544f24abeb3c760b03e0b9ae692c8d16091dfa6885e967187921bd",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796637125,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000053",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "name367 := strings.TrimSpace(line368)\ntotal91 := count",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000060",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 23793,
+          "input_tokens_details": {
+            "cache_write_tokens": 846,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 846
+            },
+            "cached_tokens": 22944
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 23809
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 3 step 2",
+      "elapsed_seconds": 735,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "26b08821b31a7b5c45859ed51d797b925143e3ae7e1aa7574e476dd7f2cac63b",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796637140,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000054",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "for index := range items371 { sum372 += index }\nresult",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000061",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 25369,
+          "input_tokens_details": {
+            "cache_write_tokens": 1576,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1576
+            },
+            "cached_tokens": 23790
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 25385
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 3 step 3",
+      "elapsed_seconds": 750,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "2871caf05f7d83e7ed6fe2e437cc752ba83a1f158194c65bc80e3d8446b1bbdd",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796637155,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000055",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "for index := range items485 { sum486 += index }\ntotal",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000062",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 26930,
+          "input_tokens_details": {
+            "cache_write_tokens": 1561,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1561
+            },
+            "cached_tokens": 25366
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 26946
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 3 step 4",
+      "elapsed_seconds": 765,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "1f8bd712b2fc716139df65f03dfd7812ee5fca721a1ecf16fae0f56948b4cb0e",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796637170,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000056",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "name421 := strings.TrimSpace(line422)\nresult385 = append",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000063",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 28438,
+          "input_tokens_details": {
+            "cache_write_tokens": 1508,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1508
+            },
+            "cached_tokens": 26927
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 28454
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 3 step 5",
+      "elapsed_seconds": 780,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "68b7d5fb4cb04d075bd406c062a013c9825be38ba5ca969faf3a4aaab44538ad",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796637185,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000057",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "result540 = append(result541, item542)\ntotal629 :=",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000064",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 29964,
+          "input_tokens_details": {
+            "cache_write_tokens": 1526,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1526
+            },
+            "cached_tokens": 28435
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 29980
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 4 step 1",
+      "elapsed_seconds": 2280,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "07c080eed11ed657484436d077a2033ad33520488f0a78b6939d966aa2823200",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796638686,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000058",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "result412 = append(result413, item414)\ntotal602 :=",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000065",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 30753,
+          "input_tokens_details": {
+            "cache_write_tokens": 789,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 789
+            },
+            "cached_tokens": 29961
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 30769
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 4 step 2",
+      "elapsed_seconds": 2295,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "cd1c7e5040c0e69044086b44b215a6127afee637cf38873c9e30a2023e4a1ebd",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796638701,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000059",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "// keep the order of items636 stable for the report\ntotal",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000066",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 32254,
+          "input_tokens_details": {
+            "cache_write_tokens": 1501,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1501
+            },
+            "cached_tokens": 30750
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 32270
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 4 step 3",
+      "elapsed_seconds": 2310,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "34c8d6558e8409b15e0d519fd9360316d8afc9464c11db0ce0609dc9ca7f856a",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796638715,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000060",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "total519 := count520 + index521\nname481 := strings",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000067",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 33792,
+          "input_tokens_details": {
+            "cache_write_tokens": 1538,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1538
+            },
+            "cached_tokens": 32251
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 33808
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 4 step 4",
+      "elapsed_seconds": 2325,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "f1117b139e049eb6f42d8db96f868519613216ea5675268e834202cd7513c5db",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796638730,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000061",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "result247 = append(result248, item249)\ntotal828 :=",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000068",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 35319,
+          "input_tokens_details": {
+            "cache_write_tokens": 1527,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1527
+            },
+            "cached_tokens": 33789
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 35335
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 4 step 5",
+      "elapsed_seconds": 2340,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "652ea0e7ba409ceb5b04bc4d1c127a2eeaa306398aff0123eb405d4dd52fd0f0",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796638745,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000062",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "total648 := count649 + index650\nfor index := range",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000069",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 36816,
+          "input_tokens_details": {
+            "cache_write_tokens": 1497,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1497
+            },
+            "cached_tokens": 35316
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 36832
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 5 step 1",
+      "elapsed_seconds": 5340,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "964273182aedf6c7553429a35e367e7cb4a4e54828521a8d2a26ecbf197cc0fa",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796641746,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000063",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "total921 := count922 + index923\nname352 := strings",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000070",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 37654,
+          "input_tokens_details": {
+            "cache_write_tokens": 37651,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 37651
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 37670
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 5 step 2",
+      "elapsed_seconds": 5355,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "f872f47d81526eb640dba568ce1b9aa354464d7df423a900916042d3a9a0cf80",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796641760,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000064",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "total572 := count573 + index574\n// keep the order",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000071",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 39144,
+          "input_tokens_details": {
+            "cache_write_tokens": 1490,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1490
+            },
+            "cached_tokens": 37651
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 39160
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 5 step 3",
+      "elapsed_seconds": 5370,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "f6f9840dae14d5e9d0d2490449cd0ae25ad4e5aa80c644bb25559abd91118e3e",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796641775,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000065",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "name236 := strings.TrimSpace(line237)\ntotal145 := count",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000072",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 40654,
+          "input_tokens_details": {
+            "cache_write_tokens": 1510,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1510
+            },
+            "cached_tokens": 39141
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 40670
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 5 step 4",
+      "elapsed_seconds": 5385,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "56244aa11cf4ec6aa5670858fec3534499380d2f0bf69a7d2cc85143801719e4",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796641790,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000066",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "total911 := count912 + index913\nfor index := range",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000073",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 42198,
+          "input_tokens_details": {
+            "cache_write_tokens": 1544,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1544
+            },
+            "cached_tokens": 40651
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 42214
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "prompt 5 step 5",
+      "elapsed_seconds": 5400,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "5c63a161e45153a480e5859b4594dc0dbae6e2bd538d326316131c102dbc5d83",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": null,
+        "created_at": 1796641805,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000067",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "result546 = append(result547, item548)\nname701 :=",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000074",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "incomplete",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-00209331bdff",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "incomplete",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 43757,
+          "input_tokens_details": {
+            "cache_write_tokens": 1559,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 1559
+            },
+            "cached_tokens": 42195
+          },
+          "output_tokens": 16,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 43773
+        },
+        "user": null,
+        "metadata": {}
+      }
+    }
+  ]
+}

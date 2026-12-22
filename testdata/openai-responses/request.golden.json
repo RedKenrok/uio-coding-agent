@@ -1,0 +1,1 @@
+{"include":["reasoning.encrypted_content"],"input":[{"role":"user","content":"<>&"}],"instructions":"<>&","max_output_tokens":1024,"model":"gpt-6-sol","prompt_cache_key":"uio:abc:1","store":false,"stream":true}

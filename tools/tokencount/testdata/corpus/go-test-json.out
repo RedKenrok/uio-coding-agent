@@ -1,0 +1,19 @@
+{"Time":"2026-12-06T21:39:22.127709+01:00","Action":"start","Package":"gojson"}
+{"Time":"2026-12-06T21:39:22.408292+01:00","Action":"run","Package":"gojson","Test":"TestPasses"}
+{"Time":"2026-12-06T21:39:22.409053+01:00","Action":"output","Package":"gojson","Test":"TestPasses","Output":"=== RUN   TestPasses\n","OutputType":"frame"}
+{"Time":"2026-12-06T21:39:22.409277+01:00","Action":"output","Package":"gojson","Test":"TestPasses","Output":"--- PASS: TestPasses (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T21:39:22.409328+01:00","Action":"pass","Package":"gojson","Test":"TestPasses","Elapsed":0}
+{"Time":"2026-12-06T21:39:22.409366+01:00","Action":"run","Package":"gojson","Test":"TestFails"}
+{"Time":"2026-12-06T21:39:22.409411+01:00","Action":"output","Package":"gojson","Test":"TestFails","Output":"=== RUN   TestFails\n","OutputType":"frame"}
+{"Time":"2026-12-06T21:39:22.409439+01:00","Action":"output","Package":"gojson","Test":"TestFails","Output":"    gojson_test.go:8: checking the total\n"}
+{"Time":"2026-12-06T21:39:22.409467+01:00","Action":"output","Package":"gojson","Test":"TestFails","Output":"    gojson_test.go:9: total = 6, want 7\n","OutputType":"error"}
+{"Time":"2026-12-06T21:39:22.409496+01:00","Action":"output","Package":"gojson","Test":"TestFails","Output":"--- FAIL: TestFails (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T21:39:22.409523+01:00","Action":"fail","Package":"gojson","Test":"TestFails","Elapsed":0}
+{"Time":"2026-12-06T21:39:22.40955+01:00","Action":"run","Package":"gojson","Test":"TestSkipped"}
+{"Time":"2026-12-06T21:39:22.409574+01:00","Action":"output","Package":"gojson","Test":"TestSkipped","Output":"=== RUN   TestSkipped\n","OutputType":"frame"}
+{"Time":"2026-12-06T21:39:22.4096+01:00","Action":"output","Package":"gojson","Test":"TestSkipped","Output":"    gojson_test.go:12: needs a database\n"}
+{"Time":"2026-12-06T21:39:22.409634+01:00","Action":"output","Package":"gojson","Test":"TestSkipped","Output":"--- SKIP: TestSkipped (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T21:39:22.409657+01:00","Action":"skip","Package":"gojson","Test":"TestSkipped","Elapsed":0}
+{"Time":"2026-12-06T21:39:22.409677+01:00","Action":"output","Package":"gojson","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-06T21:39:22.410804+01:00","Action":"output","Package":"gojson","Output":"FAIL\tgojson\t0.282s\n","OutputType":"frame"}
+{"Time":"2026-12-06T21:39:22.410865+01:00","Action":"fail","Package":"gojson","Elapsed":0.283}

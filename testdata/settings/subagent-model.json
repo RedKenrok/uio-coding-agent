@@ -1,0 +1,36 @@
+{
+  "inherited": {
+    "key": "subagents.model",
+    "type": "string",
+    "unit": "",
+    "constraints": null,
+    "applies_to": "run",
+    "configured": {"builtin": null, "user_config": null, "project_config": null},
+    "effective_value": "openai/gpt-6-sol",
+    "source": {"kind": "derived", "key": "subagents.model", "detail": "inherits effective primary choice"},
+    "allowed_values": null,
+    "minimum": null,
+    "maximum": null,
+    "writable": true,
+    "summary": "Model subagents start with.",
+    "details": "Starting model for new subagents; the agent may choose another per child. Unset inherits the primary model.",
+    "record_missing": false
+  },
+  "configured": {
+    "key": "subagents.model",
+    "type": "string",
+    "unit": "",
+    "constraints": null,
+    "applies_to": "run",
+    "configured": {"builtin": null, "user_config": "openai/gpt-6.1-sol", "project_config": null},
+    "effective_value": "openai/gpt-6.1-sol",
+    "source": {"kind": "user_config", "key": "subagents.model", "path": "USER/uio.toml"},
+    "allowed_values": null,
+    "minimum": null,
+    "maximum": null,
+    "writable": true,
+    "summary": "Model subagents start with.",
+    "details": "Starting model for new subagents; the agent may choose another per child. Unset inherits the primary model.",
+    "record_missing": false
+  }
+}

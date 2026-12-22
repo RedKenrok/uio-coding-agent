@@ -1,0 +1,10 @@
+{
+  "data": [
+    {
+      "id": "qwen3-0.6b",
+      "object": "model",
+      "owned_by": "organization_name"
+    }
+  ],
+  "object": "list"
+}

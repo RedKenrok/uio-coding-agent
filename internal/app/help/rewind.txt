@@ -1,0 +1,12 @@
+uio rewind [-c REF] [--run RUN_ID] [--dry-run] [--force] [--json]
+
+Restore the project's files to their state before the latest run (or RUN_ID),
+using the same conflict checks as uio undo, then fork the conversation at the
+boundary before that run and attach this shell to the fork. The parent
+conversation keeps the old branch so nothing is lost. A conflict leaves both
+files and conversation unchanged and exits 11.
+
+  --run RUN_ID   rewind this run, from uio history --runs
+  --dry-run      show the files that would change and the fork point without
+                 changing files or creating a fork
+  --force        also restore files that changed after the run

@@ -1,0 +1,8 @@
+uio compact [-c REF] [--json] ["FOCUS"]
+
+Compact the attached conversation, or the one -c names, now: summarize its
+history and continue from the summary, the latest user message and the latest
+steps, as a run does by itself when its context window fills. Pass an optional
+FOCUS note to tell the model what details to keep, such as
+"keep the migration findings". Use it before a long pause while the provider
+still caches the history so the summary reads it from the cache.

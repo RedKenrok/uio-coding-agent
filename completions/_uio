@@ -1,0 +1,492 @@
+#compdef uio
+# Generated from the command table by "go generate ./internal/app"; edit the table, not this file.
+# Completions stay offline and never invoke the agent or contact a provider.
+_uio_complete_conversations() {
+  local -a items
+  items=(${(f)"$(uio __complete conversations 2>/dev/null)"})
+  (( $#items )) && compadd -a items
+}
+_uio_complete_runs() {
+  local -a items
+  items=(${(f)"$(uio __complete runs 2>/dev/null)"})
+  (( $#items )) && compadd -a items
+}
+_uio_complete_settings() {
+  local -a items
+  items=(${(f)"$(uio __complete settings 2>/dev/null)"})
+  (( $#items )) && compadd -a items
+}
+_uio_complete_models() {
+  local -a items
+  items=(${(f)"$(uio __complete models 2>/dev/null)"})
+  (( $#items )) && compadd -a items
+}
+_uio() {
+  local state line
+  local -a commands
+  commands=(
+    'status:show the attached conversation, context use and cost'
+    'name:name the attached conversation, or rename it'
+    'clear:attach this shell to a new, empty conversation'
+    'continue:attach this shell to a conversation'
+    'list:list conversations or active runs'
+    'history:print a conversation'\''s turns, events or runs'
+    'last:print the last successful answer'
+    'usage:total tokens and cost across conversations'
+    'search:find the conversations where something was discussed'
+    'fork:branch at a completed run and attach to the branch'
+    'retry:send the latest prompt again as a new run'
+    'compact:compact the attached conversation now'
+    'undo:restore the files as they were before the latest run'
+    'diff:show the file changes of runs as a patch'
+    'redo:take back the latest undo'
+    'rewind:undo a run and fork the conversation before it'
+    'delete:delete a conversation until cleanup purges it'
+    'restore:restore a deleted conversation'
+    'cleanup:remove old conversations and stale usage records'
+    'trust:list trusted directories or stop trusting one'
+    'models:list models and effort levels, or refresh model lists'
+    'settings:inspect settings and their origins, or change one'
+    'doctor:check shell continuity, project, paths, credentials and Bash commands'
+    'login:sign in to a subscription provider'
+    'logout:remove a stored provider sign-in'
+    'init:print shell integration script for zsh, bash or fish'
+    'apply_patch:edit files with a patch; Bash runs also find it as apply_patch'
+    'help:show the overview or explain one command or topic'
+  )
+  if (( CURRENT > 2 )) && [[ $words[2] == (undo|redo|diff) ]] && (( ${words[(i)--]} < CURRENT )); then
+    _files
+    return
+  fi
+  if (( CURRENT == 2 )) || [[ $words[2] == -* ]]; then
+    _arguments -C \
+      '--help[show usage]' \
+      '-h[show usage]' \
+      '--version[show the version]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--new[start a new conversation]' \
+        '--name[select or create a named conversation]:name:' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--trust[trust this directory]' \
+        '--no-tools[disable Bash]' \
+        '*--set[override a setting for this run only (repeatable)]:key=value:' \
+        '--network[let sandboxed commands use the proxy network (or --network=on for full access)]' \
+        '--edit[write the prompt in your editor]' \
+        '-e[write the prompt in your editor]' \
+        '--edit-file[edit and send a saved prompt]:file:_files' \
+        '*--file[attach PATH, PATH:N or PATH:N-M]:file:_files' \
+        '*-f[attach PATH, PATH:N or PATH:N-M]:file:_files' \
+        '--no-stdin[leave standard input unread]' \
+        '--references[attach @path references in the prompt]' \
+        '--model[provider/model]:model:_uio_complete_models' \
+        '--effort[reasoning effort]:level:(none minimal low medium high xhigh max)' \
+        '--subagent-model[starting subagent provider/model]:model:_uio_complete_models' \
+        '--subagent-effort[starting subagent reasoning effort]:level:(none minimal low medium high xhigh max)' \
+        '--schema[answer with one JSON value matching this JSON Schema file or inline schema]:file:_files' \
+        '--max-steps[step limit]:n:' \
+        '--max-tokens[billed token limit]:n:' \
+        '--timeout[run timeout]:seconds:' \
+        '--wait[wait for a busy conversation up to SECONDS (default 60)]' \
+        '--output[write the final answer to FILE on success]:file:_files' \
+        '--dry-run[report without changing anything]' \
+        '--json[write JSON]' \
+        '--json-stream[write one JSON event per line while the run works]' \
+      '1:command:->cmd' \
+      '*:prompt:'
+    if [[ $state == cmd ]]; then
+      _describe -t commands 'uio command' commands
+    fi
+    return
+  fi
+  local subcmd=$words[2]
+  shift words
+  (( CURRENT-- ))
+  case "$subcmd" in
+    status)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--files[show retained attachment names and states]' \
+        '--instructions[show instruction sources and skill names]' \
+        '--requests[list model requests of this conversation]' \
+        '--refresh[append current AGENTS.md files for the next prompt without rewriting cached history]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    name)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    clear)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    continue)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--last[attach the most recently active conversation of the current project]' \
+        '--json[write JSON]' \
+        '1:conversation:_uio_complete_conversations'
+      ;;
+    list)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--active[list active runs instead of conversations]' \
+        '--name[select or create a named conversation]:name:' \
+        '--project[only conversations of the current project]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    history)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--events[show operational events instead of the transcript]' \
+        '--runs[show one row per run, including check results]' \
+        '--reasoning[show stored reasoning before each answer]' \
+        '--settings[expand each message'\''s stored settings snapshot in history --events]' \
+        '--run[the run to show, undo, redo or rewind, by its ID from history --runs]:run_id:_uio_complete_runs' \
+        '--after[continue after a visible event]:event_id:' \
+        '--limit[maximum turns, events or matches]:n:' \
+        '--json[write JSON]' \
+        '*:conversation:_uio_complete_conversations'
+      ;;
+    last)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--run[the run to show, undo, redo or rewind, by its ID from history --runs]:run_id:_uio_complete_runs' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    usage)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--by[group usage by day, week, month, model or project]:group:(day week month model project)' \
+        '--since[usage: count from a date such as 2026-12-01 or an age such as 12h, 7d or 2w; diff: combine from this run]:age|date|run_id:' \
+        '--json[write JSON]' \
+        '*:argument:(cache)'
+      ;;
+    search)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--project[only conversations of the current project]' \
+        '--commands[search the Bash commands of runs instead]' \
+        '--after[continue after a visible event]:event_id:' \
+        '--limit[maximum turns, events or matches]:n:' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    fork)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--at[event boundary]:event_id:' \
+        '--here[pin the fork to the current folder and its project]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    retry)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--repeat[send the prompt again even if the earlier attempt may have had effects]' \
+        '--expect[retry only when the latest run matches RUN_ID]:run_id:_uio_complete_runs' \
+        '--wait[wait for a busy conversation up to SECONDS (default 60)]' \
+        '--output[write the final answer to FILE on success]:file:_files' \
+        '--trust[trust this directory]' \
+        '--no-tools[disable Bash]' \
+        '*--set[override a setting for this run only (repeatable)]:key=value:' \
+        '--network[let sandboxed commands use the proxy network (or --network=on for full access)]' \
+        '--max-steps[step limit]:n:' \
+        '--max-tokens[billed token limit]:n:' \
+        '--timeout[run timeout]:seconds:' \
+        '--json[write JSON]' \
+        '--json-stream[write one JSON event per line while the run works]' \
+        '*:argument:'
+      ;;
+    compact)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    undo)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--run[the run to show, undo, redo or rewind, by its ID from history --runs]:run_id:_uio_complete_runs' \
+        '--dry-run[report without changing anything]' \
+        '--force[also change files that changed after the run]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    diff)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--run[the run to show, undo, redo or rewind, by its ID from history --runs]:run_id:_uio_complete_runs' \
+        '--all[settings: include provider and model records; diff: combine every completed run]' \
+        '--since[usage: count from a date such as 2026-12-01 or an age such as 12h, 7d or 2w; diff: combine from this run]:age|date|run_id:_uio_complete_runs' \
+        '--until[combine up to and including this run]:run_id:_uio_complete_runs' \
+        '--stat[show changed lines per file instead of the patch]' \
+        '--name-only[show only the changed file names]' \
+        '-z[terminate file names with NUL bytes (with diff --name-only)]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    redo)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--run[the run to show, undo, redo or rewind, by its ID from history --runs]:run_id:_uio_complete_runs' \
+        '--dry-run[report without changing anything]' \
+        '--force[also change files that changed after the run]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    rewind)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--run[the run to show, undo, redo or rewind, by its ID from history --runs]:run_id:_uio_complete_runs' \
+        '--dry-run[report without changing anything]' \
+        '--force[also change files that changed after the run]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    delete)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--purge[remove from storage now, without undo]' \
+        '--json[write JSON]' \
+        '1:conversation:_uio_complete_conversations'
+      ;;
+    restore)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    cleanup)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--older-than[remove conversations older than AGE, such as 12h, 7d or 2w, or than DATE]:age|date:' \
+        '--dry-run[report without changing anything]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    trust)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--json[write JSON]' \
+        '*:argument:(list remove)'
+      ;;
+    models)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--json[write JSON]' \
+        '*:argument:(refresh anthropic chatgpt gemini openai openrouter)'
+      ;;
+    settings)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--all[settings: include provider and model records; diff: combine every completed run]' \
+        '--scope[settings write scope]:scope:(user project)' \
+        '--conversation[use another conversation]:ref:_uio_complete_conversations' \
+        '-c[use another conversation]:ref:_uio_complete_conversations' \
+        '--json[write JSON]' \
+        '--no-tools[disable Bash]' \
+        '*--set[override a setting for this run only (repeatable)]:key=value:' \
+        '--network[let sandboxed commands use the proxy network (or --network=on for full access)]' \
+        '--model[provider/model]:model:_uio_complete_models' \
+        '--effort[reasoning effort]:level:(none minimal low medium high xhigh max)' \
+        '--subagent-model[starting subagent provider/model]:model:_uio_complete_models' \
+        '--subagent-effort[starting subagent reasoning effort]:level:(none minimal low medium high xhigh max)' \
+        '--max-steps[step limit]:n:' \
+        '--max-tokens[billed token limit]:n:' \
+        '--timeout[run timeout]:seconds:' \
+        '1:action:(describe get set unset)' \
+        '2:key:_uio_complete_settings'
+      ;;
+    doctor)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--json[write JSON]' \
+        '*:argument:'
+      ;;
+    login)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--port[fixed localhost callback port for login]:n:' \
+        '--no-browser[do not open a browser and accept a pasted callback URL]' \
+        '--json[write JSON]' \
+        '*:argument:(chatgpt)'
+      ;;
+    logout)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '--verbose[show commands and timings]' \
+        '-v[show commands and timings]' \
+        '--quiet[final answer only]' \
+        '-q[final answer only]' \
+        '--json[write JSON]' \
+        '*:argument:(chatgpt)'
+      ;;
+    init)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '*:argument:(zsh bash fish)'
+      ;;
+    apply_patch)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '*:argument:'
+      ;;
+    help)
+      _arguments \
+        '--help[show usage]' \
+        '-h[show usage]' \
+        '*:argument:(prompt status name clear continue list history last usage search fork retry compact undo diff redo rewind delete restore cleanup trust models settings doctor login logout init apply_patch help version environment exit-codes files providers project permissions json)'
+      ;;
+  esac
+}
+_uio "$@"

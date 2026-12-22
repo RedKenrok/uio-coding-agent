@@ -1,0 +1,9 @@
+uio history [-c NAME] [--reasoning] [--after EVENT_ID] [--limit N] [--json]
+uio history --events [-c NAME] [--run RUN_ID] [--after EVENT_ID] [--limit N] [--json]
+uio history --runs [NAME...] [--json]
+uio history --runs --run RUN_ID [NAME] [--json]
+
+Print the turns of this run's conversation, or of its subagent NAME. --reasoning
+adds the stored reasoning before each answer; --events prints operational
+events; --runs prints one row per run with its model, tokens, cost, time,
+check results and answer. Use --after and --limit for smaller pages.

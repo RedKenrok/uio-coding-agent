@@ -1,0 +1,31 @@
+uio settings describe [--all] [--json]
+uio settings [-c REF] [--all] [get KEY] [--json]
+uio settings set [--scope user|project] KEY VALUE [KEY VALUE...] [--json]
+uio settings add [--scope user|project] KEY VALUE [--json]
+uio settings remove [--scope user|project] KEY VALUE [--json]
+uio settings unset [--scope user|project] KEY [--json]
+
+describe lists every setting grouped by area, with what it does and its
+current value, to find a key by its purpose; --all adds the provider and
+model record fields. Plain "uio settings" shows each value and where it comes
+from. get KEY explains one setting: its default, the choices or range it
+accepts and an example. It also explains a provider or model field before the
+record exists, such as providers.local.base_url.
+
+set saves values to your user settings, or to the project with --scope
+project; add appends one item to a list setting without splitting on commas;
+remove deletes one item from a list setting; unset removes a setting so the
+inherited value applies again. Several pairs are saved together and checked
+once, which creates a provider:
+  uio settings set providers.local.protocol openai-chat \
+    providers.local.base_url http://localhost:11434/v1
+
+Values are typed plainly: text as is, true or false, numbers, lists as
+comma-separated items and maps as name=value pairs, for example:
+  uio settings set effort high
+  uio settings set tools.executable_hints git,gh
+  uio settings add sandbox.allowed_domains api.example.com
+
+The prompt flags --model, --effort, --subagent-model, --subagent-effort,
+--max-steps, --max-tokens, --timeout, --no-tools, --set and --network show the
+settings a prompt with those flags would use.

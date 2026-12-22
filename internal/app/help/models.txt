@@ -1,0 +1,8 @@
+uio models [PROVIDER] [--json]
+uio models refresh [PROVIDER] [--json]
+
+List available models with their effort levels, context window and where
+those come from. Listing first refreshes each provider's saved model list when
+it can. refresh only updates the saved lists, of every provider or of
+PROVIDER, and says why a provider failed. A context shown as unknown is set
+with: uio settings set 'models."PROVIDER/MODEL".context_window' TOKENS

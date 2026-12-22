@@ -1,0 +1,5 @@
+uio doctor [--json]
+
+Check the project, configuration and data folders, which provider credentials
+are available, and which commands the model is told about are on PATH. Doctor
+never runs those commands or changes anything.

@@ -1,0 +1,13 @@
+--- a/tools/server/server-http.cpp
++++ b/tools/server/server-http.cpp
+@@ -656,7 +656,9 @@
+                 sink.done();
+                 SRV_DBG("%s", "http: stream ended\n");
+             }
+-            return has_next;
++            // done() terminates the body; false reports cancellation and closes
++            // the advertised keep-alive socket after the complete response.
++            return true;
+         };
+         const auto on_complete = [request = q_ptr, response = r_ptr](bool) mutable {
+             response->on_complete();

@@ -1,0 +1,6 @@
+uio usage [--json]
+uio usage cache [--json]
+
+Show this conversation's usage or cache totals. Use uio agent usage for the
+current run's remaining limits, and uio status --requests for per-request
+breakdown.

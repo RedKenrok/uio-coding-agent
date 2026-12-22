@@ -1,0 +1,10 @@
+data: {"id":"fixture-chat","choices":[{"index":0,"delta":{"role":"assistant","reasoning_details":[{"type":"reasoning.encrypted","data":"opaque<>&","index":0}],"unlisted_debug":"stored only","tool_calls":[{"index":1,"id":"call-1","type":"function","function":{"name":"bash","arguments":"{\"command\":\"printf B"}},{"index":0,"id":"call-0","type":"function","function":{"name":"ba","arguments":"{\"command\":"}}]},"finish_reason":null}]}
+
+data: {"id":"fixture-chat","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"name":"sh","arguments":"\"printf A\"}"}},{"index":1,"function":{"arguments":"\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"fixture-chat","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"fixture-chat","choices":[],"usage":{"prompt_tokens":100,"completion_tokens":20,"prompt_tokens_details":{"cached_tokens":40,"cache_write_tokens":10}}}
+
+data: [DONE]
+

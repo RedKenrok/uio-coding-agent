@@ -1,0 +1,9 @@
+uio fork [NAME] [-c REF] [--at EVENT_ID] [--here] [--json]
+
+Branch the attached conversation, or the one -c names, at its latest completed run and attach this
+shell to the branch. With --at, the branch keeps the history through the last
+completed run at or before EVENT_ID: a run_finished ID keeps that run, and the
+ID of any other event, such as one from uio search, branches right before its run.
+With --here, the branch moves to the invoking folder and its project; its first
+prompt adds a notice with the new project's instructions, skills and sandbox rules
+after the inherited history, and requires trust for the new folder.

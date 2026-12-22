@@ -1,0 +1,40 @@
+7.4.2-alpine: Pulling from library/redis
+6e771e15690e: Pulling fs layer
+080f8dfc707b: Pulling fs layer
+cd9b8f71c9cf: Pulling fs layer
+a745a150c6e8: Pulling fs layer
+bbb44351440e: Pulling fs layer
+91d0c6f66299: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+1e66f2df0912: Pulling fs layer
+a745a150c6e8: Waiting
+bbb44351440e: Waiting
+91d0c6f66299: Waiting
+4f4fb700ef54: Waiting
+1e66f2df0912: Waiting
+080f8dfc707b: Verifying Checksum
+080f8dfc707b: Download complete
+cd9b8f71c9cf: Verifying Checksum
+cd9b8f71c9cf: Download complete
+a745a150c6e8: Verifying Checksum
+a745a150c6e8: Download complete
+6e771e15690e: Verifying Checksum
+6e771e15690e: Download complete
+6e771e15690e: Pull complete
+080f8dfc707b: Pull complete
+4f4fb700ef54: Verifying Checksum
+4f4fb700ef54: Download complete
+91d0c6f66299: Verifying Checksum
+91d0c6f66299: Download complete
+cd9b8f71c9cf: Pull complete
+a745a150c6e8: Pull complete
+1e66f2df0912: Download complete
+bbb44351440e: Verifying Checksum
+bbb44351440e: Download complete
+bbb44351440e: Pull complete
+91d0c6f66299: Pull complete
+4f4fb700ef54: Pull complete
+1e66f2df0912: Pull complete
+Digest: sha256:02419de7eddf55aa5bcf49efb74e88fa8d931b4d77c07eff8a6b2144472b6952
+Status: Downloaded newer image for redis:7.4.2-alpine
+docker.io/library/redis:7.4.2-alpine

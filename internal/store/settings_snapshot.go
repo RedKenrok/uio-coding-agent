@@ -1,0 +1,96 @@
+package store
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
+)
+
+// settingsPayload is the stored form of the configuration evidence of a first message. It is kept in its own table, keyed by its content hash, so identical settings are stored once.
+type settingsPayload struct {
+	ModelScope  string                        `json:"model_scope,omitempty"`
+	ProjectPath string                        `json:"project_path"`
+	Effective   map[string]any                `json:"effective"`
+	Origins     map[string]core.SettingOrigin `json:"origins"`
+	Captured    json.RawMessage               `json:"captured,omitempty"`
+}
+
+// persistMessageSettings moves the configuration evidence of a message into the shared snapshot table and leaves only its digest on the message. Run identities remain on each message; only immutable configuration evidence is shared.
+func persistMessageSettings(ctx context.Context, connection *sql.Conn, message Message) (Message, any, error) {
+	if message.LocalSettings == nil {
+		return message, nil, nil
+	}
+	local := *message.LocalSettings
+	if local.SettingsDigest != "" {
+		return message, nil, errors.New("settings reference must be hydrated before admission")
+	}
+	data := settingsPayload{local.ModelScope, local.ProjectPath, local.Effective, local.Origins, local.Captured}
+	raw, err := textutil.EncodeJSON(data)
+	if err != nil {
+		return message, nil, err
+	}
+	checksum := sha256.Sum256(raw)
+	digest := hex.EncodeToString(checksum[:])
+	if _, err = connection.ExecContext(ctx, `INSERT OR IGNORE INTO settings_snapshots(digest,payload_json) VALUES (?,?)`, digest, string(raw)); err != nil {
+		return message, nil, err
+	}
+	local.SettingsDigest = digest
+	local.ModelScope = ""
+	local.ProjectPath = ""
+	local.Effective = nil
+	local.Origins = nil
+	local.Captured = nil
+	message.LocalSettings = &local
+	return message, digest, nil
+}
+
+// hydrateMessage is the reverse of persistMessageSettings: it reads the snapshot behind the message's digest and verifies it against that digest. A positive byteLimit rejects a snapshot or a hydrated message larger than the limit, so bounded callers never load an oversized baseline.
+func hydrateMessage(ctx context.Context, querier reader, message *Message, byteLimit int) error {
+	local := message.LocalSettings
+	if local == nil || local.SettingsDigest == "" {
+		return nil
+	}
+	var raw sql.NullString
+	query := `SELECT payload_json FROM settings_snapshots WHERE digest=?`
+	arguments := []any{local.SettingsDigest}
+	if byteLimit > 0 {
+		query = `SELECT CASE WHEN length(CAST(payload_json AS BLOB))<=? THEN payload_json END FROM settings_snapshots WHERE digest=?`
+		arguments = []any{byteLimit, local.SettingsDigest}
+	}
+	if err := querier.QueryRowContext(ctx, query, arguments...).Scan(&raw); err != nil {
+		return err
+	}
+	if !raw.Valid {
+		return errors.New("captured first-message baseline exceeds 1 MiB")
+	}
+	checksum := sha256.Sum256([]byte(raw.String))
+	if hex.EncodeToString(checksum[:]) != local.SettingsDigest {
+		return errors.New("settings snapshot digest mismatch")
+	}
+	var data settingsPayload
+	if err := json.Unmarshal([]byte(raw.String), &data); err != nil {
+		return err
+	}
+	local.ModelScope = data.ModelScope
+	local.ProjectPath = data.ProjectPath
+	local.Effective = data.Effective
+	local.Origins = data.Origins
+	local.Captured = data.Captured
+	local.SettingsDigest = ""
+	if byteLimit > 0 {
+		encoded, err := textutil.EncodeJSON(message)
+		if err != nil {
+			return err
+		}
+		if len(encoded) > byteLimit {
+			return errors.New("captured first-message baseline exceeds 1 MiB")
+		}
+	}
+	return nil
+}

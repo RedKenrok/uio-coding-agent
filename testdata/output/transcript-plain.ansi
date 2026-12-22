@@ -1,0 +1,17 @@
+> rg -n Parse internal/
+< exit 0 · 12 lines · 40 ms
+> go test ./...
+< exit 0 · 12 lines · 40 ms
+instructions truncated; review the omitted files
+
+# Updated the parser
+
+All tests pass. **Ready to review.**
+
+```go
+return nil
+```
+
+0.9 s ↹3 ↑500 ↓80 <$0.001 ○0.1%/272k
+failed 0.9 s ↹1 ↑500 ↓80 cost ?
+error: provider connection failed

@@ -1,0 +1,6 @@
+uio trust [list] [--json]
+uio trust remove DIR [--json]
+
+List trusted directories, or stop trusting DIR and the settings files below
+it. The first prompt with tools in a new directory asks whether to trust it;
+--trust answers yes up front.

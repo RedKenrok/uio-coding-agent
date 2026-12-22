@@ -1,0 +1,3 @@
+uio name NAME [-c REF] [--json]
+
+Name the attached conversation, or the one -c names, or rename it.

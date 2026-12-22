@@ -1,0 +1,4 @@
+uio redo --dry-run [--run RUN_ID] [--json] [-- PATH...]
+
+Preview the latest outstanding undo group in this conversation or select
+paths from the named run. Only the user can restore files.

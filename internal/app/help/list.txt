@@ -1,0 +1,8 @@
+uio list [--project] [--json]
+uio list --active [--name NAME] [--project] [--json]
+
+List conversations, most recently active first. --project keeps only those
+started in this Git worktree or, outside Git, in or below this directory.
+
+  --active        show a read-only snapshot of active runs instead
+  --name NAME     with --active, filter by exact conversation name

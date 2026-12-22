@@ -1,0 +1,21 @@
+uio --name NAME "TASK"
+
+Start the subagent NAME with TASK, or continue it when it already exists. The
+subagent starts without this conversation, so give it every fact it needs. Its
+answer is printed on stdout; progress and errors go to stderr.
+
+  --model MODEL, --effort LEVEL
+                        choose the subagent's model and reasoning effort
+  -f, --file PATH       attach PATH, PATH:N or PATH:N-M (repeatable)
+  --references          attach @path or @{path with spaces}:N-M, escape with @@
+  --max-steps N, --max-tokens N, --timeout SECONDS
+                        bound the subagent; it can only lower this run's limits
+  --no-tools            run the subagent without Bash
+  --schema FILE         make the answer one JSON value that matches the JSON
+                        Schema in FILE, or inline when it starts with {
+  --json                print the result envelope as JSON
+
+Run subagents in parallel with separate names:
+  uio --name lexer "..." & uio --name parser "..." & wait
+A busy subagent exits 3; a reached limit exits 4; an answer that does not
+match --schema exits 7.

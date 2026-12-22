@@ -1,0 +1,475 @@
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// listStore records what the loop commits, in commit order, as short lines.
+type listStore struct {
+	budgetStore
+	mutex   sync.Mutex
+	log     []string
+	started int
+	// outputs holds the model output of each result recorded without running commands.
+	outputs []string
+}
+
+// add appends one line to the commit log.
+func (store *listStore) add(line string) {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	store.log = append(store.log, line)
+}
+
+// lines returns a copy of the commit log.
+func (store *listStore) lines() []string {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	return append([]string(nil), store.log...)
+}
+
+// indexes lists the positions of finished commands in their list, in finishing order, separated by commas.
+func indexes(finished []Finished) string {
+	var parts []string
+	for _, entry := range finished {
+		parts = append(parts, fmt.Sprint(entry.Command.Index))
+	}
+	return strings.Join(parts, ",")
+}
+
+// StartTool counts the processes the loop started.
+func (store *listStore) StartTool(context.Context, Run, Command, Process) error {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	store.started++
+	return nil
+}
+
+// FinishCommands logs the exited commands and, when given, the delivery that completes the call.
+func (store *listStore) FinishCommands(_ context.Context, _ Run, finished []Finished, delivery *Delivery) error {
+	if len(finished) > 0 {
+		store.add("exit " + indexes(finished))
+	}
+	if delivery != nil {
+		var running []string
+		for _, outstanding := range delivery.Outstanding {
+			running = append(running, fmt.Sprint(outstanding.Index))
+		}
+		store.add("result " + indexes(delivery.Finished) + " running " + strings.Join(running, ","))
+	}
+	return nil
+}
+
+// ToolResult logs a refused call and keeps the text the model reads.
+func (store *listStore) ToolResult(_ context.Context, _ Run, _ Call, result Result) error {
+	store.add("refused " + string(result.Status))
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	store.outputs = append(store.outputs, result.ModelOutput)
+	return nil
+}
+
+// LateResults logs each late delivery.
+func (store *listStore) LateResults(_ context.Context, _ Run, deliveries []Delivery) error {
+	for _, delivery := range deliveries {
+		store.add("late " + indexes(delivery.Finished))
+	}
+	return nil
+}
+
+// Projection logs the request the loop is about to send.
+func (store *listStore) Projection(context.Context, Run) ([]Segment, error) {
+	store.add("request")
+	return nil, nil
+}
+
+// listProvider answers with the scripted turns in order, then with a final text.
+type listProvider struct{ turns []Turn }
+
+// Next returns the next scripted turn, or a final answer when the script is used up.
+func (provider *listProvider) Next(context.Context, Request, func(string)) (Turn, error) {
+	if len(provider.turns) == 0 {
+		return Turn{Text: "done"}, nil
+	}
+	turn := provider.turns[0]
+	provider.turns = provider.turns[1:]
+	return turn, nil
+}
+
+// gateTool runs each command until the test releases it by its text, so a test fixes the order in which the commands of a list finish.
+type gateTool struct {
+	mutex   sync.Mutex
+	gates   map[string]chan struct{}
+	running chan string
+}
+
+// newGateTool returns a tool with no gates opened.
+func newGateTool() *gateTool {
+	return &gateTool{gates: map[string]chan struct{}{}, running: make(chan string, 16)}
+}
+
+// gate returns the channel that holds back the commands with the given text, creating it when needed.
+func (tool *gateTool) gate(text string) chan struct{} {
+	tool.mutex.Lock()
+	defer tool.mutex.Unlock()
+	if tool.gates[text] == nil {
+		tool.gates[text] = make(chan struct{})
+	}
+	return tool.gates[text]
+}
+
+// release lets the commands with the given text finish.
+func (tool *gateTool) release(text string) { close(tool.gate(text)) }
+
+// Commands reads the command list from the call.
+func (tool *gateTool) Commands(call Call) ([]string, error) {
+	return listed(call), nil
+}
+
+// Read is the lenient reading, which for this tool is the same as Commands.
+func (tool *gateTool) Read(call Call) []string { return listed(call) }
+
+// listed reads the commands array of a call's arguments, the one shape the test calls use, or nil.
+func listed(call Call) []string {
+	var arguments struct{ Commands []string }
+	_ = json.Unmarshal(call.Arguments, &arguments)
+	return arguments.Commands
+}
+
+// Launch authorizes a process, announces that the command runs and then waits for its gate or for cancellation.
+func (tool *gateTool) Launch(ctx context.Context, _ Run, command Command, authorize func(Process) error, _ func(string) error) (Result, error) {
+	if err := authorize(Process{}); err != nil {
+		return Result{}, err
+	}
+	tool.running <- command.Text
+	select {
+	case <-tool.gate(command.Text):
+		return Result{Status: ToolCompleted, Output: command.Text}, nil
+	case <-ctx.Done():
+		return Result{}, ctx.Err()
+	}
+}
+
+// Stop accepts every process, because the commands of this tool are goroutines.
+func (tool *gateTool) Stop(context.Context, Process) error { return nil }
+
+// listCall is a model turn with one Bash call that lists the given commands.
+func listCall(commands ...string) Turn {
+	arguments, _ := json.Marshal(map[string]any{"commands": commands})
+	return Turn{Calls: []Call{{ID: "call", Name: "bash", Arguments: arguments}}}
+}
+
+// shownCommands records each finished command in the store's log, so a test can check that a result is shown only after it was recorded.
+type shownCommands struct {
+	NoObserver
+	store *listStore
+}
+
+// ToolFinished logs the command's position in its list.
+func (observer shownCommands) ToolFinished(finished Finished, _ error) {
+	observer.store.add("shown " + fmt.Sprint(finished.Command.Index))
+}
+
+// listLoop builds a loop that runs at most three commands per call and logs each command it shows.
+func listLoop(store *listStore, provider Provider, tool Tool, early bool) Loop {
+	return Loop{Store: store, Provider: provider, Tool: tool, EarlyResults: early, EarlyGrace: -1, Limits: LoopLimits{MaxCommands: 3},
+		Pause:    func(ctx context.Context, _ string) error { return ctx.Err() },
+		Observer: shownCommands{store: store}}
+}
+
+// awaitRunning waits until count commands have started.
+func awaitRunning(t *testing.T, tool *gateTool, count int) {
+	t.Helper()
+	for i := 0; i < count; i++ {
+		select {
+		case <-tool.running:
+		case <-time.After(5 * time.Second):
+			t.Fatal("command did not start")
+		}
+	}
+}
+
+// TestListDeliversInFinishOrder protects that a later command that finishes first is recorded, shown and delivered first.
+func TestListDeliversInFinishOrder(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("a", "b", "c")}}, tool, false)
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); done <- code }()
+	awaitRunning(t, tool, 3)
+	tool.release("c")
+	awaitLine(t, store, "exit 2", 1)
+	tool.release("a")
+	awaitLine(t, store, "exit 0", 1)
+	tool.release("b")
+	if code := <-done; code != ExitSuccess {
+		t.Fatal(code)
+	}
+	want := "request|exit 2|shown 2|exit 0|shown 0|exit 1|result 2,0,1 running |shown 1|request"
+	if got := strings.Join(store.lines(), "|"); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// TestEarlyResultsWaitForOutstandingCommandsBeforeTheRunEnds protects the early result flow: the call returns after its first command, the model answers while the others still run, so the run waits, delivers them in one note and asks the model again.
+func TestEarlyResultsWaitForOutstandingCommandsBeforeTheRunEnds(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("a", "b", "c")}}, tool, true)
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); done <- code }()
+	awaitRunning(t, tool, 3)
+	tool.release("b")
+	// The early result and the following request happen while a and c still run.
+	awaitLine(t, store, "request", 2)
+	tool.release("c")
+	awaitLine(t, store, "exit 2", 1)
+	tool.release("a")
+	if code := <-done; code != ExitSuccess {
+		t.Fatal(code)
+	}
+	want := "request|exit 1|result 1 running 0,2|shown 1|request|exit 2|exit 0|late 2,0|shown 2|shown 0|request"
+	if got := strings.Join(store.lines(), "|"); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// TestEarlyGraceWindowBatchesQuickCommands verifies that EarlyGrace waits for quick commands (such as 8 fast commands) to finish and return in a single call, while a slow command next to quick ones still returns early once the grace window expires.
+func TestEarlyGraceWindowBatchesQuickCommands(t *testing.T) {
+	t.Run("eight quick commands return in one call", func(t *testing.T) {
+		store, tool := &listStore{}, newGateTool()
+		names := []string{"c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"}
+		loop := Loop{Store: store, Provider: &listProvider{turns: []Turn{listCall(names...)}}, Tool: tool, EarlyResults: true, EarlyGrace: 200 * time.Millisecond, Limits: LoopLimits{MaxCommands: 8},
+			Pause: func(ctx context.Context, _ string) error { return ctx.Err() }}
+		done := make(chan int)
+		go func() { code, _ := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); done <- code }()
+		awaitRunning(t, tool, len(names))
+		for _, name := range names {
+			tool.release(name)
+			time.Sleep(2 * time.Millisecond)
+		}
+		if code := <-done; code != ExitSuccess {
+			t.Fatal(code)
+		}
+		lines := strings.Join(store.lines(), "|")
+		if strings.Contains(lines, "late ") || !strings.Contains(lines, " running |") {
+			t.Fatalf("expected all 8 quick commands in one delivery without late results, got: %s", lines)
+		}
+		if strings.Count(lines, "request") != 2 {
+			t.Fatalf("expected 2 requests total (call + final answer), got: %s", lines)
+		}
+	})
+
+	t.Run("slow command returns early after grace expires", func(t *testing.T) {
+		store, tool := &listStore{}, newGateTool()
+		loop := Loop{Store: store, Provider: &listProvider{turns: []Turn{listCall("slow", "fast")}}, Tool: tool, EarlyResults: true, EarlyGrace: 40 * time.Millisecond, Limits: LoopLimits{MaxCommands: 8},
+			Pause: func(ctx context.Context, _ string) error { return ctx.Err() }}
+		done := make(chan int)
+		go func() { code, _ := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); done <- code }()
+		awaitRunning(t, tool, 2)
+		tool.release("fast")
+		awaitLine(t, store, "request", 2)
+		tool.release("slow")
+		if code := <-done; code != ExitSuccess {
+			t.Fatal(code)
+		}
+		lines := strings.Join(store.lines(), "|")
+		if !strings.Contains(lines, "result 1 running 0") || !strings.Contains(lines, "late 0") {
+			t.Fatalf("expected fast early delivery after grace and slow late delivery, got: %s", lines)
+		}
+	})
+}
+
+// TestListLongerThanLimitIsRefused protects that a list longer than the limit runs nothing and tells the model why.
+func TestListLongerThanLimitIsRefused(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("a", "b", "c", "d")}}, tool, true)
+	if code, err := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); code != ExitSuccess || err != nil {
+		t.Fatal(code, err)
+	}
+	if got := strings.Join(store.lines(), "|"); got != "request|shown 0|refused not_run|request" || store.started != 0 {
+		t.Fatal(got, store.started)
+	}
+}
+
+// TestRevokedAccessRefusesEveryCall protects that while tool access is revoked, every call is refused as a whole without starting a command, and the loop continues so the model can answer.
+func TestRevokedAccessRefusesEveryCall(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	turn := listCall("a", "b")
+	single := listCall("c")
+	turn.Calls = append(turn.Calls, Call{ID: "single", Name: "bash", Arguments: single.Calls[0].Arguments})
+	loop := listLoop(store, &listProvider{turns: []Turn{turn}}, tool, true)
+	if code, err := runCode(withSteps(loop, 5), context.Background(), Run{}); code != ExitSuccess || err != nil {
+		t.Fatal(code, err)
+	}
+	if got := strings.Join(store.lines(), "|"); got != "request|shown 0|refused not_run|shown 0|refused not_run|request" || store.started != 0 {
+		t.Fatal(got, store.started)
+	}
+	want := []string{"Tool access is revoked for this turn; the commands were not run.", "Tool access is revoked for this turn; the command was not run."}
+	if strings.Join(store.outputs, "|") != strings.Join(want, "|") {
+		t.Fatal(store.outputs)
+	}
+}
+
+// strictTool is a gate tool that refuses a call without a readable command list, as the Bash tool refuses arguments that do not match its schema, or fails with a plain error when failure is set.
+type strictTool struct {
+	*gateTool
+	failure error
+}
+
+// Commands refuses a call without commands as the model's mistake, or returns the configured failure.
+func (tool strictTool) Commands(call Call) ([]string, error) {
+	if tool.failure != nil {
+		return nil, tool.failure
+	}
+	if len(listed(call)) == 0 {
+		return nil, &ArgumentError{Message: "Invalid bash arguments: commands must be an array."}
+	}
+	return listed(call), nil
+}
+
+// TestMisshapedCallIsAnsweredAndTheRunContinues protects that a call whose arguments do not match the schema runs nothing, gets a not_run result with the tool's explanation, and that the model's corrected call in the next turn runs normally.
+func TestMisshapedCallIsAnsweredAndTheRunContinues(t *testing.T) {
+	store, tool := &listStore{}, strictTool{gateTool: newGateTool()}
+	tool.release("a")
+	misshaped := Turn{Calls: []Call{{ID: "call", Name: "bash", Arguments: json.RawMessage(`{"commands":5}`)}}}
+	loop := listLoop(store, &listProvider{turns: []Turn{misshaped, listCall("a")}}, tool, false)
+	if code, err := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); code != ExitSuccess || err != nil {
+		t.Fatal(code, err)
+	}
+	if got := strings.Join(store.lines(), "|"); got != "request|shown 0|refused not_run|request|exit 0|result 0 running |shown 0|request" || store.started != 1 {
+		t.Fatal(got, store.started)
+	}
+	if len(store.outputs) != 1 || store.outputs[0] != "Invalid bash arguments: commands must be an array." {
+		t.Fatal(store.outputs)
+	}
+}
+
+// TestToolFailureOutsideTheCallEndsTheRun protects that a validation failure that is not the model's mistake still ends the run instead of being handed back as a result.
+func TestToolFailureOutsideTheCallEndsTheRun(t *testing.T) {
+	store, tool := &listStore{}, strictTool{gateTool: newGateTool(), failure: errors.New("tools are disabled")}
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("a")}}, tool, false)
+	if code, err := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); code == ExitSuccess || err == nil || len(store.outputs) != 0 {
+		t.Fatal(code, err, store.outputs)
+	}
+}
+
+// TestInterruptionStopsEveryRunningCommand protects that an interruption stops every running command of a list, also those that kept running after an early result, and that the run still finalizes.
+func TestInterruptionStopsEveryRunningCommand(t *testing.T) {
+	for _, early := range []bool{false, true} {
+		t.Run(fmt.Sprint("early=", early), func(t *testing.T) {
+			store, tool := &listStore{}, newGateTool()
+			turns := []Turn{listCall("a", "b", "c")}
+			if early {
+				// The model keeps working after the early result and starts another list.
+				turns = append(turns, listCall("d", "e"))
+			}
+			loop := listLoop(store, &listProvider{turns: turns}, tool, early)
+			ctx, cancel := context.WithCancel(context.Background())
+			done := make(chan int)
+			go func() { code, _ := runCode(withSteps(loop, 5), ctx, Run{Tools: true}); done <- code }()
+			awaitRunning(t, tool, 3)
+			if early {
+				tool.release("a")
+				awaitRunning(t, tool, 2)
+			}
+			cancel()
+			select {
+			case code := <-done:
+				if code != ExitInterrupted || !store.finished {
+					t.Fatal(code, store.finished)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("running commands kept the run alive")
+			}
+		})
+	}
+}
+
+// TestCommandFailureStopsTheList protects that a command that fails to run, rather than exiting non-zero, stops the others.
+func TestCommandFailureStopsTheList(t *testing.T) {
+	store := &listStore{}
+	tool := &failingTool{gateTool: newGateTool()}
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("a", "fail", "c")}}, tool, false)
+	done := make(chan error)
+	go func() { _, err := withSteps(loop, 5).Run(context.Background(), Run{Tools: true}); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil || err.Error() != "launch failed" {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("other commands kept running after a failure")
+	}
+}
+
+// failingTool is a gateTool whose command "fail" cannot be launched at all.
+type failingTool struct{ *gateTool }
+
+// Launch fails the command "fail" and delegates every other command to the gate tool.
+func (tool *failingTool) Launch(ctx context.Context, run Run, command Command, authorize func(Process) error, pause func(string) error) (Result, error) {
+	if command.Text == "fail" {
+		return Result{}, errors.New("launch failed")
+	}
+	return tool.gateTool.Launch(ctx, run, command, authorize, pause)
+}
+
+// TestDeliveryLabelsResults protects the text the model reads for a delivery: labels with positions, outcomes, excerpts instead of full output, and the note about commands that still run.
+func TestDeliveryLabelsResults(t *testing.T) {
+	call := Call{ID: "local", Name: "bash"}
+	commands := call.CommandList([]string{"go test ./internal/...", "sleep 5\necho done", strings.Repeat("x", 70)})
+	delivery := Delivery{Call: call, Finished: []Finished{
+		{Command: commands[0], Result: Result{Status: ToolCompleted, ExitCode: 1, Output: "FAIL full", ModelOutput: "FAIL", Bytes: 9, DurationMS: 4200}},
+		{Command: commands[2], Result: Result{Status: ToolUnknown, Output: "Interrupted"}},
+	}, Outstanding: []Command{commands[1]}}
+	event := delivery.Event("wire")
+	want := "$ [1/3] go test ./internal/... (exit 1, 4.2 s)\nFAIL\n$ [3/3] " + strings.Repeat("x", 60) + " ... (interrupted, outcome unknown)\nInterrupted\n" + stillRunning + "[2/3] sleep 5 ...\n"
+	if event.Result.ModelOutput != want {
+		t.Fatalf("%q", event.Result.ModelOutput)
+	}
+	if !strings.Contains(event.Result.Output, "FAIL full\n") || event.Result.ExitCode != 1 || event.Result.Status != ToolUnknown || event.ProviderID != "wire" || len(event.Commands) != 3 || !event.Commands[2].Running {
+		t.Fatal(event)
+	}
+	single := Delivery{Call: call, Finished: []Finished{{Command: call.CommandList([]string{"pwd"})[0], Result: Result{Status: ToolCompleted, Output: "/tmp\n", DurationMS: 30}}}}
+	if got := single.Event("wire").Result.ModelOutput; got != "$ pwd (exit 0, 0.0 s)\n/tmp\n" {
+		t.Fatalf("%q", got)
+	}
+}
+
+// TestDeliveryLabelsMinifiedResults protects that only the model's label names a minification: the full output keeps the plain label, and the record travels in the command status, not in the result the model reads.
+func TestDeliveryLabelsMinifiedResults(t *testing.T) {
+	call := Call{ID: "local", Name: "bash"}
+	minified := &Minification{Transforms: []AppliedTransform{{Name: "json", Version: 1}}, Bytes: 48213, MinifiedBytes: 39904}
+	delivery := Delivery{Call: call, Finished: []Finished{{Command: call.CommandList([]string{"curl -s api/items"})[0], Result: Result{Status: ToolCompleted, Output: "{\n}\n", ModelOutput: "{}\n", DurationMS: 300, Minified: minified}}}}
+	event := delivery.Event("wire")
+	if want := "$ curl -s api/items (exit 0, 0.3 s, minified: json; 47 KiB to 39 KiB; verbatim: true for the exact output)\n{}\n"; event.Result.ModelOutput != want {
+		t.Fatalf("%q", event.Result.ModelOutput)
+	}
+	if event.Result.Output != "$ curl -s api/items (exit 0, 0.3 s)\n{\n}\n" || event.Result.Minified != nil || event.Commands[0].Minified != minified {
+		t.Fatal(event)
+	}
+}
+
+// awaitLine waits until the store has logged line count times, so a test releases the next command only after the previous one was recorded.
+func awaitLine(t *testing.T, store *listStore, line string, count int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		seen := 0
+		for _, logged := range store.lines() {
+			if logged == line {
+				seen++
+			}
+		}
+		if seen >= count {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("%q was not logged %d times: %v", line, count, store.lines())
+}

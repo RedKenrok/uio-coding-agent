@@ -1,0 +1,17 @@
+{
+ "constraints": null,
+ "key": "output.theme",
+ "type": "string",
+ "unit": "",
+ "applies_to": "invocation",
+ "configured": {"builtin": "terminal", "user_config": "light", "project_config": null},
+ "effective_value": "light",
+ "source": {"kind": "user_config", "path": "USER/uio.toml", "key": "output.theme"},
+ "allowed_values": ["terminal", "dark", "light", "plain"],
+ "minimum": null,
+ "maximum": null,
+ "writable": true,
+ "summary": "Colors of terminal output.",
+ "details": "Terminal preference; redirected, JSON, nested and unsupported destinations remain plain. Nonempty NO_COLOR disables styling; empty NO_COLOR is unset.",
+ "record_missing": false
+}

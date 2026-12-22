@@ -1,0 +1,5 @@
+CONTAINER ID   IMAGE           COMMAND       CREATED        STATUS                              PORTS     NAMES
+5919be16ee29   alpine:latest   "true"        1 second ago   Exited (0) Less than a second ago             uio-capture-done
+f1c0247dc0c3   alpine:latest   "sleep 600"   1 second ago   Up Less than a second                         uio-capture-worker
+42813e121f8a   alpine:latest   "sleep 600"   1 second ago   Up Less than a second                         uio-capture-cache
+9d4d7064da7f   alpine:latest   "sleep 600"   1 second ago   Up Less than a second                         uio-capture-web

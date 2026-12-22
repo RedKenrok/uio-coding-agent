@@ -1,0 +1,6 @@
+uio login PROVIDER [--port N] [--no-browser] [--json]
+
+Sign in to a subscription provider. Supported provider: chatgpt.
+
+  --port N       listen for the OAuth callback on 127.0.0.1:N (for ssh -L)
+  --no-browser   do not launch a browser; accept a pasted callback URL instead

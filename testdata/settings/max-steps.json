@@ -1,0 +1,17 @@
+{
+  "constraints": null,
+  "key": "limits.max_steps",
+  "type": "integer",
+  "unit": "",
+  "applies_to": "run",
+  "configured": {"builtin": 50, "user_config": null, "project_config": 50},
+  "effective_value": 50,
+  "source": {"kind": "project_config", "path": "PROJECT/uio.toml", "key": "limits.max_steps"},
+  "allowed_values": null,
+  "minimum": 1,
+  "maximum": 2147483647,
+  "writable": true,
+  "summary": "Most provider requests one prompt may make.",
+  "details": "",
+  "record_missing": false
+}

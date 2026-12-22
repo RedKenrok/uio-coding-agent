@@ -1,0 +1,25 @@
+uio diff [-c REF] [--run RUN_ID] [--stat | --name-only [-z]] [--json] [-- PATH...]
+uio diff [-c REF] --all [--stat | --name-only [-z]] [--json] [-- PATH...]
+uio diff [-c REF] --since RUN_ID [--until RUN_ID] [--stat | --name-only [-z]] [--json] [-- PATH...]
+
+Print the file changes of the run that uio undo would restore next as a unified
+diff, with paths relative to the project root. Notes go to stderr, so stdout
+holds only the patch: uio diff | less, or uio diff > run.patch.
+
+  --run RUN_ID     show the full original patch, even after a partial undo.
+                   Without --run, show only changes still in place.
+  --all            combine every completed run of the conversation
+  --since RUN_ID   combine from this run to the latest, or to --until RUN_ID
+  --stat           show changed lines per file instead of the patch
+  --name-only      show only the changed file names
+  -z               with --name-only, end each raw path with a NUL byte
+
+A combined view shows each file from before the first run that changed it to
+after the last one. It leaves out undone files and edits to other files between
+prompts. When something else changed a file between two of the runs, it shows
+no patch and exits 11; view each run with --run instead.
+
+After --, give literal project-relative files or folders to limit the view.
+It covers the same files as undo: no ignored files and no files larger than
+10 MiB. Snapshots show what changed during a run, not who changed it. Commits
+the run made are in git log.

@@ -1,0 +1,7 @@
+uio help [COMMAND | TOPIC]
+uio help json COMMAND
+
+Show the command overview, details for one command, or a topic such as
+environment, exit-codes, files, providers, project, permissions or json.
+"json COMMAND" lists the fields of that command's --json result. -h and
+--help work too.

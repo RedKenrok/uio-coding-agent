@@ -1,0 +1,6 @@
+uio continue REF | - [--json]
+uio continue --last [--json]
+
+Attach this shell to conversation REF. "-" returns to the previously attached
+conversation. "--last" attaches the most recently active conversation of the
+current project. Use uio list to see recent conversations.

@@ -1,0 +1,10 @@
+FROM ghcr.io/ggml-org/llama.cpp@sha256:559ac229adefe0f7e2d4e32f5222f26927b6bb8ba44b9db08e2544afebf41984 AS build
+USER root
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends build-essential cmake patch >/dev/null && rm -rf /var/lib/apt/lists/*
+COPY llama-source-11fe02151.tar.gz /tmp/source.tar.gz
+RUN echo '4ef7e528696d85abf4d3943c1b6754b0d39f77df180e2a47ad3594d798726e16  /tmp/source.tar.gz' | sha256sum -c - && mkdir /source && tar -xzf /tmp/source.tar.gz --strip-components=1 -C /source && rm /tmp/source.tar.gz
+COPY stream-completion.patch /tmp/completion.patch
+RUN cd /source && patch --fuzz=0 -p1 < /tmp/completion.patch
+RUN cmake -S /source -B /source/build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=ON && cmake --build /source/build --target llama-server -j1
+FROM ghcr.io/ggml-org/llama.cpp@sha256:559ac229adefe0f7e2d4e32f5222f26927b6bb8ba44b9db08e2544afebf41984
+COPY --from=build /source/build/bin/llama-server /app/llama-server

@@ -1,0 +1,3 @@
+uio --version [--verbose]
+
+Print the version. --verbose adds build, runtime and schema details.

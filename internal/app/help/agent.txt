@@ -1,0 +1,5 @@
+uio agent checks [--dry-run] [--json]
+uio agent usage [--json]
+uio agent diff [--stat | --name-only] [--json] [-- PATH...]
+
+Primary-agent inspection commands. Only available inside a primary agent run.

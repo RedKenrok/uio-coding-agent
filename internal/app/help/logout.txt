@@ -1,0 +1,3 @@
+uio logout PROVIDER [--json]
+
+Remove the stored sign-in for PROVIDER. Supported provider: chatgpt.

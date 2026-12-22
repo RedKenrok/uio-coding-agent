@@ -1,0 +1,12 @@
+uio usage [--by day|week|month|model|project] [--since AGE|DATE] [--json]
+uio usage cache [--json]
+
+Total the tokens and estimated cost of every model request, failed ones
+included, in all conversations of the data directory: today, this week (from
+Monday), this month and everything stored. --by lists one row per day, week,
+month, model or project, newest period first. --since counts from a date such
+as 2026-12-01 or an age such as 12h, 7d or 2w. Purged conversations leave their
+request records behind until cleanup removes them.
+
+cache totals the input tokens instead by why each request missed the prompt
+cache. Use uio status --requests [-c REF] for one conversation's requests.

@@ -1,0 +1,713 @@
+{
+  "scenario": "openai-cache-options",
+  "started": "2026-12-07",
+  "nonce": "probe-eed134fc2461",
+  "exchanges": [
+    {
+      "label": "responses ttl 30m write",
+      "elapsed_seconds": 0,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "363f5c7b13230af7d304dd711d20796104327ed7ed0ef799cf46c9caca383fa8",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1796636405,
+        "created_at": 1796636405,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000068",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": null,
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "ok",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000075",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-eed134fc2461responses ttl 30m",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 3031,
+          "input_tokens_details": {
+            "cache_write_tokens": 3028,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 3028
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 5,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3036
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "responses ttl 30m read",
+      "elapsed_seconds": 1,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "363f5c7b13230af7d304dd711d20796104327ed7ed0ef799cf46c9caca383fa8",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1796636406,
+        "created_at": 1796636406,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000069",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": null,
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "ok",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000076",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-eed134fc2461responses ttl 30m",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 3031,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 3028
+          },
+          "output_tokens": 5,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3036
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "responses ttl 12h write",
+      "elapsed_seconds": 1,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "af0d81fc26ff3b7b807cbf440edcfa2937e304c0f2c64398c71716da7bf6329c",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1796636406,
+        "created_at": 1796636406,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000070",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": null,
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "ok",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000077",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-eed134fc2461responses ttl 12h",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "12h"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 3165,
+          "input_tokens_details": {
+            "cache_write_tokens": 3162,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 3162,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 5,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3170
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "responses ttl 12h read",
+      "elapsed_seconds": 2,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "af0d81fc26ff3b7b807cbf440edcfa2937e304c0f2c64398c71716da7bf6329c",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1796636407,
+        "created_at": 1796636407,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000071",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": null,
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "ok",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000078",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-eed134fc2461responses ttl 12h",
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "12h"
+        },
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 3165,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 3162
+          },
+          "output_tokens": 5,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3170
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "responses retention 24h write",
+      "elapsed_seconds": 2,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "3a46cc57dee4457f5aeb07f0e176ef0acc935d89212eb648762ae4cd0c3db494",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1796636407,
+        "created_at": 1796636407,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000072",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": null,
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "ok",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000079",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-eed134fc2461responses retention 24h",
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 3090,
+          "input_tokens_details": {
+            "cache_write_tokens": 3087,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 3087
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 5,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3095
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "responses retention 24h read",
+      "elapsed_seconds": 3,
+      "url": "https://api.openai.com/v1/responses",
+      "request_sha256": "3a46cc57dee4457f5aeb07f0e176ef0acc935d89212eb648762ae4cd0c3db494",
+      "status": 200,
+      "response": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1796636408,
+        "created_at": 1796636408,
+        "error": null,
+        "frequency_penalty": 0.0,
+        "id": "resp_00000000000000000000000000000000000000000000000073",
+        "image": {
+          "context_compression": "disabled"
+        },
+        "incomplete_details": null,
+        "input_transformations": [],
+        "instructions": null,
+        "max_output_tokens": 16,
+        "max_tool_calls": null,
+        "model": "gpt-6-luna",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "ok",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_00000000000000000000000000000000000000000000000080",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0.0,
+        "previous_response_id": null,
+        "prompt_cache_key": "probe-eed134fc2461responses retention 24h",
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "none",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1.0,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 3090,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 3087
+          },
+          "output_tokens": 5,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3095
+        },
+        "user": null,
+        "metadata": {}
+      }
+    },
+    {
+      "label": "chat ttl 12h write",
+      "elapsed_seconds": 3,
+      "url": "https://api.openai.com/v1/chat/completions",
+      "request_sha256": "ae95978ca3d842b27e924319f2b0fff2fd4953ab7a0cffb820745f3cba9037c4",
+      "status": 400,
+      "response": {
+        "error": {
+          "message": "Invalid value: '12h'. Supported values are: '30m'.",
+          "type": "invalid_request_error",
+          "param": "prompt_cache_options.ttl",
+          "code": "invalid_value"
+        }
+      }
+    },
+    {
+      "label": "chat ttl 12h read",
+      "elapsed_seconds": 4,
+      "url": "https://api.openai.com/v1/chat/completions",
+      "request_sha256": "ae95978ca3d842b27e924319f2b0fff2fd4953ab7a0cffb820745f3cba9037c4",
+      "status": 400,
+      "response": {
+        "error": {
+          "message": "Invalid value: '12h'. Supported values are: '30m'.",
+          "type": "invalid_request_error",
+          "param": "prompt_cache_options.ttl",
+          "code": "invalid_value"
+        }
+      }
+    }
+  ]
+}

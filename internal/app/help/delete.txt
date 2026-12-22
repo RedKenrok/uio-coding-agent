@@ -1,0 +1,7 @@
+uio delete REF [--purge] [--json]
+
+Delete a conversation. It can be restored until cleanup purges it.
+--purge removes it and its subagents from storage now, without undo, and
+overwrites what it frees. REF may also be the ID of a deleted conversation.
+History a fork inherited stays in its parent; a conversation with forks is
+refused until they are purged.

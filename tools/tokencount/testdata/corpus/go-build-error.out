@@ -1,0 +1,5 @@
+# broken
+./main.go:4:2: declared and not used: x
+./main.go:5:2: undefined: undefined
+./main.go:6:6: declared and not used: s
+./main.go:6:17: cannot use 2 (untyped int constant) as string value in variable declaration

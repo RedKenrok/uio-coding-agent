@@ -1,0 +1,42 @@
+package config
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// hintText renders hints as name:source pairs so one comparison covers order and sources.
+func hintText(hints []Hint) string {
+	parts := make([]string, len(hints))
+	for i, hint := range hints {
+		parts[i] = hint.Name + ":" + hint.Source
+	}
+	return strings.Join(parts, " ")
+}
+
+// TestHintsMergeBuiltinUserAndProject protects how the built-in executable hints combine with the user and project lists: order, duplicates, replacement by the project list and the switch that turns the built-in commands off.
+func TestHintsMergeBuiltinUserAndProject(t *testing.T) {
+	directory := t.TempDir()
+	user := filepath.Join(directory, "user.toml")
+	project := filepath.Join(directory, "project.toml")
+	builtin := "bash:required cat:core head:core tail:core find:core grep:core patch:core sed:core awk:core uio:provided apply_patch:provided rg:optional fd:optional sd:optional ast-grep:optional jq:optional pgrep:optional"
+	for _, test := range []struct {
+		name, user, project, want string
+	}{
+		{"defaults", "", "", builtin},
+		{"user additions after built-in, duplicates dropped", "[tools]\nexecutable_hints = ['git', 'rg', 'gh']\n", "", builtin + " git:user gh:user"},
+		{"project list replaces user list", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = ['gh']\n", builtin + " gh:project"},
+		{"empty project list adds nothing", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = []\n", builtin},
+	} {
+		writeConfig(t, user, test.user)
+		writeConfig(t, project, test.project)
+		loaded, err := LoadPaths(user, project)
+		if err != nil {
+			t.Fatal(test.name, err)
+		}
+		if got := hintText(loaded.Hints()); got != test.want {
+			t.Errorf("%s:\n got %s\nwant %s", test.name, got, test.want)
+		}
+	}
+}

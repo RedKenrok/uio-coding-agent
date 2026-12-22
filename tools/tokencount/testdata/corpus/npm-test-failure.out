@@ -1,0 +1,42 @@
+
+> nodetest@1.0.0 test
+> node --test
+
+✔ adds (0.377375ms)
+✖ groups by month (1.166125ms)
+﹣ rounds (0.041583ms) # not ready
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 80.868292
+
+✖ failing tests:
+
+test at test/index.test.js:5:1
+✖ groups by month (1.166125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   '2026-15': 2
+  -   '2026-01': 2
+    }
+  
+      at TestContext.<anonymous> (/private/tmp/scratch/work/nodetest/test/index.test.js:5:38)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)
+      at Test.postRun (node:internal/test_runner/test:1587:19)
+      at Test.run (node:internal/test_runner/test:1512:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { '2026-15': 2 },
+    expected: { '2026-01': 2 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

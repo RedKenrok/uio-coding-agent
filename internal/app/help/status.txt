@@ -1,0 +1,15 @@
+uio status [-c REF] [--files] [--instructions] [--json]
+uio status [-c REF] --requests [--json]
+uio status [-c REF] --refresh [--json]
+
+Show the conversation attached to this shell, or the one -c names, including
+its estimated context use, instruction file state, token totals and cost. The
+report reads stored data only; it sends nothing to the provider.
+
+  -c, --conversation REF  inspect this conversation instead of the attached one
+  --files                 list retained attachments with type and estimated tokens
+  --instructions          list the instructions files and the listed and requested skills
+  --requests              list each model request of the conversation and its subagents
+  --refresh               append the current AGENTS.md files as a notice on the next
+                          prompt without rewriting the cached prompt prefix
+  --json                  print the report as JSON

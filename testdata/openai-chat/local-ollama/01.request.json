@@ -1,0 +1,1 @@
+{"max_tokens":512,"messages":[{"content":"You are a test assistant. Follow the requested tool calls exactly. /no_think","role":"system"},{"content":"Reply with the single word hello. /no_think","role":"user"}],"model":"uio-qwen3-0.6b","stream":true,"stream_options":{"include_usage":true}}

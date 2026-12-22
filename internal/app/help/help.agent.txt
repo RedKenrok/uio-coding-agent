@@ -1,0 +1,4 @@
+uio help [COMMAND | TOPIC]
+
+Show what an agent can do with uio, details for one command, or the
+exit-codes or json topic.

@@ -1,0 +1,849 @@
+commit 7f05d217867b2af52b0a28c6d1c91df97e1b5b39
+Author: Rob Findley <rfindley@google.com>
+Date:   Mon Sep 15 19:56:04 2025 +0000
+
+    internal/cmd/weave: print two levels of headings in TOC
+    
+    Print up to two levels of headings, independent of the root depth of the
+    table of contents.
+    
+    Change-Id: I75c07a5983b2af2639ebb9bf76e4189a7b114143
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/703975
+    Auto-Submit: Robert Findley <rfindley@google.com>
+    Reviewed-by: Alan Donovan <adonovan@google.com>
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+
+ internal/cmd/weave/weave.go | 13 ++++++++++---
+ 1 file changed, 10 insertions(+), 3 deletions(-)
+
+commit 53021d5c81c3add612aadcc6ffa2cc33a65d07f7
+Author: Rob Findley <rfindley@google.com>
+Date:   Mon Sep 15 18:40:51 2025 +0000
+
+    internal/cmd/weave: keep track of minimum header depth
+    
+    Allow for outlines that start at a header level greater than 1, by
+    keeping track of the minimum header level encountered in the table of
+    contents.
+    
+    Change-Id: I779726531883ecae3f980eb47cefe886ffef8b4f
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/703895
+    Reviewed-by: Alan Donovan <adonovan@google.com>
+    Auto-Submit: Robert Findley <rfindley@google.com>
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+
+ internal/cmd/weave/weave.go | 23 +++++++++++++++++++----
+ 1 file changed, 19 insertions(+), 4 deletions(-)
+
+commit ca271338190ded05fc544764d6e84289cedf1354
+Author: Rob Findley <rfindley@google.com>
+Date:   Wed Sep 10 20:45:46 2025 +0000
+
+    internal/cmd/weave: fix missing newline
+    
+    Change-Id: Icd6026b2eafae254c0637a806e771334b4232fbd
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/702378
+    Auto-Submit: Robert Findley <rfindley@google.com>
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Reviewed-by: Alan Donovan <adonovan@google.com>
+
+ internal/cmd/weave/weave.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 7a4eec550fb2aaa1904ddcbc4eeaa9f4d995791f
+Author: Rob Findley <rfindley@google.com>
+Date:   Wed Sep 10 18:34:46 2025 +0000
+
+    internal/cmd/weave: add -o flag
+    
+    Add a -o flag to the weave command, so that it can be more easily used
+    with go:generate.
+    
+    Change-Id: I620c99528ab8156dd89700b1576c445c6ac7c55a
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/702377
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Reviewed-by: Alan Donovan <adonovan@google.com>
+    Auto-Submit: Robert Findley <rfindley@google.com>
+
+ internal/cmd/weave/weave.go | 77 ++++++++++++++++++++++++++++++---------------
+ 1 file changed, 52 insertions(+), 25 deletions(-)
+
+commit 8b405629c4a5215871be932097e099c05ec5cb2e
+Author: Dmitri Shuralyov <dmitshur@golang.org>
+Date:   Thu Jun 5 11:34:04 2025 -0400
+
+    go.mod: update golang.org/x dependencies
+    
+    Updating to a newer x/tools version fixes a build error at Go tip:
+    
+    $ go version
+    go version go1.25-devel_eebae283b6 Mon Jun 2 15:28:33 2025 -0700 darwin/arm64  # CL 675736
+    $ go test -c -o=/dev/null ./...
+    # golang.org/x/tools/internal/tokeninternal
+    $GOMODCACHE/golang.org/x/tools@v0.14.0/internal/tokeninternal/tokeninternal.go:78:9: invalid array length -delta * delta (constant -256 of type int64)
+    FAIL    golang.org/x/example/gotypes/doc [build failed]
+    
+    For golang/go#73205.
+    
+    Change-Id: If5dc7113d3b51d36021a050aca2b329c9e46c1fd
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/679037
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Auto-Submit: Dmitri Shuralyov <dmitshur@google.com>
+    Reviewed-by: Carlos Amedee <carlos@golang.org>
+    Reviewed-by: Dmitri Shuralyov <dmitshur@google.com>
+
+ go.mod | 12 +++++++-----
+ go.sum | 15 ++++++++-------
+ 2 files changed, 15 insertions(+), 12 deletions(-)
+
+commit e8420e48cb0ab72c0dc1ac230329e313ed218851
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Sun May 18 07:02:16 2025 -0400
+
+    weave: fix %include parsing, add highlighting
+    
+    Recognize that
+    
+      %include file -
+    
+    means "no tag, no caption" instead of "the tag is -, add caption."
+    
+    Write "go" after backticks, which GitHub will render with syntax
+    highlighting.
+    
+    Change-Id: I9e0b3618b5fba8834d7f06b8fc7adf0781574a2d
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/673875
+    Reviewed-by: Alan Donovan <adonovan@google.com>
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+
+ gotypes/README.md            | 50 ++++++++++++++++++++++----------------------
+ internal/cmd/weave/weave.go  | 36 +++++++++++++++++++++----------
+ slog-handler-guide/README.md | 32 ++++++++++++++--------------
+ 3 files changed, 66 insertions(+), 52 deletions(-)
+
+commit f8bc3a00c46867f81091612ae6792ad64e1c7af9
+Author: Adam Bender <abender@gmail.com>
+Date:   Thu Apr 24 20:35:31 2025 -0700
+
+    example/slog-handler-guide: run `make`
+    
+    This change is the result of running `make` to produce README.md from
+    guide.md. It appears that the last time `make` was run was
+    2024-09-06 for 4e46ff5. I confirmed that all diffs to README.md
+    were deliberately introduced to guide.md (in 398e112 and 40afcb7).
+    
+    In addition, one change to README.md (32022ca) was backported to
+    guide.md.
+    
+    Change-Id: I6a27b8d128630f7f7e5799ad963fd96fb33ac3df
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/668075
+    Reviewed-by: Junyang Shao <shaojunyang@google.com>
+    Reviewed-by: Jonathan Amsterdam <jba@google.com>
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Auto-Submit: Jonathan Amsterdam <jba@google.com>
+
+ slog-handler-guide/README.md | 25 +++++++++++++++----------
+ slog-handler-guide/guide.md  |  2 +-
+ 2 files changed, 16 insertions(+), 11 deletions(-)
+
+commit 24b880c977e2156eec5965ad1ffd066661e30ace
+Author: Adam Bender <abender@gmail.com>
+Date:   Tue Apr 8 18:58:56 2025 -0700
+
+    example/weave: update TOC anchors to remove **, _, and `
+    
+    When GitHub's Markdown parser creates anchors for sections, it removes
+    formatting directives like **, _, and `. See the discussion at
+    https://support.github.com/ticket/personal/0/3324945
+    
+    The links to the sections with formatting directives in the current TOC at https://github.com/golang/example/blob/master/slog-handler-guide/README.md
+    are broken for this reason.
+    
+    This change modifies weave to also remove those characters from the
+    anchor links it generates.
+    
+    This change also replaces the deprecated os.SET_SEEK with io.SeekStart
+    and removes two unused functions.
+    
+    Change-Id: I66e3aa8140e14146bdb349c4ccfb773fe7414c67
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/664015
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Reviewed-by: Jonathan Amsterdam <jba@google.com>
+    Reviewed-by: Junyang Shao <shaojunyang@google.com>
+
+ internal/cmd/weave/weave.go | 20 ++++++++------------
+ 1 file changed, 8 insertions(+), 12 deletions(-)
+
+commit dd59d6852dfb14d1df8ea02959345bc72cdc5c03
+Author: Adam <bitlux@users.noreply.github.com>
+Date:   Mon Apr 7 15:30:11 2025 +0000
+
+    slog-handler-guide: remove doubled word
+    
+    Change-Id: I2fc1ead51b4da07a56201ceab4abd4f9e0643294
+    GitHub-Last-Rev: bca7c8e7ef1c904b29f6b133a9857bde7b646cc0
+    GitHub-Pull-Request: golang/example#38
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/662795
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Reviewed-by: Dmitri Shuralyov <dmitshur@google.com>
+    Reviewed-by: Jonathan Amsterdam <jba@google.com>
+    Auto-Submit: Dmitri Shuralyov <dmitshur@google.com>
+    Reviewed-by: Sean Liao <sean@liao.dev>
+
+ slog-handler-guide/README.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 398e112173f492ddf8d48c8b76ea9965a21fa308
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Wed Mar 26 11:17:24 2025 -0400
+
+    slog-handler-guide: warn against embedding
+    
+    For golang/go#73057.
+    
+    Change-Id: Id9ee1c0af03f9b49f6063aa946b6fe5cfbc02483
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/660956
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Reviewed-by: Dmitri Shuralyov <dmitshur@golang.org>
+    Reviewed-by: Dmitri Shuralyov <dmitshur@google.com>
+
+ slog-handler-guide/guide.md | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+commit 40afcb705d05179afce97d51b6677e46b5b48bf5
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Sun Dec 15 07:20:53 2024 -0500
+
+    slog-handler-guide: fix typo, tweak phrasing
+    
+    Fix one typo and improve the clarity and phrasing of some prose.
+    
+    Change-Id: I4cec5b052df0d33f6e4a3f2751313b3c1d59ae2c
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/636275
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Reviewed-by: Alan Donovan <adonovan@google.com>
+    Reviewed-by: Ian Lance Taylor <iant@google.com>
+
+ slog-handler-guide/guide.md | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+commit d7b0ac1278591aea848a99258ccfdee8e4d454c1
+Author: Alan Donovan <adonovan@google.com>
+Date:   Mon Oct 14 11:42:36 2024 -0400
+
+    gotypes tutorial: update for Aliases
+    
+    This CL updates the tutorial to mention (materialized) aliases
+    and the upcoming parameterized aliases of go1.24.
+    We don't yet attempt a thorough treatment of generics.
+    
+    It also corrects a number of other obsolete or inaccurate
+    statements.
+    
+    Change-Id: I2bbdc1a9000eb5bd214620c511d7e60692b4d9de
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/620075
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Reviewed-by: Robert Findley <rfindley@google.com>
+
+ gotypes/README.md   | 226 ++++++++++++++++++++++++++++++++++++----------------
+ gotypes/go-types.md | 223 +++++++++++++++++++++++++++++++++++----------------
+ 2 files changed, 309 insertions(+), 140 deletions(-)
+
+commit 1a5e218e545549299aaf35cae608b33838e220d7
+Author: Ian Lance Taylor <iant@golang.org>
+Date:   Tue Sep 24 11:17:12 2024 -0700
+
+    ragserver-langchaingo: update to newer version of grpc
+    
+    I ran
+        go get go get google.golang.org/grpc
+        go mod tidy
+    
+    This turns off a GitHub Dependabot alert.
+    Version 1.64.0 is reported to have a minor vulnerability.
+    
+    Change-Id: I0b7d05edc9001cf85bd5e7d9dc4bc534261f355a
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/615555
+    Reviewed-by: Eli Bendersky <eliben@google.com>
+    Reviewed-by: Ian Lance Taylor <iant@google.com>
+    LUCI-TryBot-Result: Go LUCI <golang-scoped@luci-project-accounts.iam.gserviceaccount.com>
+    Commit-Queue: Ian Lance Taylor <iant@google.com>
+    Auto-Submit: Ian Lance Taylor <iant@google.com>
+
+ ragserver/ragserver-langchaingo/go.mod | 22 +++++++-------
+ ragserver/ragserver-langchaingo/go.sum | 52 +++++++++++++++++-----------------
+ 2 files changed, 37 insertions(+), 37 deletions(-)
+
+commit f3623ff43ac28483711860daca3000d84336024a
+Author: Dan Peterson <danp@danp.net>
+Date:   Sat Sep 14 17:26:22 2024 -0300
+
+    ragserver: fix typos
+    
+    Change-Id: Ibbaf613d84b76e78eaf001d082b505e24885d4d6
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/613276
+    Reviewed-by: Ian Lance Taylor <iant@google.com>
+    TryBot-Bypass: Ian Lance Taylor <iant@google.com>
+    Auto-Submit: Ian Lance Taylor <iant@google.com>
+    Reviewed-by: Eli Bendersky <eliben@google.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Run-TryBot: Dan Peterson <danp@danp.net>
+
+ ragserver/ragserver-genkit/main.go      | 2 +-
+ ragserver/ragserver-langchaingo/main.go | 2 +-
+ ragserver/ragserver/main.go             | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+
+commit 4e46ff54a64bea9d2dec900072e2338425c2345a
+Author: cui fliter <imcusg@gmail.com>
+Date:   Fri Dec 22 14:37:23 2023 +0800
+
+    all: fix some typos
+    
+    Change-Id: Id2b7fbb263d08103e17d2dc74454071fb3993586
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/552396
+    Run-TryBot: shuang cui <imcusg@gmail.com>
+    Auto-Submit: Dmitri Shuralyov <dmitshur@golang.org>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    TryBot-Bypass: Dmitri Shuralyov <dmitshur@golang.org>
+    Reviewed-by: Dmitri Shuralyov <dmitshur@google.com>
+    Reviewed-by: Michael Pratt <mpratt@google.com>
+    Reviewed-by: Dmitri Shuralyov <dmitshur@golang.org>
+
+ internal/cmd/weave/weave.go  | 2 +-
+ slog-handler-guide/README.md | 8 ++++----
+ slog-handler-guide/guide.md  | 8 ++++----
+ 3 files changed, 9 insertions(+), 9 deletions(-)
+
+commit 0349f379ae1874a4e22b10c3ef5d082f2d75f315
+Author: Eli Bendersky <eliben@golang.org>
+Date:   Fri Aug 30 13:37:00 2024 -0700
+
+    ragserver: fix other variants to be similar to ragserver-genkit
+    
+    Apply suggestions from go.dev/cl/608737 to the other ragserver variants
+    
+    Change-Id: I627cec1ff21c8f7c1b1d257b542435793ade680d
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/609305
+    TryBot-Bypass: Eli Bendersky <eliben@google.com>
+    Auto-Submit: Eli Bendersky <eliben@google.com>
+    Reviewed-by: Ian Lance Taylor <iant@google.com>
+    Reviewed-by: Eli Bendersky <eliben@google.com>
+
+ ragserver/ragserver-langchaingo/json.go | 9 +++------
+ ragserver/ragserver-langchaingo/main.go | 6 +++---
+ ragserver/ragserver/json.go             | 9 +++------
+ ragserver/ragserver/main.go             | 6 +++---
+ 4 files changed, 12 insertions(+), 18 deletions(-)
+
+commit 88ba6f5abfa1105c375b9b34e7b146f809411706
+Author: Eli Bendersky <eliben@golang.org>
+Date:   Tue Aug 27 07:23:38 2024 -0700
+
+    ragserver: add ragserver-genkit variant
+    
+    Change-Id: I9e34c00ea00a01190e898c4de236061da1e1f55e
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/608737
+    Auto-Submit: Eli Bendersky <eliben@google.com>
+    TryBot-Bypass: Eli Bendersky <eliben@google.com>
+    Reviewed-by: Jonathan Amsterdam <jba@google.com>
+    Reviewed-by: Eli Bendersky <eliben@google.com>
+    Reviewed-by: Ian Lance Taylor <iant@golang.org>
+
+ ragserver/README.md                |   4 +-
+ ragserver/ragserver-genkit/go.mod  |  72 ++++++++
+ ragserver/ragserver-genkit/go.sum  | 346 +++++++++++++++++++++++++++++++++++++
+ ragserver/ragserver-genkit/json.go |  41 +++++
+ ragserver/ragserver-genkit/main.go | 183 ++++++++++++++++++++
+ ragserver/tests/query.sh           |   2 +-
+ 6 files changed, 646 insertions(+), 2 deletions(-)
+
+commit 131af90c4676e7cd53402cf027cef01579dbaf6b
+Author: Eli Bendersky <eliben@golang.org>
+Date:   Tue Aug 27 05:41:54 2024 -0700
+
+    ragserver: add ragserver-langchaingo variant
+    
+    Change-Id: I76c6fc25ee8cf6a8c97ed23502b116aa3d3a6041
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/608735
+    Reviewed-by: Ian Lance Taylor <iant@google.com>
+    TryBot-Bypass: Eli Bendersky <eliben@google.com>
+    Reviewed-by: Eli Bendersky <eliben@google.com>
+    Auto-Submit: Eli Bendersky <eliben@google.com>
+
+ ragserver/README.md                     |   2 +
+ ragserver/ragserver-langchaingo/go.mod  |  70 +++++
+ ragserver/ragserver-langchaingo/go.sum  | 465 ++++++++++++++++++++++++++++++++
+ ragserver/ragserver-langchaingo/json.go |  44 +++
+ ragserver/ragserver-langchaingo/main.go | 160 +++++++++++
+ 5 files changed, 741 insertions(+)
+
+commit f942a68fe2fa374511db3a6854df88d98494f0f2
+Author: Eli Bendersky <eliben@gmail.com>
+Date:   Fri Aug 23 06:32:29 2024 -0700
+
+    ragserver: start adding new example of a RAG server in Go
+    
+    Change-Id: I256449c9cd97ef53251e326d943858c237b4ea16
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/608055
+    Reviewed-by: Ian Lance Taylor <iant@google.com>
+    Auto-Submit: Eli Bendersky <eliben@google.com>
+    TryBot-Bypass: Eli Bendersky <eliben@google.com>
+    Reviewed-by: Eli Bendersky <eliben@google.com>
+
+ ragserver/README.md                        |  54 +++++
+ ragserver/ragserver/go.mod                 |  63 ++++++
+ ragserver/ragserver/go.sum                 | 325 +++++++++++++++++++++++++++++
+ ragserver/ragserver/json.go                |  44 ++++
+ ragserver/ragserver/main.go                | 246 ++++++++++++++++++++++
+ ragserver/ragserver/weaviate.go            |  63 ++++++
+ ragserver/tests/add-documents.sh           |  19 ++
+ ragserver/tests/docker-compose.yml         |  22 ++
+ ragserver/tests/query.sh                   |  24 +++
+ ragserver/tests/weaviate-delete-objects.sh |   7 +
+ ragserver/tests/weaviate-show-all.sh       |  17 ++
+ 11 files changed, 884 insertions(+)
+
+commit 39e772fc26705bb170db248e5372a81ed5ffd67f
+Author: Russ Cox <rsc@golang.org>
+Date:   Tue Jul 16 11:35:19 2024 -0400
+
+    LICENSE: update per Google Legal
+    
+    Very minor tweaks:
+     - Remove (c) pseudosymbol.
+     - Remove "All Rights Reserved."
+     - Change "Google Inc." (no longer exists) to "Google LLC".
+    
+    [git-generate]
+    echo '
+    ,s/\(c\) //
+    ,s/ All rights reserved.//
+    ,s/Google Inc./Google LLC/
+    w
+    q
+    ' | sam -d LICENSE
+    
+    Change-Id: I450cba7aff2cb2360dafb238cefd9864c232ac1d
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/598577
+    Commit-Queue: Russ Cox <rsc@golang.org>
+    Reviewed-by: Ian Lance Taylor <iant@google.com>
+    Auto-Submit: Russ Cox <rsc@golang.org>
+    TryBot-Bypass: Russ Cox <rsc@golang.org>
+
+ LICENSE | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 32022caedd6a177a7717aa8680cbe179e1045935
+Author: Aleksandr Shalimov <shalimski@gmail.com>
+Date:   Mon Feb 5 16:20:47 2024 +0000
+
+    slog-handler-guide/README.md: fix word duplication
+    
+    Change-Id: Id17b4acd73e237813292a63112b30e915d652bd4
+    GitHub-Last-Rev: 2052832a0d60d4b417f94e25fcb6802efd2aaf39
+    GitHub-Pull-Request: golang/example#29
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/550196
+    Reviewed-by: qiulaidongfeng <2645477756@qq.com>
+    Run-TryBot: qiulaidongfeng <2645477756@qq.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Reviewed-by: Robert Griesemer <gri@google.com>
+    Reviewed-by: Jonathan Amsterdam <jba@google.com>
+    TryBot-Bypass: Jonathan Amsterdam <jba@google.com>
+
+ slog-handler-guide/README.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 1d6d2400d4027025cb8edc86a139c9c581d672f7
+Author: Alan Donovan <adonovan@google.com>
+Date:   Wed Oct 11 17:52:55 2023 -0400
+
+    gotypes: stop directing people to golang.org/x/tools/go/loader
+    
+    It is very obsolete. Use go/packages instead.
+    
+    Also, add a go generate command to weave the README.
+    
+    Fixes golang/go#60593
+    
+    Change-Id: Ifaf3ffa588dc3e65fb1e96b39b249a9084d66451
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/534695
+    Reviewed-by: Robert Findley <rfindley@google.com>
+    Run-TryBot: Robert Findley <rfindley@google.com>
+    Auto-Submit: Alan Donovan <adonovan@google.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Commit-Queue: Alan Donovan <adonovan@google.com>
+
+ go.mod                    |   8 +++-
+ go.sum                    |  32 ++++----------
+ gotypes/README.md         | 108 +++++++++++++++++++++++++---------------------
+ gotypes/doc/main.go       |  60 +++++++++++++++-----------
+ gotypes/gen.go            |   3 ++
+ gotypes/go-types.md       |  50 +++++++++++----------
+ gotypes/hugeparam/main.go |  28 ++++++------
+ gotypes/skeleton/main.go  |  17 ++++----
+ 8 files changed, 163 insertions(+), 143 deletions(-)
+
+commit d9923f6970e9ba7e0d23aa9448ead71ea57235ae
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Fri Sep 1 05:07:08 2023 -0400
+
+    slog-handler-guide: fix link, mention ReplaceAttr
+    
+    - Fix a broken link.
+    
+    - When discussing handler options, mention ReplaceAttr.
+    
+    This were both suggested by Peter Aronoff (peteraronoff@fastmail.com)
+    in a direct email.
+    
+    Change-Id: I286142a1c5736691e32042e383f9a98e78f0fb49
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/524758
+    Commit-Queue: Jonathan Amsterdam <jba@google.com>
+    Reviewed-by: Alan Donovan <adonovan@google.com>
+    TryBot-Bypass: Jonathan Amsterdam <jba@google.com>
+
+ slog-handler-guide/README.md | 10 +++++++++-
+ slog-handler-guide/guide.md  | 10 +++++++++-
+ 2 files changed, 18 insertions(+), 2 deletions(-)
+
+commit 9fd7daa707c37689879391242abc42be737c78e2
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Thu Aug 3 17:42:43 2023 -0400
+
+    slog-handler-guide: prose tweak, re-make README
+    
+    Change-Id: I470379d7ff14e8d3233556d70e499b19736f27a6
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/515556
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+
+ slog-handler-guide/README.md | 4 ++--
+ slog-handler-guide/guide.md  | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+commit a16ef21b42352073bb15eabb54450e7c84bdb034
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Sat Jul 29 08:00:29 2023 -0400
+
+    slog-handler-guide: minor prose tweaks
+    
+    Change-Id: Ie5299ec0f6e9d1936281152290edf397a0956b90
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/514055
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+
+ slog-handler-guide/README.md | 18 ++++++++----------
+ slog-handler-guide/guide.md  | 18 ++++++++----------
+ 2 files changed, 16 insertions(+), 20 deletions(-)
+
+commit 344698fc2aecde701fe14f7937775a7ce2eee8e8
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Wed Jul 26 15:20:00 2023 -0400
+
+    slog-handler-guide: speed section
+    
+    Change-Id: If06f51747e6e4926d95e88840ab5fdce5f9a0189
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/513457
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+
+ slog-handler-guide/README.md                       | 120 +++++++++++-
+ slog-handler-guide/guide.md                        | 102 +++++++++-
+ .../indenthandler4/indent_handler.go               | 208 +++++++++++++++++++++
+ .../indenthandler4/indent_handler_norace_test.go   |  46 +++++
+ .../indenthandler4/indent_handler_test.go          | 107 +++++++++++
+ 5 files changed, 578 insertions(+), 5 deletions(-)
+
+commit 17e2836bb62e8742ac5fada9d2b4209d45168dca
+Author: Russ Cox <rsc@golang.org>
+Date:   Wed Aug 2 17:39:07 2023 -0400
+
+    hello/reverse: add example example test
+    
+    This will be linked from an updated go.dev/blog/examples.
+    
+    For #61722.
+    
+    Change-Id: I329141141e0590a6d7ee0b6b504c8f7bdc9c2d5f
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/515237
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Run-TryBot: Russ Cox <rsc@golang.org>
+    Reviewed-by: Hyang-Ah Hana Kim <hyangah@gmail.com>
+
+ hello/reverse/example_test.go | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+commit 19299f6048bb8ab82de0cf9266ae46356c3b12b7
+Author: Russ Cox <rsc@golang.org>
+Date:   Mon Jul 31 17:12:23 2023 -0400
+
+    helloserver: implement -g flag
+    
+    It was documented and parsed but not used.
+    
+    Change-Id: I4c19429b3761819b3bae70f06fc2b55431c0f88c
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/514578
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Run-TryBot: Russ Cox <rsc@golang.org>
+    Reviewed-by: Ian Lance Taylor <iant@google.com>
+    Auto-Submit: Russ Cox <rsc@golang.org>
+
+ helloserver/server.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 0c9b5c54f5011f0de364af4aaa45d57d49090d94
+Author: Russ Cox <rsc@golang.org>
+Date:   Fri Jul 28 15:08:28 2023 -0400
+
+    outyet: update example, make a separate module
+    
+    We want to revive golang.org/x/example as a test case for
+    an experiment with a 'gonew' command.
+    
+    This CL updates outyet to be a gonew-able sample server,
+    by making it its own module. The CL also removes
+    Dockerfile and containers.yaml because I think the
+    best practices around those files have evolved too much
+    since 2015 when they were written.
+    
+    Change-Id: I53faf4b30de9e4ef3bfe35a781732daa140a9877
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/513998
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Run-TryBot: Russ Cox <rsc@golang.org>
+    Auto-Submit: Russ Cox <rsc@golang.org>
+    Reviewed-by: Cameron Balahan <cbalahan@google.com>
+
+ README.md              | 15 +++++++++++++++
+ outyet/Dockerfile      |  2 --
+ outyet/containers.yaml |  8 --------
+ outyet/go.mod          |  4 ++++
+ outyet/main.go         |  3 ++-
+ 5 files changed, 21 insertions(+), 11 deletions(-)
+
+commit 3dc24130247597153c0c54156448d48a260b4a07
+Author: Russ Cox <rsc@golang.org>
+Date:   Fri Jul 28 15:06:57 2023 -0400
+
+    helloserver: add basic hello world web server
+    
+    We want to revive golang.org/x/example as a test case for
+    an experiment with a 'gonew' command.
+    
+    This CL adds a basic "hello, world" web server as
+    golang.org/x/example/helloserver.
+    
+    Change-Id: Icf76c756f7b256285d4c5e6a33655996597eb2da
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/513997
+    Auto-Submit: Russ Cox <rsc@golang.org>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Run-TryBot: Russ Cox <rsc@golang.org>
+    Reviewed-by: Cameron Balahan <cbalahan@google.com>
+
+ helloserver/go.mod    |  4 +++
+ helloserver/server.go | 75 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 79 insertions(+)
+
+commit 1bcfdd08c5584d89507e37be70af63c72eb8c16f
+Author: Russ Cox <rsc@golang.org>
+Date:   Fri Jul 28 15:05:22 2023 -0400
+
+    hello: create new standalone module example
+    
+    We want to revive golang.org/x/example as a test case for
+    an experiment with a 'gonew' command.
+    
+    This CL changes the hello world program to be standalone
+    and demonstrate a bit more about flag parsing and command-line
+    logging.
+    
+    Change-Id: Iee481344c801f046813806a537d59e3242f9152a
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/513996
+    Reviewed-by: Cameron Balahan <cbalahan@google.com>
+    Run-TryBot: Russ Cox <rsc@golang.org>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Auto-Submit: Russ Cox <rsc@golang.org>
+
+ README.md                                     | 14 +++---
+ hello/go.mod                                  |  4 ++
+ hello/hello.go                                | 61 ++++++++++++++++++++++++++-
+ {stringutil => hello/reverse}/reverse.go      |  8 ++--
+ {stringutil => hello/reverse}/reverse_test.go |  8 ++--
+ 5 files changed, 80 insertions(+), 15 deletions(-)
+
+commit 00c7068f9d83018e9690baba399d3a7a61560bb1
+Author: Russ Cox <rsc@golang.org>
+Date:   Fri Jul 28 14:39:23 2023 -0400
+
+    all: update to Go license
+    
+    For reasons that are lost to history, this repo was not using the
+    standard Go license even though it is part of the Go project.
+    Fix that, relicensing the code under the standard Go license
+    and patent grant.
+    
+    Change-Id: I4b59aa0e20339afdf291b2303b0648ca953520fe
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/513995
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Auto-Submit: Russ Cox <rsc@golang.org>
+    Run-TryBot: Russ Cox <rsc@golang.org>
+    Reviewed-by: Cameron Balahan <cbalahan@google.com>
+
+ LICENSE                           | 229 +++++---------------------------------
+ PATENTS                           |  22 ++++
+ appengine-hello/app.go            |  16 +--
+ appengine-hello/app.yaml          |  15 +--
+ appengine-hello/static/index.html |  16 +--
+ appengine-hello/static/script.js  |  16 +--
+ appengine-hello/static/style.css  |  16 +--
+ hello/hello.go                    |  18 +--
+ outyet/main.go                    |  20 +---
+ outyet/main_test.go               |  18 +--
+ stringutil/reverse.go             |  18 +--
+ stringutil/reverse_test.go        |  18 +--
+ template/main.go                  |  20 +---
+ 13 files changed, 84 insertions(+), 358 deletions(-)
+
+commit 6088d5b0e079a42825ad0b2c98bbed1c06ffb10f
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Wed Jul 26 07:33:34 2023 -0400
+
+    slog-handler-guide: discuss Record.Clone
+    
+    Change-Id: I55c6367da953b9a59c4d5cd8ca817d3c051e12de
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/513138
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+
+ slog-handler-guide/README.md | 40 +++++++++++++++++++++++++++++++++++++++-
+ slog-handler-guide/guide.md  | 39 ++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 77 insertions(+), 2 deletions(-)
+
+commit b766721567ce15e3228b59ac1dd271e5fec9b2c0
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Wed Jul 26 06:19:39 2023 -0400
+
+    slog-handler-guide: add testing section
+    
+    View at https://github.com/jba/markdown#testing.
+    
+    Change-Id: I0d8996395b03c3d1c7b7e50cce323a331fd614e1
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/513137
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+
+ go.mod                                             |   2 +
+ go.sum                                             |   3 +
+ slog-handler-guide/README.md                       |  59 +++++++++++-
+ slog-handler-guide/guide.md                        |  35 +++++++-
+ .../indenthandler3/indent_handler_test.go          | 100 ++++++---------------
+ 5 files changed, 118 insertions(+), 81 deletions(-)
+
+commit 4228a155ffa6050c064eb66a8c64e8ca0685d9c8
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Wed Jul 26 05:40:22 2023 -0400
+
+    slog-handler-guide: explain pointer to mutex
+    
+    Change-Id: Icfca54f04ff1fcc2c2b36cb0ccde1efd49e034f4
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/512999
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+
+ slog-handler-guide/README.md | 37 ++++++++++++++++++++++++++++++++-----
+ slog-handler-guide/guide.md  | 37 ++++++++++++++++++++++++++++++++-----
+ 2 files changed, 64 insertions(+), 10 deletions(-)
+
+commit 94c9d89053b7e95bc53800ab18c66d5b094d5d67
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Fri Jul 21 14:08:08 2023 -0400
+
+    slog-handler-guide: preformatting
+    
+    Change-Id: Ib1e64bafc76c296aa0ffb40d754d6e41fe69a33e
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/511638
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+
+ slog-handler-guide/README.md                       | 169 ++++++++++++++++++++-
+ slog-handler-guide/guide.md                        |  92 ++++++++++-
+ .../indenthandler3/indent_handler.go               | 162 ++++++++++++++++++++
+ .../indenthandler3/indent_handler_test.go          | 157 +++++++++++++++++++
+ 4 files changed, 578 insertions(+), 2 deletions(-)
+
+commit 183ca0816142e96dd3343c0117797c4ccde27a0f
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Thu Jul 20 13:13:02 2023 -0400
+
+    slog-handler-guide: WithXXX methods without pre-formatting
+    
+    Change-Id: Ia95d8ddd50eb72bef057768d88b216d7b9809c58
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/511576
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+
+ slog-handler-guide/README.md                       | 132 ++++++++++++++++-
+ slog-handler-guide/guide.md                        |  53 ++++++-
+ .../indenthandler2/indent_handler.go               | 164 +++++++++++++++++++++
+ .../indenthandler2/indent_handler_test.go          | 157 ++++++++++++++++++++
+ 4 files changed, 495 insertions(+), 11 deletions(-)
+
+commit f15fe1c962335adaff0ec060f71395b95c8fa125
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Fri Jul 14 20:17:10 2023 -0400
+
+    slog-handler-guide: handler example: Enabled method
+    
+    Change-Id: I193980beda71ab8e20ccdd8a4eb0d72a9d2b32a0
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/509956
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+
+ slog-handler-guide/README.md                        | 9 ++++++++-
+ slog-handler-guide/guide.md                         | 5 ++++-
+ slog-handler-guide/indenthandler1/indent_handler.go | 9 +++++++++
+ 3 files changed, 21 insertions(+), 2 deletions(-)
+
+commit f37d043b206a4aa588f59e05ecddc599a76bf9fa
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Thu Jul 20 12:25:40 2023 -0400
+
+    slog-handler-guide: appendAttrs method
+    
+    Change-Id: Ib2ba817b456ceb8c8b697d3ee24ba6c2884c942b
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/511635
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+
+ slog-handler-guide/README.md | 59 +++++++++++++++++++++++++++++++++++++++++++-
+ slog-handler-guide/guide.md  | 22 ++++++++++++++++-
+ 2 files changed, 79 insertions(+), 2 deletions(-)
+
+commit 29ffb748dd554bd00e219ab81e800bb416401b83
+Author: Jonathan Amsterdam <jba@google.com>
+Date:   Fri Jul 14 20:52:58 2023 -0400
+
+    slog-handler-guide: handler example: Handle method
+    
+    Pull the discussion of the Handle method up.
+    It makes more sense to talk about it before WithGroup and WithAttrs.
+    
+    Change-Id: I01a1b4b98131079cf74d2d965742a48acf5c3407
+    Reviewed-on: https://go-review.googlesource.com/c/example/+/509957
+    TryBot-Result: Gopher Robot <gobot@golang.org>
+    Reviewed-by: Ian Cottrell <iancottrell@google.com>
+    Run-TryBot: Jonathan Amsterdam <jba@google.com>
+
+ slog-handler-guide/README.md | 170 ++++++++++++++++++++++++++-----------------
+ slog-handler-guide/guide.md  | 142 +++++++++++++++++++-----------------
+ 2 files changed, 179 insertions(+), 133 deletions(-)

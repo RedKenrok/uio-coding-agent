@@ -1,0 +1,196 @@
+total 40
+drwxr-xr-x@  6 user  staff   192 Oct 16 09:21 appengine-hello
+-rw-r--r--@  1 user  staff   195 Oct 16 09:21 go.mod
+-rw-r--r--@  1 user  staff   992 Oct 16 09:21 go.sum
+drwxr-xr-x@ 16 user  staff   512 Oct 16 09:21 gotypes
+drwxr-xr-x@  5 user  staff   160 Oct 16 09:21 hello
+drwxr-xr-x@  4 user  staff   128 Oct 16 09:21 helloserver
+drwxr-xr-x@  3 user  staff    96 Oct 16 09:21 internal
+-rw-r--r--@  1 user  staff  1453 Oct 16 09:21 LICENSE
+drwxr-xr-x@  5 user  staff   160 Oct 16 09:21 outyet
+-rw-r--r--@  1 user  staff  1303 Oct 16 09:21 PATENTS
+drwxr-xr-x@  7 user  staff   224 Oct 16 09:21 ragserver
+-rw-r--r--@  1 user  staff  3214 Oct 16 09:21 README.md
+drwxr-xr-x@  9 user  staff   288 Oct 16 09:21 slog-handler-guide
+drwxr-xr-x@  5 user  staff   160 Oct 16 09:21 template
+
+example/appengine-hello:
+total 24
+-rw-r--r--@ 1 user  staff  611 Oct 16 09:21 app.go
+-rw-r--r--@ 1 user  staff  460 Oct 16 09:21 app.yaml
+-rw-r--r--@ 1 user  staff  432 Oct 16 09:21 README.md
+drwxr-xr-x@ 6 user  staff  192 Oct 16 09:21 static
+
+example/appengine-hello/static:
+total 32
+-rw-r--r--@ 1 user  staff  1150 Oct 16 09:21 favicon.ico
+-rw-r--r--@ 1 user  staff   495 Oct 16 09:21 index.html
+-rw-r--r--@ 1 user  staff   378 Oct 16 09:21 script.js
+-rw-r--r--@ 1 user  staff   185 Oct 16 09:21 style.css
+
+example/gotypes:
+total 320
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 defsuses
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 doc
+-rw-r--r--@ 1 user  staff    105 Oct 16 09:21 gen.go
+-rw-r--r--@ 1 user  staff  68558 Oct 16 09:21 go-types.md
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 hello
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 hugeparam
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 implements
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 lookup
+-rw-r--r--@ 1 user  staff    349 Oct 16 09:21 Makefile
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 nilfunc
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 pkginfo
+-rw-r--r--@ 1 user  staff  82695 Oct 16 09:21 README.md
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 skeleton
+drwxr-xr-x@ 3 user  staff     96 Oct 16 09:21 typeandvalue
+
+example/gotypes/defsuses:
+total 8
+-rw-r--r--@ 1 user  staff  1331 Oct 16 09:21 main.go
+
+example/gotypes/doc:
+total 8
+-rw-r--r--@ 1 user  staff  2701 Oct 16 09:21 main.go
+
+example/gotypes/hello:
+total 8
+-rw-r--r--@ 1 user  staff  86 Oct 16 09:21 hello.go
+
+example/gotypes/hugeparam:
+total 8
+-rw-r--r--@ 1 user  staff  2240 Oct 16 09:21 main.go
+
+example/gotypes/implements:
+total 8
+-rw-r--r--@ 1 user  staff  1515 Oct 16 09:21 main.go
+
+example/gotypes/lookup:
+total 8
+-rw-r--r--@ 1 user  staff  1504 Oct 16 09:21 lookup.go
+
+example/gotypes/nilfunc:
+total 8
+-rw-r--r--@ 1 user  staff  2174 Oct 16 09:21 main.go
+
+example/gotypes/pkginfo:
+total 8
+-rw-r--r--@ 1 user  staff  1321 Oct 16 09:21 main.go
+
+example/gotypes/skeleton:
+total 8
+-rw-r--r--@ 1 user  staff  3063 Oct 16 09:21 main.go
+
+example/gotypes/typeandvalue:
+total 8
+-rw-r--r--@ 1 user  staff  3338 Oct 16 09:21 main.go
+
+example/hello:
+total 16
+-rw-r--r--@ 1 user  staff    44 Oct 16 09:21 go.mod
+-rw-r--r--@ 1 user  staff  1425 Oct 16 09:21 hello.go
+drwxr-xr-x@ 5 user  staff   160 Oct 16 09:21 reverse
+
+example/hello/reverse:
+total 24
+-rw-r--r--@ 1 user  staff  321 Oct 16 09:21 example_test.go
+-rw-r--r--@ 1 user  staff  482 Oct 16 09:21 reverse_test.go
+-rw-r--r--@ 1 user  staff  464 Oct 16 09:21 reverse.go
+
+example/helloserver:
+total 16
+-rw-r--r--@ 1 user  staff    50 Oct 16 09:21 go.mod
+-rw-r--r--@ 1 user  staff  1718 Oct 16 09:21 server.go
+
+example/internal:
+total 0
+drwxr-xr-x@ 3 user  staff  96 Oct 16 09:21 cmd
+
+example/internal/cmd:
+total 0
+drwxr-xr-x@ 3 user  staff  96 Oct 16 09:21 weave
+
+example/internal/cmd/weave:
+total 16
+-rw-r--r--@ 1 user  staff  6784 Oct 16 09:21 weave.go
+
+example/outyet:
+total 24
+-rw-r--r--@ 1 user  staff    45 Oct 16 09:21 go.mod
+-rw-r--r--@ 1 user  staff  2128 Oct 16 09:21 main_test.go
+-rw-r--r--@ 1 user  staff  3036 Oct 16 09:21 main.go
+
+example/ragserver:
+total 8
+drwxr-xr-x@ 7 user  staff   224 Oct 16 09:21 ragserver
+drwxr-xr-x@ 6 user  staff   192 Oct 16 09:21 ragserver-genkit
+drwxr-xr-x@ 6 user  staff   192 Oct 16 09:21 ragserver-langchaingo
+-rw-r--r--@ 1 user  staff  2214 Oct 16 09:21 README.md
+drwxr-xr-x@ 7 user  staff   224 Oct 16 09:21 tests
+
+example/ragserver/ragserver:
+total 104
+-rw-r--r--@ 1 user  staff   2876 Oct 16 09:21 go.mod
+-rw-r--r--@ 1 user  staff  31047 Oct 16 09:21 go.sum
+-rw-r--r--@ 1 user  staff   1142 Oct 16 09:21 json.go
+-rw-r--r--@ 1 user  staff   7224 Oct 16 09:21 main.go
+-rw-r--r--@ 1 user  staff   1700 Oct 16 09:21 weaviate.go
+
+example/ragserver/ragserver-genkit:
+total 104
+-rw-r--r--@ 1 user  staff   3612 Oct 16 09:21 go.mod
+-rw-r--r--@ 1 user  staff  33242 Oct 16 09:21 go.sum
+-rw-r--r--@ 1 user  staff   1142 Oct 16 09:21 json.go
+-rw-r--r--@ 1 user  staff   5098 Oct 16 09:21 main.go
+
+example/ragserver/ragserver-langchaingo:
+total 120
+-rw-r--r--@ 1 user  staff   3398 Oct 16 09:21 go.mod
+-rw-r--r--@ 1 user  staff  43922 Oct 16 09:21 go.sum
+-rw-r--r--@ 1 user  staff   1142 Oct 16 09:21 json.go
+-rw-r--r--@ 1 user  staff   4582 Oct 16 09:21 main.go
+
+example/ragserver/tests:
+total 40
+-rwxr-xr-x@ 1 user  staff  690 Oct 16 09:21 add-documents.sh
+-rw-r--r--@ 1 user  staff  450 Oct 16 09:21 docker-compose.yml
+-rwxr-xr-x@ 1 user  staff  462 Oct 16 09:21 query.sh
+-rwxr-xr-x@ 1 user  staff   87 Oct 16 09:21 weaviate-delete-objects.sh
+-rwxr-xr-x@ 1 user  staff  242 Oct 16 09:21 weaviate-show-all.sh
+
+example/slog-handler-guide:
+total 144
+-rw-r--r--@ 1 user  staff  28700 Oct 16 09:21 guide.md
+drwxr-xr-x@ 4 user  staff    128 Oct 16 09:21 indenthandler1
+drwxr-xr-x@ 4 user  staff    128 Oct 16 09:21 indenthandler2
+drwxr-xr-x@ 4 user  staff    128 Oct 16 09:21 indenthandler3
+drwxr-xr-x@ 5 user  staff    160 Oct 16 09:21 indenthandler4
+-rw-r--r--@ 1 user  staff    343 Oct 16 09:21 Makefile
+-rw-r--r--@ 1 user  staff  36502 Oct 16 09:21 README.md
+
+example/slog-handler-guide/indenthandler1:
+total 16
+-rw-r--r--@ 1 user  staff   664 Oct 16 09:21 indent_handler_test.go
+-rw-r--r--@ 1 user  staff  2971 Oct 16 09:21 indent_handler.go
+
+example/slog-handler-guide/indenthandler2:
+total 16
+-rw-r--r--@ 1 user  staff  2674 Oct 16 09:21 indent_handler_test.go
+-rw-r--r--@ 1 user  staff  3911 Oct 16 09:21 indent_handler.go
+
+example/slog-handler-guide/indenthandler3:
+total 24
+-rw-r--r--@ 1 user  staff  1770 Oct 16 09:21 indent_handler_test.go
+-rw-r--r--@ 1 user  staff  4291 Oct 16 09:21 indent_handler.go
+
+example/slog-handler-guide/indenthandler4:
+total 32
+-rw-r--r--@ 1 user  staff  1043 Oct 16 09:21 indent_handler_norace_test.go
+-rw-r--r--@ 1 user  staff  1770 Oct 16 09:21 indent_handler_test.go
+-rw-r--r--@ 1 user  staff  5141 Oct 16 09:21 indent_handler.go
+
+example/template:
+total 24
+-rw-r--r--@ 1 user  staff   162 Oct 16 09:21 image.tmpl
+-rw-r--r--@ 1 user  staff   703 Oct 16 09:21 index.tmpl
+-rw-r--r--@ 1 user  staff  2456 Oct 16 09:21 main.go

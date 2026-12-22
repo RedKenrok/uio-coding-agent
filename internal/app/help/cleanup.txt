@@ -1,0 +1,16 @@
+uio cleanup [--older-than AGE|DATE] [--dry-run] [--json]
+
+Remove conversations without a new turn for retention.inactive_days (30), named
+or not, deleted conversations after retention.deleted_days (7), and the request
+records that purged conversations left behind for uio usage. The conversation
+pass also runs by itself after prompts. Reading, renaming or forking a
+conversation does not extend its life; only a new turn does.
+
+  --older-than AGE   use AGE instead of both settings, such as 12h, 7d or 2w,
+                     or a date such as 2026-12-01; 0 removes every
+                     conversation that nothing protects, and limits removed
+                     usage records to those older than AGE
+  --dry-run          report what would be removed and change nothing
+
+Running prompts, the conversation of a live shell, linked subagent runs and
+conversations a surviving fork reads from are kept, and counted by reason.

@@ -1,0 +1,15 @@
+uio search [-c REF] QUERY [--project] [--commands] [--after CURSOR] [--limit N] [--json]
+
+Find conversations whose user messages, answers or names mention every word of
+QUERY, without regard to case. A phrase in double quotes must appear as written:
+  uio search '"rate limit" retry'
+With -c REF, list every match in that one conversation with event IDs ready for
+  uio fork --at EVENT_ID
+--commands searches the Bash commands that runs sent instead. Command output
+and apply_patch edits are never searched.
+
+  -c, --conversation REF  list every match inside one conversation
+  --project               only conversations started in the current project
+  --commands              search Bash commands instead of messages and names
+  --after CURSOR          page strictly after CURSOR (conversation or event ID)
+  --limit N               return at most N matches (default 20)

@@ -1,0 +1,776 @@
+.TH UIO 1 "2026-01-01" "uio" "User Commands"
+.SH NAME
+uio \- coding agent CLI with durable shell conversations
+.SH SYNOPSIS
+.B uio "PROMPT"
+.br
+.B uio \-\- PROMPT WORDS
+.br
+.B uio \-\-edit ["PROMPT"]
+.br
+.B uio \-\-edit\-file PATH
+.br
+.B uio COMMAND [OPTIONS] [ARGS]
+.SH DESCRIPTION
+uio is a coding agent CLI without a full-screen TUI.
+Each invocation runs in a short-lived process, stores conversation history
+in SQLite, and follows your shell session.
+.SH COMMANDS
+.SS prompt (default)
+Send a turn to the conversation attached to this shell.
+.PP
+.nf
+uio "PROMPT"
+uio \-\- PROMPT WORDS
+uio \-\-edit ["PROMPT"]
+uio \-\-edit\-file PATH
+
+Send a turn to the conversation attached to this shell. A one\-word prompt that
+is also a command word needs \-\-, for example: uio \-\- status
+
+  \-\-new                 start a new conversation for this prompt only
+  \-\-name NAME           continue or create the conversation named NAME
+  \-c, \-\-conversation REF
+                        use another conversation for this prompt only
+  \-\-model MODEL         use MODEL for this conversation from now on
+  \-\-effort LEVEL        reasoning effort for this conversation from now on
+  \-\-subagent\-model MODEL, \-\-subagent\-effort LEVEL
+                        starting choice for subagents started during this run
+  \-e, \-\-edit            write the prompt in VISUAL, EDITOR or the first
+                        available of nano, pico, vim and vi, starting with
+                        PROMPT when given; an empty file sends nothing and
+                        exits 2
+  \-\-edit\-file PATH      edit and send a prompt that uio saved because it could
+                        not send it
+  \-f, \-\-file PATH       attach PATH, PATH:N or PATH:N\-M (repeatable)
+  \-\-references          attach @path or @{path with spaces}:N\-M, escape with @@
+  \-\-no\-stdin            leave standard input unread, for example in a
+                        while read loop
+  \-\-max\-steps N, \-\-max\-tokens N, \-\-timeout SECONDS
+                        bound this run
+  \-\-wait, \-\-wait=SECONDS
+                        wait up to SECONDS (default 60) for a busy conversation
+  \-\-output FILE         write the final answer atomically to FILE on exit 0
+  \-\-dry\-run             preview conversation, model, sources, attachments,
+                        sandbox, hooks, limits and trust without sending anything
+  \-\-no\-tools            disable Bash for this run
+  \-\-set KEY=VALUE       override one setting for this run only (repeatable),
+                        for example \-\-set checks.commands=
+  \-\-network             let sandboxed commands use the proxy network for this
+                        run (use \-\-network=on for full access)
+  \-\-trust               trust the directory and its settings file without asking
+  \-\-schema FILE         end the run with one JSON value that matches the JSON
+                        Schema in FILE, or inline when it starts with {; it
+                        alone is printed on stdout, and a mismatch exits 7
+  \-q, \-\-quiet           show only the final answer
+  \-v, \-\-verbose         show full commands, their output and timings
+  \-\-json                print the result envelope as JSON
+  \-\-json\-stream         print one JSON event per line while the run works,
+                        ending with the same result (uio help json)
+
+Start the prompt with /skill:NAME to use a discovered skill. A busy
+conversation exits 3; run parallel work in separate named conversations:
+  uio \-\-name lexer '...' & uio \-\-name parser '...' & wait
+.fi
+.SS status
+Show the attached conversation, context use and cost.
+.PP
+.nf
+uio status [\-c REF] [\-\-files] [\-\-instructions] [\-\-json]
+uio status [\-c REF] \-\-requests [\-\-json]
+uio status [\-c REF] \-\-refresh [\-\-json]
+
+Show the conversation attached to this shell, or the one \-c names, including
+its estimated context use, instruction file state, token totals and cost. The
+report reads stored data only; it sends nothing to the provider.
+
+  \-c, \-\-conversation REF  inspect this conversation instead of the attached one
+  \-\-files                 list retained attachments with type and estimated tokens
+  \-\-instructions          list the instructions files and the listed and requested skills
+  \-\-requests              list each model request of the conversation and its subagents
+  \-\-refresh               append the current AGENTS.md files as a notice on the next
+                          prompt without rewriting the cached prompt prefix
+  \-\-json                  print the report as JSON
+.fi
+.SS name
+Name the attached conversation, or rename it.
+.PP
+.nf
+uio name NAME [\-c REF] [\-\-json]
+
+Name the attached conversation, or the one \-c names, or rename it.
+.fi
+.SS clear
+Attach this shell to a new, empty conversation.
+.PP
+.nf
+uio clear [\-\-json]
+
+Attach this shell to a new, empty conversation. The previous one is kept.
+.fi
+.SS continue
+Attach this shell to a conversation.
+.PP
+.nf
+uio continue REF | \- [\-\-json]
+uio continue \-\-last [\-\-json]
+
+Attach this shell to conversation REF. "\-" returns to the previously attached
+conversation. "\-\-last" attaches the most recently active conversation of the
+current project. Use uio list to see recent conversations.
+.fi
+.SS list
+List conversations or active runs.
+.PP
+.nf
+uio list [\-\-project] [\-\-json]
+uio list \-\-active [\-\-name NAME] [\-\-project] [\-\-json]
+
+List conversations, most recently active first. \-\-project keeps only those
+started in this Git worktree or, outside Git, in or below this directory.
+
+  \-\-active        show a read\-only snapshot of active runs instead
+  \-\-name NAME     with \-\-active, filter by exact conversation name
+.fi
+.SS history
+Print a conversation's turns, events or runs.
+.PP
+.nf
+uio history [\-c REF] [\-\-reasoning] [\-\-after EVENT_ID] [\-\-limit N] [\-\-json]
+uio history \-\-events [\-c REF] [\-\-settings] [\-\-run RUN_ID] [\-\-after EVENT_ID] [\-\-limit N] [\-\-json]
+uio history \-\-runs [REF...] [\-\-json]
+uio history \-\-runs \-\-run RUN_ID [REF] [\-\-json]
+
+Print the user and assistant turns of the attached conversation, or of the one
+\-c names. \-\-reasoning shows the stored reasoning before each answer. Use
+\-\-after EVENT_ID and \-\-limit N to page through turns or events.
+
+  \-\-events      print operational events and the event IDs that fork \-\-at
+                accepts, with each message's settings digest; \-\-settings
+                expands the full settings snapshot; \-\-run limits to one run
+  \-\-runs        print one row per run, with its model, effort, tokens, cost,
+                time, check results and answer; several references compare
+                conversations, such as forks answered by different models.
+                Add \-\-run RUN_ID to inspect one run read\-only without recovery
+.fi
+.SS last
+Print the last successful answer.
+.PP
+.nf
+uio last [\-c REF] [\-\-run RUN_ID] [\-\-json]
+
+Print only the last successful prompt's answer, as for redirected output.
+A newer unfinished or unsuccessful prompt causes a warning on stderr.
+Use \-\-run with an ID or unique prefix from uio history \-\-runs to select an
+exact answer. With \-\-schema the answer is the accepted compact JSON value.
+
+  uio last > design.md
+.fi
+.SS usage
+Total tokens and cost across conversations.
+.PP
+.nf
+uio usage [\-\-by day|week|month|model|project] [\-\-since AGE|DATE] [\-\-json]
+uio usage cache [\-\-json]
+
+Total the tokens and estimated cost of every model request, failed ones
+included, in all conversations of the data directory: today, this week (from
+Monday), this month and everything stored. \-\-by lists one row per day, week,
+month, model or project, newest period first. \-\-since counts from a date such
+as 2026\-12\-01 or an age such as 12h, 7d or 2w. Purged conversations leave their
+request records behind until cleanup removes them.
+
+cache totals the input tokens instead by why each request missed the prompt
+cache. Use uio status \-\-requests [\-c REF] for one conversation's requests.
+.fi
+.SS search
+Find the conversations where something was discussed.
+.PP
+.nf
+uio search [\-c REF] QUERY [\-\-project] [\-\-commands] [\-\-after CURSOR] [\-\-limit N] [\-\-json]
+
+Find conversations whose user messages, answers or names mention every word of
+QUERY, without regard to case. A phrase in double quotes must appear as written:
+  uio search '"rate limit" retry'
+With \-c REF, list every match in that one conversation with event IDs ready for
+  uio fork \-\-at EVENT_ID
+\-\-commands searches the Bash commands that runs sent instead. Command output
+and apply_patch edits are never searched.
+
+  \-c, \-\-conversation REF  list every match inside one conversation
+  \-\-project               only conversations started in the current project
+  \-\-commands              search Bash commands instead of messages and names
+  \-\-after CURSOR          page strictly after CURSOR (conversation or event ID)
+  \-\-limit N               return at most N matches (default 20)
+.fi
+.SS fork
+Branch at a completed run and attach to the branch.
+.PP
+.nf
+uio fork [NAME] [\-c REF] [\-\-at EVENT_ID] [\-\-here] [\-\-json]
+
+Branch the attached conversation, or the one \-c names, at its latest completed run and attach this
+shell to the branch. With \-\-at, the branch keeps the history through the last
+completed run at or before EVENT_ID: a run_finished ID keeps that run, and the
+ID of any other event, such as one from uio search, branches right before its run.
+With \-\-here, the branch moves to the invoking folder and its project; its first
+prompt adds a notice with the new project's instructions, skills and sandbox rules
+after the inherited history, and requires trust for the new folder.
+.fi
+.SS retry
+Send the latest prompt again as a new run.
+.PP
+.nf
+uio retry [\-c REF] [\-\-repeat] [\-\-expect RUN_ID] [\-\-wait | \-\-wait=SECONDS] [\-\-output FILE] [\-\-trust] [\-\-no\-tools] [\-\-set KEY=VALUE] [\-\-network] [\-\-max\-steps N] [\-\-max\-tokens N] [\-\-timeout SECONDS] [\-\-json | \-\-json\-stream]
+
+Send the latest prompt of the attached conversation, or the one \-c names, again
+as a new run. It reuses the stored text, piped input, attached files and
+\-\-schema exactly; it reads no files and no standard input. The earlier attempt
+stays in the history, so the model sees what it already did.
+
+  \-\-repeat         also send it when the earlier attempt completed, ran
+                   commands, started subagents, ran checks or hooks, or was
+                   finished by recovery
+  \-\-expect RUN_ID  retry only when the latest run matches RUN_ID under the lease
+  \-\-wait, \-\-wait=SECONDS
+                   wait up to SECONDS (default 60) for a busy conversation
+  \-\-output FILE    write the final answer atomically to FILE on exit 0
+  \-\-trust          trust the conversation's folder, as for a prompt
+  \-\-json\-stream    print one JSON event per line while the run works
+
+Without \-\-repeat, retry only sends a prompt whose run failed, stopped or was
+interrupted before it ran anything. It keeps stricter limits of the earlier
+run: no tools, fewer steps, fewer tokens, a shorter timeout and less network.
+A one\-run \-\-network is not renewed. It never undoes files or reruns old tool
+calls. To change the model or the input, send a new prompt instead.
+.fi
+.SS compact
+Compact the attached conversation now.
+.PP
+.nf
+uio compact [\-c REF] [\-\-json] ["FOCUS"]
+
+Compact the attached conversation, or the one \-c names, now: summarize its
+history and continue from the summary, the latest user message and the latest
+steps, as a run does by itself when its context window fills. Pass an optional
+FOCUS note to tell the model what details to keep, such as
+"keep the migration findings". Use it before a long pause while the provider
+still caches the history so the summary reads it from the cache.
+.fi
+.SS undo
+Restore the files as they were before the latest run.
+.PP
+.nf
+uio undo [\-c REF] [\-\-run RUN_ID] [\-\-dry\-run] [\-\-force] [\-\-json] [\-\- PATH...]
+
+Put the project's files back as they were before the latest run of the attached
+conversation with changes still in place. Without paths, undo all remaining files.
+After \-\-, give literal project\-relative files or directories from that run.
+A conflict keeps all files and exits 11. Review the diff before forcing.
+Recovered or overlapping snapshots need both \-\-run and \-\-force.
+
+  \-\-run RUN_ID   undo this run, from uio history \-\-runs; refused while a later
+                 run that is not undone changed the same files
+  \-\-dry\-run      list what would change and change nothing
+  \-\-force        also restore files that changed after the run, which loses
+                 those later changes
+
+Undo needs Git. It does not restore ignored files, changes outside the project,
+or effects outside the machine, and it never moves a branch: when the run made
+commits, it lists them and prints the git reset command. The conversation keeps
+the run; the next prompt tells the model which files changed back.
+.fi
+.SS diff
+Show the file changes of runs as a patch.
+.PP
+.nf
+uio diff [\-c REF] [\-\-run RUN_ID] [\-\-stat | \-\-name\-only [\-z]] [\-\-json] [\-\- PATH...]
+uio diff [\-c REF] \-\-all [\-\-stat | \-\-name\-only [\-z]] [\-\-json] [\-\- PATH...]
+uio diff [\-c REF] \-\-since RUN_ID [\-\-until RUN_ID] [\-\-stat | \-\-name\-only [\-z]] [\-\-json] [\-\- PATH...]
+
+Print the file changes of the run that uio undo would restore next as a unified
+diff, with paths relative to the project root. Notes go to stderr, so stdout
+holds only the patch: uio diff | less, or uio diff > run.patch.
+
+  \-\-run RUN_ID     show the full original patch, even after a partial undo.
+                   Without \-\-run, show only changes still in place.
+  \-\-all            combine every completed run of the conversation
+  \-\-since RUN_ID   combine from this run to the latest, or to \-\-until RUN_ID
+  \-\-stat           show changed lines per file instead of the patch
+  \-\-name\-only      show only the changed file names
+  \-z               with \-\-name\-only, end each raw path with a NUL byte
+
+A combined view shows each file from before the first run that changed it to
+after the last one. It leaves out undone files and edits to other files between
+prompts. When something else changed a file between two of the runs, it shows
+no patch and exits 11; view each run with \-\-run instead.
+
+After \-\-, give literal project\-relative files or folders to limit the view.
+It covers the same files as undo: no ignored files and no files larger than
+10 MiB. Snapshots show what changed during a run, not who changed it. Commits
+the run made are in git log.
+.fi
+.SS redo
+Take back the latest undo.
+.PP
+.nf
+uio redo [\-c REF] [\-\-run RUN_ID] [\-\-dry\-run] [\-\-force] [\-\-json] [\-\- PATH...]
+
+Put back the latest outstanding undo group. After \-\-, select literal files or
+directories relative to the project root in that run. Use the same
+rule: a conflict keeps all files and exits 11. Recovered or overlapping
+snapshots need both \-\-run and \-\-force.
+
+  \-\-run RUN_ID   select this run instead of the latest undo group
+  \-\-dry\-run      list what would change and change nothing
+  \-\-force        also change files that changed after the undo
+.fi
+.SS rewind
+Undo a run and fork the conversation before it.
+.PP
+.nf
+uio rewind [\-c REF] [\-\-run RUN_ID] [\-\-dry\-run] [\-\-force] [\-\-json]
+
+Restore the project's files to their state before the latest run (or RUN_ID),
+using the same conflict checks as uio undo, then fork the conversation at the
+boundary before that run and attach this shell to the fork. The parent
+conversation keeps the old branch so nothing is lost. A conflict leaves both
+files and conversation unchanged and exits 11.
+
+  \-\-run RUN_ID   rewind this run, from uio history \-\-runs
+  \-\-dry\-run      show the files that would change and the fork point without
+                 changing files or creating a fork
+  \-\-force        also restore files that changed after the run
+.fi
+.SS delete
+Delete a conversation until cleanup purges it.
+.PP
+.nf
+uio delete REF [\-\-purge] [\-\-json]
+
+Delete a conversation. It can be restored until cleanup purges it.
+\-\-purge removes it and its subagents from storage now, without undo, and
+overwrites what it frees. REF may also be the ID of a deleted conversation.
+History a fork inherited stays in its parent; a conversation with forks is
+refused until they are purged.
+.fi
+.SS restore
+Restore a deleted conversation.
+.PP
+.nf
+uio restore ID [NAME] [\-\-json]
+
+Restore a deleted conversation before cleanup purges it. NAME renames it; an
+empty NAME ('') restores it without a name.
+.fi
+.SS cleanup
+Remove old conversations and stale usage records.
+.PP
+.nf
+uio cleanup [\-\-older\-than AGE|DATE] [\-\-dry\-run] [\-\-json]
+
+Remove conversations without a new turn for retention.inactive_days (30), named
+or not, deleted conversations after retention.deleted_days (7), and the request
+records that purged conversations left behind for uio usage. The conversation
+pass also runs by itself after prompts. Reading, renaming or forking a
+conversation does not extend its life; only a new turn does.
+
+  \-\-older\-than AGE   use AGE instead of both settings, such as 12h, 7d or 2w,
+                     or a date such as 2026\-12\-01; 0 removes every
+                     conversation that nothing protects, and limits removed
+                     usage records to those older than AGE
+  \-\-dry\-run          report what would be removed and change nothing
+
+Running prompts, the conversation of a live shell, linked subagent runs and
+conversations a surviving fork reads from are kept, and counted by reason.
+.fi
+.SS trust
+List trusted directories or stop trusting one.
+.PP
+.nf
+uio trust [list] [\-\-json]
+uio trust remove DIR [\-\-json]
+
+List trusted directories, or stop trusting DIR and the settings files below
+it. The first prompt with tools in a new directory asks whether to trust it;
+\-\-trust answers yes up front.
+.fi
+.SS models
+List models and effort levels, or refresh model lists.
+.PP
+.nf
+uio models [PROVIDER] [\-\-json]
+uio models refresh [PROVIDER] [\-\-json]
+
+List available models with their effort levels, context window and where
+those come from. Listing first refreshes each provider's saved model list when
+it can. refresh only updates the saved lists, of every provider or of
+PROVIDER, and says why a provider failed. A context shown as unknown is set
+with: uio settings set 'models."PROVIDER/MODEL".context_window' TOKENS
+.fi
+.SS settings
+Inspect settings and their origins, or change one.
+.PP
+.nf
+uio settings describe [\-\-all] [\-\-json]
+uio settings [\-c REF] [\-\-all] [get KEY] [\-\-json]
+uio settings set [\-\-scope user|project] KEY VALUE [KEY VALUE...] [\-\-json]
+uio settings add [\-\-scope user|project] KEY VALUE [\-\-json]
+uio settings remove [\-\-scope user|project] KEY VALUE [\-\-json]
+uio settings unset [\-\-scope user|project] KEY [\-\-json]
+
+describe lists every setting grouped by area, with what it does and its
+current value, to find a key by its purpose; \-\-all adds the provider and
+model record fields. Plain "uio settings" shows each value and where it comes
+from. get KEY explains one setting: its default, the choices or range it
+accepts and an example. It also explains a provider or model field before the
+record exists, such as providers.local.base_url.
+
+set saves values to your user settings, or to the project with \-\-scope
+project; add appends one item to a list setting without splitting on commas;
+remove deletes one item from a list setting; unset removes a setting so the
+inherited value applies again. Several pairs are saved together and checked
+once, which creates a provider:
+  uio settings set providers.local.protocol openai\-chat \\
+    providers.local.base_url http://localhost:11434/v1
+
+Values are typed plainly: text as is, true or false, numbers, lists as
+comma\-separated items and maps as name=value pairs, for example:
+  uio settings set effort high
+  uio settings set tools.executable_hints git,gh
+  uio settings add sandbox.allowed_domains api.example.com
+
+The prompt flags \-\-model, \-\-effort, \-\-subagent\-model, \-\-subagent\-effort,
+\-\-max\-steps, \-\-max\-tokens, \-\-timeout, \-\-no\-tools, \-\-set and \-\-network show the
+settings a prompt with those flags would use.
+.fi
+.SS doctor
+Check shell continuity, project, paths, credentials and Bash commands.
+.PP
+.nf
+uio doctor [\-\-json]
+
+Check shell continuity, the project, configuration and data folders, which
+provider credentials are available, and which commands the model is told about
+are on PATH. Doctor never runs those commands or changes anything.
+.fi
+.SS login
+Sign in to a subscription provider.
+.PP
+.nf
+uio login PROVIDER [\-\-port N] [\-\-no\-browser] [\-\-json]
+
+Sign in to a subscription provider. Supported provider: chatgpt.
+
+  \-\-port N       listen for the OAuth callback on 127.0.0.1:N (for ssh \-L)
+  \-\-no\-browser   do not launch a browser; accept a pasted callback URL instead
+.fi
+.SS logout
+Remove a stored provider sign\-in.
+.PP
+.nf
+uio logout PROVIDER [\-\-json]
+
+Remove the stored sign\-in for PROVIDER. Supported provider: chatgpt.
+.fi
+.SS init
+Print shell integration script for zsh, bash or fish.
+.PP
+.nf
+uio init zsh|bash|fish
+
+Print a shell profile snippet that loads per\-subcommand completions and defines
+a fast uio_prompt function showing the attached conversation's name or short ID.
+
+  eval "$(uio init zsh)"
+  eval "$(uio init bash)"
+  uio init fish | source
+.fi
+.SS apply_patch
+Edit files with a patch; Bash runs also find it as apply_patch.
+.PP
+.nf
+uio apply_patch [\-\-check] [\-\-allow\-outside] [PATCH]
+apply_patch [\-\-check] [\-\-allow\-outside] [PATCH]
+
+Edit files with a patch given as the argument or on stdin. Every edit must fit
+its file at exactly one place, or nothing is written. \-\-check reports without
+writing. Paths must stay inside the project (the folder with .git above the
+working directory); \-\-allow\-outside lifts that. Exit 0: applied; 1: does not
+fit the files; 2: unreadable patch or a path outside the project.
+
+Format apply_patch (several files, add, delete, move):
+  apply_patch <<'EOF'
+  *** Begin Patch
+  *** Update File: src/calc.py
+  @@ def multiply(a, b):
+  \-    return a + b
+  +    return a * b
+  *** Add File: docs/notes.md
+  +first line
+  *** Delete File: old.txt
+  *** End Patch
+  EOF
+  Lines start with a space (unchanged), \- (removed) or + (added). An @@ line
+  may name the function or class to search in. Hunks of a file go in file
+  order. *** Move to: NEW after *** Update File: renames the file.
+
+Format search_replace (exact replacements):
+  apply_patch <<'EOF'
+  src/calc.py
+  <<<<<<< SEARCH
+      return a + b
+  =======
+      return a * b
+  >>>>>>> REPLACE
+  EOF
+  The SEARCH part must match the file exactly once: whole lines, or part of
+  one line. An empty SEARCH part creates a new file. Repeat path and block
+  for more edits.
+
+A unified diff, as git diff prints it, works too; line numbers are ignored.
+
+Trailing whitespace, Unicode quotes and dashes, and one uniform indentation
+change are tolerated and reported. Do not read a file back after a patch that
+applied: a patch that does not fit fails and names the closest lines.
+.fi
+.SS help
+Show the overview or explain one command or topic.
+.PP
+.nf
+uio help [COMMAND | TOPIC]
+uio help json COMMAND
+
+Show the command overview, details for one command, or a topic such as
+environment, exit\-codes, files, providers, project, permissions or json.
+"json COMMAND" lists the fields of that command's \-\-json result. \-h and
+\-\-help work too.
+.fi
+.SS version
+Print the version.
+.PP
+.nf
+uio \-\-version [\-\-verbose] [\-\-json]
+
+Print the version. \-\-verbose adds build, runtime and schema details.
+.fi
+.SH ENVIRONMENT
+.nf
+Environment variables
+
+Settings come from flags and settings files, not from the environment, with one
+exception: UIO_TOOLS (tools.enabled: 1 or true, 0 or false), which Bash exports
+for a uio that a run's command starts. Precedence, highest first: a
+command\-line flag, the project settings (.agents/uio.toml), the user settings,
+the built\-in default.
+
+Locations (see uio help files):
+  UIO_DATA_DIR                  the data directory
+  XDG_CONFIG_HOME               base of the config folder, default ~/.config
+
+Conversation routing:
+  UIO_CONVERSATION              use this conversation, like \-c REF
+  UIO_SHELL_KEY                 a fixed key that names this shell session
+  UIO_PARENT                    set by Bash for a nested uio; do not set it
+
+Credentials (see uio help providers):
+  OPENAI_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY
+  A custom provider reads the variable its api_key_env names.
+
+Terminal: a nonempty NO_COLOR turns colors off; TERM=dumb does too.
+UIO_TRACE_TRANSPORT=1 includes raw HTTP transport traces with \-v.
+PAGER pipes uio history output when stdout is a terminal.
+uio \-\-edit runs VISUAL, or else EDITOR, or else the first available of nano,
+pico, vim and vi.
+
+uio does not read .env files. Choose a model for one prompt with a flag:
+  uio \-\-new \-\-model anthropic/claude\-sonnet\-5\-6 "review this diff"
+.fi
+.SH EXIT STATUS
+.nf
+Exit codes
+
+  0    Success.
+  1    Local failure, such as a database, file or editor error, or a request
+       the provider refused as invalid. Read the message; uio history
+       \-\-events shows why a run failed.
+  2    Usage or settings error, including an empty prompt. Nothing ran; fix
+       the command or the setting.
+  3    The conversation is busy with another prompt. Wait, or run parallel
+       work in separate conversations with \-\-name.
+  4    A limit stopped the run early: steps, billed tokens, time, context or
+       output. The work so far is kept. Raise the limit (\-\-max\-steps,
+       \-\-max\-tokens, \-\-timeout) or send another prompt to continue.
+  5    Refused by agent policy: the command is not available inside an agent
+       run, a subagent ran uio, or an agent run tried to change settings.
+  6    Trust needed: the directory or the project settings file is not
+       trusted, or the settings file changed, and there was no terminal to
+       ask, or the answer was no. Use \-\-trust.
+  7    The run ended with an unaccepted result: either the final answer did
+       not match \-\-schema (cause schema.mismatch; stdout stays empty), or a
+       project check (checks.commands, cause check.failed) or after_edit hook
+       (hooks.after_edit, cause hook.failed) still failed after the model's
+       last attempt. uio history \-\-events shows details; send another prompt
+       to continue.
+  9    A provider failure that a later retry can fix: a rate limit, an
+       unavailable service or a network failure. Wait and run it again.
+  10   The provider refused access: missing or rejected credentials, or an
+       exhausted quota or plan limit. Fix the credentials or wait for the
+       quota to reset; a retry alone does not help.
+  11   File conflict: changes conflict, a snapshot may include other work,
+       or an interrupted restore needs an explicit retry.
+  130  Interrupted by Ctrl+C. The run was saved first. uio \-\-edit also
+       exits 130 when it was interrupted, and nothing was sent.
+  143  Interrupted by SIGTERM, handled as Ctrl+C is.
+  129  Interrupted by SIGHUP (the terminal was closed), handled as Ctrl+C
+       is.
+
+With \-\-json, the result has a status (completed, stopped, failed or
+cancelled) and a cause, such as limit.steps or provider.rate_limit, which
+says more than the code. A prompt with \-\-json prints its result even when it
+exits 4, so a script reads both:
+  uio \-\-json "summarize the changes" > result.json
+  status=$?
+  if [ "$status" \-eq 4 ]; then uio "continue where you stopped"; fi
+.fi
+.SH FILES
+.nf
+Files and folders
+
+Config folder: $XDG_CONFIG_HOME/uio, normally ~/.config/uio (also on macOS)
+  config.toml            user settings; uio settings set writes here
+  AGENTS.md              global instructions loaded before project AGENTS.md
+  skills/                global skills, merged with the project's skills
+  provider\-models\-*.json saved model lists; uio models refresh writes them
+
+Project, found from the working directory up to the Git root:
+  AGENTS.md              project instructions (uio help project)
+  .agents/uio.toml       project settings: uio settings set \-\-scope project
+  .agents/skills/        project skills
+
+Data directory: UIO_DATA_DIR when set, otherwise
+~/Library/Application Support/uio
+  uio.db                 conversations, history and trusted directories
+  credentials.json       ChatGPT sign\-in from uio login, mode 600
+  chatgpt\-host.json      uio's identity toward ChatGPT, kept after logout
+
+uio creates these folders with mode 700. A folder you create yourself must
+be private too, or uio refuses to write into it:
+  chmod 700 ~/.config/uio
+
+uio doctor shows the paths in use and whether each exists. uio settings
+shows which settings files apply. Back up uio.db with sqlite3 .backup.
+.fi
+.SH PERMISSIONS
+.nf
+Permissions
+
+Bash commands run in the shell sandbox. They
+reach the project, system and toolchain folders and a private home, but not
+the rest of your home folder, and cannot change Git hooks or settings files.
+They have no network unless you allow it. Repository files, skills and
+attached text can influence the commands the model runs. Where the sandbox
+cannot run, tool calls are refused.
+  uio \-\-network "PROMPT"                   allow the network for one prompt
+  uio settings set sandbox.write_paths ~/other\-repo
+                                           allow another folder
+  uio doctor                               show what this system enforces
+  uio settings set sandbox.enabled false   run commands as you, without it
+
+Trust: the first prompt with tools in a directory asks on the terminal
+whether to trust that directory and everything below it. A project settings
+file (.agents/uio.toml) is confirmed on its own, also without tools, and again
+whenever its content changes. Without a terminal, or when the answer is no,
+uio exits 6.
+  uio \-\-trust "PROMPT"         trust this directory without asking
+  uio trust list             list trusted directories
+  uio trust remove DIR       stop trusting DIR
+
+Without tools the model answers in text and cannot run commands:
+  uio \-\-no\-tools "explain this code"       for one run
+  uio settings set tools.enabled false     for every run
+
+Inside an agent run, uio only starts subagents and inspects; it cannot change
+settings, trust or the shell's conversation. A subagent cannot run uio at
+all. Use Git to review and undo what the model changed.
+.fi
+.SH PROVIDERS
+.nf
+Providers
+
+A model is PROVIDER/MODEL, for example openai/gpt\-6\-sol.
+
+Built\-in providers and their credential:
+  openai          export OPENAI_API_KEY=...
+  chatgpt    uio login chatgpt (ChatGPT subscription)
+  openrouter      export OPENROUTER_API_KEY=...
+  anthropic       export ANTHROPIC_API_KEY=...
+  gemini          export GEMINI_API_KEY=...
+  oiu             automatic via ~/Library/Application Support/oiu/endpoint.json
+
+Add a custom endpoint, such as a local server, with one command:
+  uio settings set providers.local.protocol openai\-chat \\
+    providers.local.base_url http://localhost:11434/v1 \\
+    providers.local.api_key_env ''
+
+Each provider speaks one protocol: openai\-chat, openai\-responses, anthropic
+or gemini. uio appends /chat/completions, /responses, /messages,
+/models/{model}:streamGenerateContent and /models to base_url, so base_url
+ends in /v1 for OpenAI\-compatible and Anthropic\-compatible servers and in
+/v1beta for native Gemini endpoints. Add a server that offers both APIs
+twice, under two names; several providers of one protocol can coexist:
+  uio settings set providers.box.protocol openai\-chat \\
+    providers.box.base_url http://localhost:8000/v1
+  uio settings set providers.box\-claude.protocol anthropic \\
+    providers.box\-claude.base_url http://localhost:8000/v1
+
+A server that listens on a Unix socket instead of a port takes a unix URL in
+the user settings; the API root is /v1 unless ?path=/ROOT names another:
+  uio settings set providers.fm.protocol openai\-chat \\
+    providers.fm.base_url unix://~/run/fm.sock providers.fm.api_key_env ''
+
+List the models and use one; api_key_env names the variable with the key:
+  uio models local
+  uio \-\-model local/MODEL "hello"
+
+When uio models shows the context as unknown, set what the server serves:
+  uio settings set 'models."local/MODEL".context_window' 32768
+uio settings get providers.NAME.FIELD explains each field.
+.fi
+.SH PROJECT
+.nf
+Project instructions and skills
+
+AGENTS.md: the first message of a conversation loads ~/.config/uio/AGENTS.md
+(when present), the Git\-root AGENTS.md and the nearest AGENTS.md from the
+working directory up to the Git root, in that order (identical files once).
+All files share the 64 KiB bound. uio status shows whether any captured file
+has changed on disk; uio status \-\-refresh appends the current files on the
+next prompt without rewriting the cached prefix.
+
+A skill is a folder with a SKILL.md file, for example
+\&.agents/skills/release\-notes/SKILL.md:
+  \-\-\-
+  name: release\-notes
+  description: Draft release notes from completed changes.
+  \-\-\-
+  Read the changes and group them by user\-visible effect.
+
+uio uses the nearest .agents/skills folder up to the Git root and merges the
+global skills in ~/.config/uio/skills. A project skill wins over a global
+skill with the same name. The first message captures each skill's name and
+description, up to 100 of them; the model reads a skill's body when it needs
+it. New skills reach new conversations only.
+
+Use a skill by name at the start of a prompt:
+  uio "/skill:release\-notes Draft this release's notes"
+With disable\-model\-invocation: true in its metadata, the model does not pick
+the skill by itself, but /skill:NAME still works.
+
+Project settings are .agents/uio.toml in the working directory, or else next
+to the folder that holds the selected AGENTS.md.
+.fi
+.SH SEE ALSO
+.BR uio (1),
+run \fBuio help\fR, \fBuio help COMMAND\fR,
+\fBuio help TOPIC\fR, or \fBuio doctor\fR.

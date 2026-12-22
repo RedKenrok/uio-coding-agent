@@ -1,0 +1,30 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "Qwen/Qwen3-8B",
+      "object": "model",
+      "created": 1796428800,
+      "owned_by": "vllm",
+      "root": "Qwen/Qwen3-8B",
+      "parent": null,
+      "max_model_len": 32768,
+      "permission": [
+        {
+          "id": "modelperm-5b1c0f6a2e8d4c7b9a3f1e0d2c4b6a8e",
+          "object": "model_permission",
+          "created": 1796428800,
+          "allow_create_engine": false,
+          "allow_sampling": true,
+          "allow_logprobs": true,
+          "allow_search_indices": false,
+          "allow_view": true,
+          "allow_fine_tuning": false,
+          "organization": "*",
+          "group": null,
+          "is_blocking": false
+        }
+      ]
+    }
+  ]
+}

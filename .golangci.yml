@@ -1,0 +1,28 @@
+version: "2"
+run:
+  build-tags:
+    - sqlite_omit_load_extension
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gocyclo
+    - nilerr
+    - usestdlibvars
+  settings:
+    gocyclo:
+      # Functions above this are hard to follow and to test; split them instead of raising it.
+      min-complexity: 40
+  exclusions:
+    rules:
+      # Measurement programs and end-to-end tests are long scripts by nature, so only product code is held to the complexity limit.
+      - path: (^(tools|e2e)/|_test\.go$)
+        linters:
+          - gocyclo
+      # Tests that expect a request to fail discard the nil response, which bodyclose cannot tell apart from a leaked one.
+      - path: _test\.go$
+        linters:
+          - bodyclose
+formatters:
+  enable:
+    - gofmt

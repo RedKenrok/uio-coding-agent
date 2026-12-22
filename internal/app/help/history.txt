@@ -1,0 +1,16 @@
+uio history [-c REF] [--reasoning] [--after EVENT_ID] [--limit N] [--json]
+uio history --events [-c REF] [--settings] [--run RUN_ID] [--after EVENT_ID] [--limit N] [--json]
+uio history --runs [REF...] [--json]
+uio history --runs --run RUN_ID [REF] [--json]
+
+Print the user and assistant turns of the attached conversation, or of the one
+-c names. --reasoning shows the stored reasoning before each answer. Use
+--after EVENT_ID and --limit N to page through turns or events.
+
+  --events      print operational events and the event IDs that fork --at
+                accepts, with each message's settings digest; --settings
+                expands the full settings snapshot; --run limits to one run
+  --runs        print one row per run, with its model, effort, tokens, cost,
+                time, check results and answer; several references compare
+                conversations, such as forks answered by different models.
+                Add --run RUN_ID to inspect one run read-only without recovery

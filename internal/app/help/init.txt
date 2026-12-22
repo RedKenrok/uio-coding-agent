@@ -1,0 +1,8 @@
+uio init zsh|bash|fish
+
+Print a shell profile snippet that loads per-subcommand completions and defines
+a fast uio_prompt function showing the attached conversation's name or short ID.
+
+  eval "$(uio init zsh)"
+  eval "$(uio init bash)"
+  uio init fish | source

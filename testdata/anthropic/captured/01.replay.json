@@ -1,0 +1,1 @@
+[{"content":[{"caller":{"type":"direct"},"id":"toolu_010000000000000000000002","input":{"command":"printf hello"},"name":"bash","type":"tool_use"}],"role":"assistant"}]

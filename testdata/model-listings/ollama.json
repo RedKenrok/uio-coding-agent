@@ -1,0 +1,11 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "qwen3:0.6b",
+      "object": "model",
+      "created": 1796428800,
+      "owned_by": "library"
+    }
+  ]
+}

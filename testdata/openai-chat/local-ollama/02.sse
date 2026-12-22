@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-841","object":"chat.completion.chunk","created":1791105662,"model":"uio-qwen3-0.6b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":"","tool_calls":[{"id":"call_00000003","index":0,"type":"function","function":{"name":"bash","arguments":"{\"command\":\"printf hello\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-841","object":"chat.completion.chunk","created":1791105662,"model":"uio-qwen3-0.6b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-841","object":"chat.completion.chunk","created":1791105662,"model":"uio-qwen3-0.6b","system_fingerprint":"fp_ollama","choices":[],"usage":{"prompt_tokens":178,"completion_tokens":24,"total_tokens":202}}
+
+data: [DONE]
+

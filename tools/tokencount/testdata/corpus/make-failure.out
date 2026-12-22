@@ -1,0 +1,7 @@
+printf "package main\n\nfunc main() { undefined() }\n" >main.go
+printf "module makefail\n\ngo 1.22\n" >go.mod
+go vet ./...
+# makefail
+# [makefail]
+vet: ./main.go:3:15: undefined: undefined
+make: *** [build] Error 1

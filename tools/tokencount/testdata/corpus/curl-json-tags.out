@@ -1,0 +1,1002 @@
+[
+  {
+    "name": "weekly.2012-03-27",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-03-27",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-03-27",
+    "commit": {
+      "sha": "3895b5051df256b442d0b0af50debfffd8d75164",
+      "url": "https://api.github.com/repos/golang/go/commits/3895b5051df256b442d0b0af50debfffd8d75164"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAzLTI3"
+  },
+  {
+    "name": "weekly.2012-03-22",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-03-22",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-03-22",
+    "commit": {
+      "sha": "da7959d5dd1a230868d8eca9dbf11b4d54e8915a",
+      "url": "https://api.github.com/repos/golang/go/commits/da7959d5dd1a230868d8eca9dbf11b4d54e8915a"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAzLTIy"
+  },
+  {
+    "name": "weekly.2012-03-13",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-03-13",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-03-13",
+    "commit": {
+      "sha": "9ef03fdf7778f23aa304a03888e4e0f698a3ef84",
+      "url": "https://api.github.com/repos/golang/go/commits/9ef03fdf7778f23aa304a03888e4e0f698a3ef84"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAzLTEz"
+  },
+  {
+    "name": "weekly.2012-03-04",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-03-04",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-03-04",
+    "commit": {
+      "sha": "56208edb8dfc297efde71f18730dfb09b3dcb928",
+      "url": "https://api.github.com/repos/golang/go/commits/56208edb8dfc297efde71f18730dfb09b3dcb928"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAzLTA0"
+  },
+  {
+    "name": "weekly.2012-02-22",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-02-22",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-02-22",
+    "commit": {
+      "sha": "6419bbbfd310d0e48b3de60c8891a8f0fcc98b6f",
+      "url": "https://api.github.com/repos/golang/go/commits/6419bbbfd310d0e48b3de60c8891a8f0fcc98b6f"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAyLTIy"
+  },
+  {
+    "name": "weekly.2012-02-14",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-02-14",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-02-14",
+    "commit": {
+      "sha": "da8f037b57241b0b84fab9d4c9e69b53e7118850",
+      "url": "https://api.github.com/repos/golang/go/commits/da8f037b57241b0b84fab9d4c9e69b53e7118850"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAyLTE0"
+  },
+  {
+    "name": "weekly.2012-02-07",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-02-07",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-02-07",
+    "commit": {
+      "sha": "d3f8f0c258be17e742abb59da26025a6b5656c7b",
+      "url": "https://api.github.com/repos/golang/go/commits/d3f8f0c258be17e742abb59da26025a6b5656c7b"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAyLTA3"
+  },
+  {
+    "name": "weekly.2012-01-27",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-01-27",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-01-27",
+    "commit": {
+      "sha": "6786185fd6245c522dce647163d2b33708c0b46d",
+      "url": "https://api.github.com/repos/golang/go/commits/6786185fd6245c522dce647163d2b33708c0b46d"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAxLTI3"
+  },
+  {
+    "name": "weekly.2012-01-20",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-01-20",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-01-20",
+    "commit": {
+      "sha": "22ef504654079bd0a6f227b7485ce0657bf205e1",
+      "url": "https://api.github.com/repos/golang/go/commits/22ef504654079bd0a6f227b7485ce0657bf205e1"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAxLTIw"
+  },
+  {
+    "name": "weekly.2012-01-15",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2012-01-15",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2012-01-15",
+    "commit": {
+      "sha": "a19870744979bdce3eff58776be42e399ed8f6f1",
+      "url": "https://api.github.com/repos/golang/go/commits/a19870744979bdce3eff58776be42e399ed8f6f1"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEyLTAxLTE1"
+  },
+  {
+    "name": "weekly.2011-12-22",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-12-22",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-12-22",
+    "commit": {
+      "sha": "1a06b513e758355f769cd894782c34751ba5722d",
+      "url": "https://api.github.com/repos/golang/go/commits/1a06b513e758355f769cd894782c34751ba5722d"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEyLTIy"
+  },
+  {
+    "name": "weekly.2011-12-14",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-12-14",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-12-14",
+    "commit": {
+      "sha": "3388e9f67b2ebb30bbd115c13b3ac4728c7ff9c1",
+      "url": "https://api.github.com/repos/golang/go/commits/3388e9f67b2ebb30bbd115c13b3ac4728c7ff9c1"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEyLTE0"
+  },
+  {
+    "name": "weekly.2011-12-06",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-12-06",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-12-06",
+    "commit": {
+      "sha": "8d1da1c66ad9e2d9bf6028e7dfff5d1f2151d494",
+      "url": "https://api.github.com/repos/golang/go/commits/8d1da1c66ad9e2d9bf6028e7dfff5d1f2151d494"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEyLTA2"
+  },
+  {
+    "name": "weekly.2011-12-02",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-12-02",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-12-02",
+    "commit": {
+      "sha": "7af813a7f2b62734e40628c341cb3afa4c85641c",
+      "url": "https://api.github.com/repos/golang/go/commits/7af813a7f2b62734e40628c341cb3afa4c85641c"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEyLTAy"
+  },
+  {
+    "name": "weekly.2011-12-01",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-12-01",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-12-01",
+    "commit": {
+      "sha": "9dd07f680a4a8ddb0f750a0de89ccc880e322147",
+      "url": "https://api.github.com/repos/golang/go/commits/9dd07f680a4a8ddb0f750a0de89ccc880e322147"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEyLTAx"
+  },
+  {
+    "name": "weekly.2011-11-18",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-11-18",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-11-18",
+    "commit": {
+      "sha": "3af28bd886ca5a64128aa2118aac818c61871dad",
+      "url": "https://api.github.com/repos/golang/go/commits/3af28bd886ca5a64128aa2118aac818c61871dad"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTExLTE4"
+  },
+  {
+    "name": "weekly.2011-11-09",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-11-09",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-11-09",
+    "commit": {
+      "sha": "d83cc435e4c324e34aa10af72c1aa7f4fa47d4c1",
+      "url": "https://api.github.com/repos/golang/go/commits/d83cc435e4c324e34aa10af72c1aa7f4fa47d4c1"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTExLTA5"
+  },
+  {
+    "name": "weekly.2011-11-08",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-11-08",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-11-08",
+    "commit": {
+      "sha": "4b39d115a0228d9c88b47f2fd86c9d6377ba7273",
+      "url": "https://api.github.com/repos/golang/go/commits/4b39d115a0228d9c88b47f2fd86c9d6377ba7273"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTExLTA4"
+  },
+  {
+    "name": "weekly.2011-11-02",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-11-02",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-11-02",
+    "commit": {
+      "sha": "ede44c68a48ba579defa08d1df94b268c93ab8e3",
+      "url": "https://api.github.com/repos/golang/go/commits/ede44c68a48ba579defa08d1df94b268c93ab8e3"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTExLTAy"
+  },
+  {
+    "name": "weekly.2011-11-01",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-11-01",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-11-01",
+    "commit": {
+      "sha": "08757f722c84260399d3eb1236c0c1ed305e017a",
+      "url": "https://api.github.com/repos/golang/go/commits/08757f722c84260399d3eb1236c0c1ed305e017a"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTExLTAx"
+  },
+  {
+    "name": "weekly.2011-10-26",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-10-26",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-10-26",
+    "commit": {
+      "sha": "659f1f208af02a3dd5cc13da0d4f8756a3cc5369",
+      "url": "https://api.github.com/repos/golang/go/commits/659f1f208af02a3dd5cc13da0d4f8756a3cc5369"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEwLTI2"
+  },
+  {
+    "name": "weekly.2011-10-25",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-10-25",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-10-25",
+    "commit": {
+      "sha": "cdd3d6932853ec2fb2ac0a693143b22098adb012",
+      "url": "https://api.github.com/repos/golang/go/commits/cdd3d6932853ec2fb2ac0a693143b22098adb012"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEwLTI1"
+  },
+  {
+    "name": "weekly.2011-10-18",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-10-18",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-10-18",
+    "commit": {
+      "sha": "ac21766c958dc1341d79f17c36cc686ed936e6d4",
+      "url": "https://api.github.com/repos/golang/go/commits/ac21766c958dc1341d79f17c36cc686ed936e6d4"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEwLTE4"
+  },
+  {
+    "name": "weekly.2011-10-06",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-10-06",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-10-06",
+    "commit": {
+      "sha": "2b0d7f0836b87dd346e3a815d3bbb593f8e1a3f6",
+      "url": "https://api.github.com/repos/golang/go/commits/2b0d7f0836b87dd346e3a815d3bbb593f8e1a3f6"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTEwLTA2"
+  },
+  {
+    "name": "weekly.2011-09-21",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-09-21",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-09-21",
+    "commit": {
+      "sha": "e4ac43b7f07379715cbed7355bc3710e709c34ef",
+      "url": "https://api.github.com/repos/golang/go/commits/e4ac43b7f07379715cbed7355bc3710e709c34ef"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA5LTIx"
+  },
+  {
+    "name": "weekly.2011-09-16",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-09-16",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-09-16",
+    "commit": {
+      "sha": "b0e3edab0e5439505f6ac79a9a96ab19478a065b",
+      "url": "https://api.github.com/repos/golang/go/commits/b0e3edab0e5439505f6ac79a9a96ab19478a065b"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA5LTE2"
+  },
+  {
+    "name": "weekly.2011-09-07",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-09-07",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-09-07",
+    "commit": {
+      "sha": "c5c656aee37f8e6f53a574bacf42c944bd2630a2",
+      "url": "https://api.github.com/repos/golang/go/commits/c5c656aee37f8e6f53a574bacf42c944bd2630a2"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA5LTA3"
+  },
+  {
+    "name": "weekly.2011-09-01",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-09-01",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-09-01",
+    "commit": {
+      "sha": "ca64a37d9d925dec179e1142097dc9f135807656",
+      "url": "https://api.github.com/repos/golang/go/commits/ca64a37d9d925dec179e1142097dc9f135807656"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA5LTAx"
+  },
+  {
+    "name": "weekly.2011-08-17",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-08-17",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-08-17",
+    "commit": {
+      "sha": "1491a20540f377b6f83f5c4a8e823ca20d27d6c5",
+      "url": "https://api.github.com/repos/golang/go/commits/1491a20540f377b6f83f5c4a8e823ca20d27d6c5"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA4LTE3"
+  },
+  {
+    "name": "weekly.2011-08-10",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-08-10",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-08-10",
+    "commit": {
+      "sha": "da7e1ba00b7c223b24a175b0bbefb7b1f26ec1af",
+      "url": "https://api.github.com/repos/golang/go/commits/da7e1ba00b7c223b24a175b0bbefb7b1f26ec1af"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA4LTEw"
+  },
+  {
+    "name": "weekly.2011-07-29",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-07-29",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-07-29",
+    "commit": {
+      "sha": "b583108436b22f32d0ddb67b68ca890d306d0fb5",
+      "url": "https://api.github.com/repos/golang/go/commits/b583108436b22f32d0ddb67b68ca890d306d0fb5"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA3LTI5"
+  },
+  {
+    "name": "weekly.2011-07-19",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-07-19",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-07-19",
+    "commit": {
+      "sha": "50ddb98b243e35de1dbe572bc5240129054af9f6",
+      "url": "https://api.github.com/repos/golang/go/commits/50ddb98b243e35de1dbe572bc5240129054af9f6"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA3LTE5"
+  },
+  {
+    "name": "weekly.2011-07-07",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-07-07",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-07-07",
+    "commit": {
+      "sha": "4f03ef7993ce7aa125530010b6b8bf3c4ae2cfa0",
+      "url": "https://api.github.com/repos/golang/go/commits/4f03ef7993ce7aa125530010b6b8bf3c4ae2cfa0"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA3LTA3"
+  },
+  {
+    "name": "weekly.2011-06-23",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-06-23",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-06-23",
+    "commit": {
+      "sha": "30d08b404cc52a7378090287ee8ead2411e9b530",
+      "url": "https://api.github.com/repos/golang/go/commits/30d08b404cc52a7378090287ee8ead2411e9b530"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA2LTIz"
+  },
+  {
+    "name": "weekly.2011-06-16",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-06-16",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-06-16",
+    "commit": {
+      "sha": "d6b9dd8b81a4a2969a02ddab9e39532bfb33fafb",
+      "url": "https://api.github.com/repos/golang/go/commits/d6b9dd8b81a4a2969a02ddab9e39532bfb33fafb"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA2LTE2"
+  },
+  {
+    "name": "weekly.2011-06-09",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-06-09",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-06-09",
+    "commit": {
+      "sha": "11b04261c754c67ad4c4ef13b667854c5ecb64e8",
+      "url": "https://api.github.com/repos/golang/go/commits/11b04261c754c67ad4c4ef13b667854c5ecb64e8"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA2LTA5"
+  },
+  {
+    "name": "weekly.2011-06-02",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-06-02",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-06-02",
+    "commit": {
+      "sha": "897ad0c05ee2af17c7740f793f8136d7404e87f5",
+      "url": "https://api.github.com/repos/golang/go/commits/897ad0c05ee2af17c7740f793f8136d7404e87f5"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA2LTAy"
+  },
+  {
+    "name": "weekly.2011-05-22",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-05-22",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-05-22",
+    "commit": {
+      "sha": "f6742e7482c2b4fd1dada85c6318ecd59ccef8f6",
+      "url": "https://api.github.com/repos/golang/go/commits/f6742e7482c2b4fd1dada85c6318ecd59ccef8f6"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA1LTIy"
+  },
+  {
+    "name": "weekly.2011-04-27",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-04-27",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-04-27",
+    "commit": {
+      "sha": "5a8ae387e2f22e1c255d96b052b868281ca83761",
+      "url": "https://api.github.com/repos/golang/go/commits/5a8ae387e2f22e1c255d96b052b868281ca83761"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA0LTI3"
+  },
+  {
+    "name": "weekly.2011-04-13",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-04-13",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-04-13",
+    "commit": {
+      "sha": "0f03eedb878968851f36189f31fb3b1dfce31d84",
+      "url": "https://api.github.com/repos/golang/go/commits/0f03eedb878968851f36189f31fb3b1dfce31d84"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA0LTEz"
+  },
+  {
+    "name": "weekly.2011-04-04",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-04-04",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-04-04",
+    "commit": {
+      "sha": "51319b1125473fc1732ef012cde40c512ec735a0",
+      "url": "https://api.github.com/repos/golang/go/commits/51319b1125473fc1732ef012cde40c512ec735a0"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTA0LTA0"
+  },
+  {
+    "name": "weekly.2011-03-28",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-03-28",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-03-28",
+    "commit": {
+      "sha": "33e41802f9ce0a2b88b344dbd04ecb025385c9aa",
+      "url": "https://api.github.com/repos/golang/go/commits/33e41802f9ce0a2b88b344dbd04ecb025385c9aa"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAzLTI4"
+  },
+  {
+    "name": "weekly.2011-03-15",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-03-15",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-03-15",
+    "commit": {
+      "sha": "f538f2432eba1ca4f38bb919d795d6e9101ed374",
+      "url": "https://api.github.com/repos/golang/go/commits/f538f2432eba1ca4f38bb919d795d6e9101ed374"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAzLTE1"
+  },
+  {
+    "name": "weekly.2011-03-07.1",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-03-07.1",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-03-07.1",
+    "commit": {
+      "sha": "251cdc917de92a6e710fb1bc8d3230c241d00577",
+      "url": "https://api.github.com/repos/golang/go/commits/251cdc917de92a6e710fb1bc8d3230c241d00577"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAzLTA3LjE="
+  },
+  {
+    "name": "weekly.2011-03-07",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-03-07",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-03-07",
+    "commit": {
+      "sha": "c1d44c9453506cdf5725a392aa03d9aa5df580af",
+      "url": "https://api.github.com/repos/golang/go/commits/c1d44c9453506cdf5725a392aa03d9aa5df580af"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAzLTA3"
+  },
+  {
+    "name": "weekly.2011-02-24",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-02-24",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-02-24",
+    "commit": {
+      "sha": "625bcf9f16876865715508d837dd9c36a34e90d7",
+      "url": "https://api.github.com/repos/golang/go/commits/625bcf9f16876865715508d837dd9c36a34e90d7"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAyLTI0"
+  },
+  {
+    "name": "weekly.2011-02-15",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-02-15",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-02-15",
+    "commit": {
+      "sha": "d8ba9a440c826c5ed94f93d2d9fb7e9bf394f472",
+      "url": "https://api.github.com/repos/golang/go/commits/d8ba9a440c826c5ed94f93d2d9fb7e9bf394f472"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAyLTE1"
+  },
+  {
+    "name": "weekly.2011-02-01.1",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-02-01.1",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-02-01.1",
+    "commit": {
+      "sha": "b08746ee5e0bb7d0291221c85e1fdead9924b858",
+      "url": "https://api.github.com/repos/golang/go/commits/b08746ee5e0bb7d0291221c85e1fdead9924b858"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAyLTAxLjE="
+  },
+  {
+    "name": "weekly.2011-02-01",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-02-01",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-02-01",
+    "commit": {
+      "sha": "7aa758df0ce7578ff8b4e326eef777d8f10f70c4",
+      "url": "https://api.github.com/repos/golang/go/commits/7aa758df0ce7578ff8b4e326eef777d8f10f70c4"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAyLTAx"
+  },
+  {
+    "name": "weekly.2011-01-20",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-01-20",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-01-20",
+    "commit": {
+      "sha": "34c1b13c2a0d8d66db353b7b62e9379c2a887a2e",
+      "url": "https://api.github.com/repos/golang/go/commits/34c1b13c2a0d8d66db353b7b62e9379c2a887a2e"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAxLTIw"
+  },
+  {
+    "name": "weekly.2011-01-19",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-01-19",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-01-19",
+    "commit": {
+      "sha": "4b7fab83b571813ad56a15b653ed0ade0cf5b52e",
+      "url": "https://api.github.com/repos/golang/go/commits/4b7fab83b571813ad56a15b653ed0ade0cf5b52e"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAxLTE5"
+  },
+  {
+    "name": "weekly.2011-01-12",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-01-12",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-01-12",
+    "commit": {
+      "sha": "c3e33975aa8d256984ba897ab88d1ca7cad4940a",
+      "url": "https://api.github.com/repos/golang/go/commits/c3e33975aa8d256984ba897ab88d1ca7cad4940a"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAxLTEy"
+  },
+  {
+    "name": "weekly.2011-01-06",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2011-01-06",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2011-01-06",
+    "commit": {
+      "sha": "41170c91e5f7854b2cdf980f314ae33907305018",
+      "url": "https://api.github.com/repos/golang/go/commits/41170c91e5f7854b2cdf980f314ae33907305018"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDExLTAxLTA2"
+  },
+  {
+    "name": "weekly.2010-12-22",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-12-22",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-12-22",
+    "commit": {
+      "sha": "7d557ebc1d5220a1843c8f8f5a972eacc056af51",
+      "url": "https://api.github.com/repos/golang/go/commits/7d557ebc1d5220a1843c8f8f5a972eacc056af51"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEyLTIy"
+  },
+  {
+    "name": "weekly.2010-12-15.1",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-12-15.1",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-12-15.1",
+    "commit": {
+      "sha": "db2263c46be330d035bed2af194da5b84d399943",
+      "url": "https://api.github.com/repos/golang/go/commits/db2263c46be330d035bed2af194da5b84d399943"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEyLTE1LjE="
+  },
+  {
+    "name": "weekly.2010-12-15",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-12-15",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-12-15",
+    "commit": {
+      "sha": "e4fbcb2c23a391ac0b0a5496bd6ccd4e4459a262",
+      "url": "https://api.github.com/repos/golang/go/commits/e4fbcb2c23a391ac0b0a5496bd6ccd4e4459a262"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEyLTE1"
+  },
+  {
+    "name": "weekly.2010-12-08",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-12-08",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-12-08",
+    "commit": {
+      "sha": "f5ec1876c24c68b7418f5fd1415fe190a7ea27e9",
+      "url": "https://api.github.com/repos/golang/go/commits/f5ec1876c24c68b7418f5fd1415fe190a7ea27e9"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEyLTA4"
+  },
+  {
+    "name": "weekly.2010-12-02",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-12-02",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-12-02",
+    "commit": {
+      "sha": "7f1b064f1ef3b31e57ec613776caf6d59a98fa10",
+      "url": "https://api.github.com/repos/golang/go/commits/7f1b064f1ef3b31e57ec613776caf6d59a98fa10"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEyLTAy"
+  },
+  {
+    "name": "weekly.2010-11-23",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-11-23",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-11-23",
+    "commit": {
+      "sha": "fbfa971a162d57aa03ca2b3365b35c4d0998aea4",
+      "url": "https://api.github.com/repos/golang/go/commits/fbfa971a162d57aa03ca2b3365b35c4d0998aea4"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTExLTIz"
+  },
+  {
+    "name": "weekly.2010-11-10",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-11-10",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-11-10",
+    "commit": {
+      "sha": "013af62ae9cf4c4e34ba40294090b496693a8647",
+      "url": "https://api.github.com/repos/golang/go/commits/013af62ae9cf4c4e34ba40294090b496693a8647"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTExLTEw"
+  },
+  {
+    "name": "weekly.2010-11-02",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-11-02",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-11-02",
+    "commit": {
+      "sha": "1e86d46a7651d5895b1b9345497916ec40b1a5e7",
+      "url": "https://api.github.com/repos/golang/go/commits/1e86d46a7651d5895b1b9345497916ec40b1a5e7"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTExLTAy"
+  },
+  {
+    "name": "weekly.2010-10-27",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-10-27",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-10-27",
+    "commit": {
+      "sha": "fded5fed0bfac968e73aae7b543bbd337debf4ef",
+      "url": "https://api.github.com/repos/golang/go/commits/fded5fed0bfac968e73aae7b543bbd337debf4ef"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEwLTI3"
+  },
+  {
+    "name": "weekly.2010-10-20",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-10-20",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-10-20",
+    "commit": {
+      "sha": "ec2c9937f4515828875751e0ce3527b91df283b3",
+      "url": "https://api.github.com/repos/golang/go/commits/ec2c9937f4515828875751e0ce3527b91df283b3"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEwLTIw"
+  },
+  {
+    "name": "weekly.2010-10-13.1",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-10-13.1",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-10-13.1",
+    "commit": {
+      "sha": "6b21949a9182773ae76175164793b9fe2ba131c6",
+      "url": "https://api.github.com/repos/golang/go/commits/6b21949a9182773ae76175164793b9fe2ba131c6"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEwLTEzLjE="
+  },
+  {
+    "name": "weekly.2010-10-13",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-10-13",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-10-13",
+    "commit": {
+      "sha": "39ee9a0396c77af540c7eb2f1775417ecb5aae6a",
+      "url": "https://api.github.com/repos/golang/go/commits/39ee9a0396c77af540c7eb2f1775417ecb5aae6a"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTEwLTEz"
+  },
+  {
+    "name": "weekly.2010-09-29",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-09-29",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-09-29",
+    "commit": {
+      "sha": "ab5b4283f7a8835c4491e60ffc91b02768b02d0c",
+      "url": "https://api.github.com/repos/golang/go/commits/ab5b4283f7a8835c4491e60ffc91b02768b02d0c"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA5LTI5"
+  },
+  {
+    "name": "weekly.2010-09-22",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-09-22",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-09-22",
+    "commit": {
+      "sha": "71ee385ddfa552a1d1e79a512323b29ee065a0bc",
+      "url": "https://api.github.com/repos/golang/go/commits/71ee385ddfa552a1d1e79a512323b29ee065a0bc"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA5LTIy"
+  },
+  {
+    "name": "weekly.2010-09-15",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-09-15",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-09-15",
+    "commit": {
+      "sha": "4e84006e805b7e1794882c71e171da6dc1ba6b53",
+      "url": "https://api.github.com/repos/golang/go/commits/4e84006e805b7e1794882c71e171da6dc1ba6b53"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA5LTE1"
+  },
+  {
+    "name": "weekly.2010-09-06",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-09-06",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-09-06",
+    "commit": {
+      "sha": "863ba0427bb8ab344aaf9eb71d0f241d0d442c4f",
+      "url": "https://api.github.com/repos/golang/go/commits/863ba0427bb8ab344aaf9eb71d0f241d0d442c4f"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA5LTA2"
+  },
+  {
+    "name": "weekly.2010-08-25",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-08-25",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-08-25",
+    "commit": {
+      "sha": "deb00ac3f43076e07d2774c2ea689f7d2ccb983b",
+      "url": "https://api.github.com/repos/golang/go/commits/deb00ac3f43076e07d2774c2ea689f7d2ccb983b"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA4LTI1"
+  },
+  {
+    "name": "weekly.2010-08-11",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-08-11",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-08-11",
+    "commit": {
+      "sha": "9e23f2b2ce2dd3150ee15a80e72347d89ff5eba4",
+      "url": "https://api.github.com/repos/golang/go/commits/9e23f2b2ce2dd3150ee15a80e72347d89ff5eba4"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA4LTEx"
+  },
+  {
+    "name": "weekly.2010-08-04",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-08-04",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-08-04",
+    "commit": {
+      "sha": "a1e382673082e7cd4c29967b9951dd5eb63eac86",
+      "url": "https://api.github.com/repos/golang/go/commits/a1e382673082e7cd4c29967b9951dd5eb63eac86"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA4LTA0"
+  },
+  {
+    "name": "weekly.2010-07-29",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-07-29",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-07-29",
+    "commit": {
+      "sha": "b5d84bb0cf1c731a0e90a80eaa85f23bbc463220",
+      "url": "https://api.github.com/repos/golang/go/commits/b5d84bb0cf1c731a0e90a80eaa85f23bbc463220"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA3LTI5"
+  },
+  {
+    "name": "weekly.2010-07-14",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-07-14",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-07-14",
+    "commit": {
+      "sha": "7317c10f5ea7a9d7216fc3e4a1e1c5c1bce6d6fa",
+      "url": "https://api.github.com/repos/golang/go/commits/7317c10f5ea7a9d7216fc3e4a1e1c5c1bce6d6fa"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA3LTE0"
+  },
+  {
+    "name": "weekly.2010-07-01",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-07-01",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-07-01",
+    "commit": {
+      "sha": "4abbd32b5385e6e2ffe9d297eac636e68565f8d2",
+      "url": "https://api.github.com/repos/golang/go/commits/4abbd32b5385e6e2ffe9d297eac636e68565f8d2"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA3LTAx"
+  },
+  {
+    "name": "weekly.2010-06-21",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-06-21",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-06-21",
+    "commit": {
+      "sha": "983353e79b1633e760f327dc6ceb283efaa44d63",
+      "url": "https://api.github.com/repos/golang/go/commits/983353e79b1633e760f327dc6ceb283efaa44d63"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA2LTIx"
+  },
+  {
+    "name": "weekly.2010-06-09",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-06-09",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-06-09",
+    "commit": {
+      "sha": "61be33d3ae58572eb3f4c67acf0c9ee8c903f888",
+      "url": "https://api.github.com/repos/golang/go/commits/61be33d3ae58572eb3f4c67acf0c9ee8c903f888"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA2LTA5"
+  },
+  {
+    "name": "weekly.2010-05-27",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-05-27",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-05-27",
+    "commit": {
+      "sha": "371bf8e61b7b8ef725f795be05f7ce4553433e98",
+      "url": "https://api.github.com/repos/golang/go/commits/371bf8e61b7b8ef725f795be05f7ce4553433e98"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA1LTI3"
+  },
+  {
+    "name": "weekly.2010-05-04",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-05-04",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-05-04",
+    "commit": {
+      "sha": "174ca90b2cad59b1525e0db85ffe25aa3f8e75dc",
+      "url": "https://api.github.com/repos/golang/go/commits/174ca90b2cad59b1525e0db85ffe25aa3f8e75dc"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA1LTA0"
+  },
+  {
+    "name": "weekly.2010-04-27",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-04-27",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-04-27",
+    "commit": {
+      "sha": "70ee7bff79d5731a36c187b94f041a50eea53b1c",
+      "url": "https://api.github.com/repos/golang/go/commits/70ee7bff79d5731a36c187b94f041a50eea53b1c"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA0LTI3"
+  },
+  {
+    "name": "weekly.2010-04-13",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-04-13",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-04-13",
+    "commit": {
+      "sha": "6aad41919bd5317d3b9d0b9a963a2cd0ced012f9",
+      "url": "https://api.github.com/repos/golang/go/commits/6aad41919bd5317d3b9d0b9a963a2cd0ced012f9"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTA0LTEz"
+  },
+  {
+    "name": "weekly.2010-03-30",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-03-30",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-03-30",
+    "commit": {
+      "sha": "c2f3737cb01bf35991a775c14cd28e5a2d3a102e",
+      "url": "https://api.github.com/repos/golang/go/commits/c2f3737cb01bf35991a775c14cd28e5a2d3a102e"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAzLTMw"
+  },
+  {
+    "name": "weekly.2010-03-22",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-03-22",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-03-22",
+    "commit": {
+      "sha": "a1723941e0a1e128e0a0b6ecde9a054214e55784",
+      "url": "https://api.github.com/repos/golang/go/commits/a1723941e0a1e128e0a0b6ecde9a054214e55784"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAzLTIy"
+  },
+  {
+    "name": "weekly.2010-03-15",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-03-15",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-03-15",
+    "commit": {
+      "sha": "6f9272f5dd568377cfa1b2862de7e12096539089",
+      "url": "https://api.github.com/repos/golang/go/commits/6f9272f5dd568377cfa1b2862de7e12096539089"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAzLTE1"
+  },
+  {
+    "name": "weekly.2010-03-04",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-03-04",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-03-04",
+    "commit": {
+      "sha": "baa65fd1066c867ee647fc5a19b6107fa0f91263",
+      "url": "https://api.github.com/repos/golang/go/commits/baa65fd1066c867ee647fc5a19b6107fa0f91263"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAzLTA0"
+  },
+  {
+    "name": "weekly.2010-02-23",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-02-23",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-02-23",
+    "commit": {
+      "sha": "ef81b024b697a292a84e45288d03af2acbf5ff94",
+      "url": "https://api.github.com/repos/golang/go/commits/ef81b024b697a292a84e45288d03af2acbf5ff94"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAyLTIz"
+  },
+  {
+    "name": "weekly.2010-02-17",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-02-17",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-02-17",
+    "commit": {
+      "sha": "d3a6cd4cd49172d5e0201b85923156137ff68963",
+      "url": "https://api.github.com/repos/golang/go/commits/d3a6cd4cd49172d5e0201b85923156137ff68963"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAyLTE3"
+  },
+  {
+    "name": "weekly.2010-02-04",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-02-04",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-02-04",
+    "commit": {
+      "sha": "e6004b3de3d697d827591ef034931315fdbcecf6",
+      "url": "https://api.github.com/repos/golang/go/commits/e6004b3de3d697d827591ef034931315fdbcecf6"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAyLTA0"
+  },
+  {
+    "name": "weekly.2010-01-27",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-01-27",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-01-27",
+    "commit": {
+      "sha": "492e13e3cde9bd3ee7d4aa6a3aa83c7c14738ec6",
+      "url": "https://api.github.com/repos/golang/go/commits/492e13e3cde9bd3ee7d4aa6a3aa83c7c14738ec6"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAxLTI3"
+  },
+  {
+    "name": "weekly.2010-01-13",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-01-13",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-01-13",
+    "commit": {
+      "sha": "495936b58c343b12ac1bfa95859590e985751f0c",
+      "url": "https://api.github.com/repos/golang/go/commits/495936b58c343b12ac1bfa95859590e985751f0c"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAxLTEz"
+  },
+  {
+    "name": "weekly.2010-01-05",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2010-01-05",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2010-01-05",
+    "commit": {
+      "sha": "fd974e096dcdba69ab24ca31bb47e6b639a7306b",
+      "url": "https://api.github.com/repos/golang/go/commits/fd974e096dcdba69ab24ca31bb47e6b639a7306b"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDEwLTAxLTA1"
+  },
+  {
+    "name": "weekly.2009-12-22",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2009-12-22",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2009-12-22",
+    "commit": {
+      "sha": "4551b00da36e0419251f718fe80cf72132fd6f7d",
+      "url": "https://api.github.com/repos/golang/go/commits/4551b00da36e0419251f718fe80cf72132fd6f7d"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDA5LTEyLTIy"
+  },
+  {
+    "name": "weekly.2009-12-09",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2009-12-09",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2009-12-09",
+    "commit": {
+      "sha": "5facb847703522e2d0716bf32500974aaf20fc20",
+      "url": "https://api.github.com/repos/golang/go/commits/5facb847703522e2d0716bf32500974aaf20fc20"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDA5LTEyLTA5"
+  },
+  {
+    "name": "weekly.2009-12-07",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2009-12-07",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2009-12-07",
+    "commit": {
+      "sha": "b73b43ea3165a52bb9c3d4263954800f4055f426",
+      "url": "https://api.github.com/repos/golang/go/commits/b73b43ea3165a52bb9c3d4263954800f4055f426"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDA5LTEyLTA3"
+  },
+  {
+    "name": "weekly.2009-11-17",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2009-11-17",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2009-11-17",
+    "commit": {
+      "sha": "a8ba40823c08508ca5f7562501a26bc2e85c88eb",
+      "url": "https://api.github.com/repos/golang/go/commits/a8ba40823c08508ca5f7562501a26bc2e85c88eb"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDA5LTExLTE3"
+  },
+  {
+    "name": "weekly.2009-11-12",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2009-11-12",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2009-11-12",
+    "commit": {
+      "sha": "f3a97293b17133cd5529b3510bc9301798bf2167",
+      "url": "https://api.github.com/repos/golang/go/commits/f3a97293b17133cd5529b3510bc9301798bf2167"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDA5LTExLTEy"
+  },
+  {
+    "name": "weekly.2009-11-10.1",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2009-11-10.1",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2009-11-10.1",
+    "commit": {
+      "sha": "c57054f7b49539ca4ed6533267c1c20c39aaaaa5",
+      "url": "https://api.github.com/repos/golang/go/commits/c57054f7b49539ca4ed6533267c1c20c39aaaaa5"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDA5LTExLTEwLjE="
+  },
+  {
+    "name": "weekly.2009-11-10",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2009-11-10",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2009-11-10",
+    "commit": {
+      "sha": "78c47c36b2984058c1bec0bd72e0b127b24fcd44",
+      "url": "https://api.github.com/repos/golang/go/commits/78c47c36b2984058c1bec0bd72e0b127b24fcd44"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDA5LTExLTEw"
+  },
+  {
+    "name": "weekly.2009-11-06",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly.2009-11-06",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly.2009-11-06",
+    "commit": {
+      "sha": "9ad14c94db182dd3326e4c80053e0311f47700ce",
+      "url": "https://api.github.com/repos/golang/go/commits/9ad14c94db182dd3326e4c80053e0311f47700ce"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseS4yMDA5LTExLTA2"
+  },
+  {
+    "name": "weekly",
+    "zipball_url": "https://api.github.com/repos/golang/go/zipball/refs/tags/weekly",
+    "tarball_url": "https://api.github.com/repos/golang/go/tarball/refs/tags/weekly",
+    "commit": {
+      "sha": "3895b5051df256b442d0b0af50debfffd8d75164",
+      "url": "https://api.github.com/repos/golang/go/commits/3895b5051df256b442d0b0af50debfffd8d75164"
+    },
+    "node_id": "MDM6UmVmMjMwOTY5NTk6cmVmcy90YWdzL3dlZWtseQ=="
+  }
+]

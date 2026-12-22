@@ -1,0 +1,10 @@
+uio redo [-c REF] [--run RUN_ID] [--dry-run] [--force] [--json] [-- PATH...]
+
+Put back the latest outstanding undo group. After --, select literal files or
+directories relative to the project root in that run. Use the same
+rule: a conflict keeps all files and exits 11. Recovered or overlapping
+snapshots need both --run and --force.
+
+  --run RUN_ID   select this run instead of the latest undo group
+  --dry-run      list what would change and change nothing
+  --force        also change files that changed after the undo

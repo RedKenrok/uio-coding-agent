@@ -1,0 +1,22 @@
+uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait | --wait=SECONDS] [--output FILE] [--trust] [--no-tools] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json | --json-stream]
+
+Send the latest prompt of the attached conversation, or the one -c names, again
+as a new run. It reuses the stored text, piped input, attached files and
+--schema exactly; it reads no files and no standard input. The earlier attempt
+stays in the history, so the model sees what it already did.
+
+  --repeat         also send it when the earlier attempt completed, ran
+                   commands, started subagents, ran checks or hooks, or was
+                   finished by recovery
+  --expect RUN_ID  retry only when the latest run matches RUN_ID under the lease
+  --wait, --wait=SECONDS
+                   wait up to SECONDS (default 60) for a busy conversation
+  --output FILE    write the final answer atomically to FILE on exit 0
+  --trust          trust the conversation's folder, as for a prompt
+  --json-stream    print one JSON event per line while the run works
+
+Without --repeat, retry only sends a prompt whose run failed, stopped or was
+interrupted before it ran anything. It keeps stricter limits of the earlier
+run: no tools, fewer steps, fewer tokens, a shorter timeout and less network.
+A one-run --network is not renewed. It never undoes files or reruns old tool
+calls. To change the model or the input, send a new prompt instead.
