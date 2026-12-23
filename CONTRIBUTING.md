@@ -16,7 +16,7 @@ Git adds this line automatically when you commit with `git commit -s`. By signin
 
 ## Build and test checks
 
-CI runs only on `main`, so a pull request starts no checks. Run these checks locally before opening one:
+The project has no CI: every check runs on a Mac. Run `make hooks` once after cloning. Git then runs the linter, `go vet` and the unit tests before each commit. Run these checks before opening a pull request:
 
 ```sh
 gofmt -l .
@@ -28,7 +28,6 @@ make test
 Additional checks when relevant:
 
 - After changing commands, flags or scalar settings, run `go generate ./internal/app` so shell completions, `man/uio.1` and generated reference tables stay in sync.
-- After changing `.github/workflows/*.yml`, run `go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/*.yml`.
 - After changing dependencies, run `go run ./tools/notices` to update [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 
 ## Code and documentation conventions

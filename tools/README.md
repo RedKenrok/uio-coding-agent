@@ -8,6 +8,7 @@ Helper programs and verification scripts used during development, testing, and r
 - `eval/`: reproducible task evaluation suite (`go run ./tools/eval`) that runs 10 tasks sequentially against one or two `uio` binaries and compares pass rates, token usage, cost, unexpected file edits, file re-reads, and gutter patch failures.
 - `local-model/`, `local-model-server/`, `local-model-test.sh`: local OpenAI-compatible test harness for exercising `uio` against local model servers such as `oiu`.
 - `notices/`: regenerates `THIRD_PARTY_NOTICES` from `go.mod` (`go run ./tools/notices`).
+- `publish.sh`, `publish-tap.sh`: check, build and publish a release (`make publish`), and update the Homebrew tap (`make publish-tap`).
 - `release/`, `release-notes.sh`, `notarize.sh`: release packaging, changelog generation, and macOS notarization.
 - `schemainfo/`, `upgrade-fixture.sh`: SQLite schema inspection and upgrade fixture checks.
 - `smoke.sh`: black-box smoke test against a compiled `uio` binary (`make smoke`).

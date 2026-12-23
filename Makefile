@@ -9,10 +9,14 @@ dev:
 
 # The tests drive the real binary through hooks that only a build with the uio_test tag contains, such as UIO_TEST_PAUSE and the fake tool. Release targets never set the tag. Running ./e2e after unit and tool packages avoids APFS fsync and memory contention and surfaces unit failures sooner.
 TEST_PARALLEL ?= 4
-test:
+test: test-unit
+	UIO_TEST_BINARY='$(CURDIR)/bin/uio-test' go test -count=1 -tags '$(TAGS)' ./e2e
+
+# The Git hook runs only these, because the e2e tests take about a minute more.
+.PHONY: test-unit
+test-unit:
 	go build -tags '$(TAGS) uio_test' -o bin/uio-test ./cmd/uio
 	UIO_TEST_BINARY='$(CURDIR)/bin/uio-test' go test -count=1 -p $(TEST_PARALLEL) -tags '$(TAGS)' ./cmd/... ./internal/... ./tools/...
-	UIO_TEST_BINARY='$(CURDIR)/bin/uio-test' go test -count=1 -tags '$(TAGS)' ./e2e
 
 release: darwin-arm64
 
@@ -57,6 +61,32 @@ startup-bench:
 lint:
 	golangci-lint run ./...
 	golangci-lint fmt --diff
+
+.PHONY: vet race vulnerabilities check hooks publish publish-tap
+vet:
+	go vet -tags '$(TAGS)' ./...
+
+race:
+	go test -race -tags '$(TAGS)' ./...
+
+# Reports known vulnerabilities in the code that uio calls. It needs the network.
+vulnerabilities:
+	go run golang.org/x/vuln/cmd/govulncheck@latest -tags '$(TAGS)' ./...
+
+# Runs every check. `make publish` runs it before a release.
+check: lint vet test race vulnerabilities
+
+# Turns on the Git hook that checks each commit.
+hooks:
+	git config core.hooksPath .githooks
+
+# Checks, builds and publishes a release from this Mac, such as `make publish VERSION=1.2.3`.
+publish:
+	@sh tools/publish.sh '$(VERSION)'
+
+# Repeats only the tap update of a published final release.
+publish-tap:
+	@sh tools/publish-tap.sh '$(VERSION)'
 
 BENCH_BINARY ?= dist/uio-darwin-arm64
 .PHONY: performance-bench

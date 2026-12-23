@@ -11,7 +11,7 @@ Update user guides for visible behaviour, reference pages for public contracts, 
 Rules:
 - Never write raw prompt text, tool output or credentials to logs or error messages outside the local store; always pass diagnostic text through `textutil.Redact` or `textutil.RedactSecrets`.
 - Do not create a tag or publish a release unless explicitly asked. Releases follow `docs/technical/development.md#releases`.
-- After a change in `.github/workflows/`, run `go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/*.yml`.
+- Releases are made on a Mac with `make publish`. GitHub runs no checks.
 - After changing commands, flags or scalar settings, run `go generate ./internal/app` so completions, the manual page and generated reference tables stay in sync.
 - After changing dependencies, run `go run ./tools/notices`.
 - After every code change, run `gofmt -l .`, `go vet -tags sqlite_omit_load_extension ./...`, `golangci-lint run ./...` and `make test`. Fix what they report in code you touched before reporting the work as done, and state any remaining failures with their output.

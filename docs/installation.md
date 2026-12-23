@@ -19,8 +19,7 @@ Homebrew installs the binary, the documentation and the completions for Bash, zs
 ## Install without Homebrew
 
 1. Start in an empty directory. Download the archive from the [releases page](https://github.com/RedKenrok/uio-coding-agent/releases), together with `SHA256SUMS`. The archive name ends in `darwin-arm64`.
-2. Check the download with `shasum -a 256 -c --ignore-missing SHA256SUMS`. Check that the line for your archive ends in `OK`. Stop if it is missing or fails. The check finds a damaged download; it does not prove who made the file, so download from the releases page only. With the GitHub CLI you can also check that the release workflow of this repository built the archive: `gh attestation verify uio-*.tar.gz --repo RedKenrok/uio-coding-agent`.
-3. Extract it into a new folder and copy `uio` to a folder on your `PATH`, such as `~/.local/bin`:
+2. Check the download with `shasum -a 256 -c --ignore-missing SHA256SUMS`. Check that the line for your archive ends in `OK`. Stop if it is missing or fails. The check finds a damaged download; it does not prove who made the file, so download from the releases page only.3. Extract it into a new folder and copy `uio` to a folder on your `PATH`, such as `~/.local/bin`:
 
    ```sh
    mkdir uio-release && tar -xzf uio-*.tar.gz -C uio-release

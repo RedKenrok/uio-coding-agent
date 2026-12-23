@@ -7,7 +7,7 @@ Run commands from a source checkout. Building requires macOS 26 or later on Appl
 ### Technology
 
 - **Go**, pinned to a tested release in `go.mod`. The standard library covers HTTP, TLS, JSON, signals and processes.
-- **SQLite through `github.com/mattn/go-sqlite3`** and `database/sql`, with hand-written SQL and no ORM. The bundled SQLite is used for tests, CI, benchmarks and releases. The build tag `sqlite_omit_load_extension` is always set: `uio` never loads extensions, and the tag leaves out `dlopen`. The store uses `synchronous=FULL` ([storage](storage.md#initialisation-and-compatibility) explains why).
+- **SQLite through `github.com/mattn/go-sqlite3`** and `database/sql`, with hand-written SQL and no ORM. The bundled SQLite is used for tests, benchmarks and releases. The build tag `sqlite_omit_load_extension` is always set: `uio` never loads extensions, and the tag leaves out `dlopen`. The store uses `synchronous=FULL` ([storage](storage.md#initialisation-and-compatibility) explains why).
 - **Image scaling through `golang.org/x/image`**, from the Go project: `x/image/draw` for the `CatmullRom` filter that [shrinks images](storage.md#images), and `x/image/webp` to decode WebP, which the standard library cannot. The standard library reads PNG, JPEG and GIF and writes PNG and JPEG.
 - **Process inspection through `golang.org/x/sys/unix`**, never `ps`. The [architecture page](architecture.md#process-inspection) lists the calls. A process identity is boot ID, PID and kernel start time. Executable names detect shells but are not part of the routing key.
 - **Providers over raw HTTPS with SSE**, no SDKs, because `uio` stores and replays exact request segments. Model IDs and protocol details are verified against current official documentation and captured fixtures when each adapter is built, then pinned in a capability record. Nothing depends on a model name remembered from training data.
@@ -42,7 +42,7 @@ go build -tags "libsqlite3 sqlite_omit_load_extension" -o bin/uio ./cmd/uio
 
 Rules for the development shortcut:
 
-- Release builds, CI and benchmarks always use the bundled SQLite. Timings from `make dev` are not representative, because SQLite is linked dynamically there.
+- Release builds and benchmarks always use the bundled SQLite. Timings from `make dev` are not representative, because SQLite is linked dynamically there.
 - Use only SQLite features older than the macOS system version. The schema needs WAL, partial indexes, triggers, `AUTOINCREMENT` and incremental vacuum, all many years old. CI runs the bundled SQLite and catches anything newer.
 - `uio --version --verbose` prints the linked SQLite version. If Homebrew's SQLite is installed, the driver's cgo flags may link it instead of the system copy; either is fine for development.
 
@@ -75,34 +75,34 @@ To test a locally built archive, run `make release` and `make package` from the 
 
 ### Releases
 
-Releases come from `.github/workflows/release.yml`. To cut one, tag a commit on `main` and push the tag:
+A release is made on a Mac, with one command on a clean and pushed `main`:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+make publish VERSION=0.2.0
 ```
 
-The workflow checks that the tag is a version (`vMAJOR.MINOR.PATCH`, with an optional `-SUFFIX` for a prerelease) and that the commit is on `main`. It then runs `ci.yml` through its `workflow_call` trigger with the version, so the release binary passes the checks and records the version. CI embeds the full commit ID and checks it and the version. The publish job takes the tested binary, runs `make package`, and writes the notes with `tools/release-notes.sh`. The notes list the commit subjects since the previous final tag (since the previous tag of any kind for a prerelease). When `buildinfo.Schema` changed, they start with an upgrade notice that says whether the previous release still opens the database, from `store.MinimumReader` through `tools/schemainfo`. The first release, without an earlier tag, gets a fixed introduction and the warning about alpha databases instead. `gh release create --verify-tag` publishes the archive, `SHA256SUMS` and `uio.rb`, as a prerelease when the version has a suffix. On a public repository, `actions/attest-build-provenance` also records which workflow and commit built the archive.
+There is no CI, because GitHub's macOS runners took hours to get. `tools/publish.sh` works in this order, so nothing reaches GitHub before every check has passed:
 
-After publishing, a macOS runner installs `uio.rb` from a local tap made with `brew tap-new`, and runs `brew audit --strict`, `brew install`, `brew test` and `uio --version`, so the check uses exactly the published archive. For a final version, the tap job then commits the formula to `RedKenrok/homebrew-tap` as `Formula/uio.rb`, and the fixture job runs `tools/upgrade-fixture.sh` and opens a pull request that adds the version's database to `testdata/upgrades`. CI runs only on `main`, so run `make test` on that branch before merging it. The formula and tap jobs need a public repository, because Homebrew downloads the archive without credentials.
+1. It checks the version, the branch, the working tree, the tag and the write access to GitHub. The version is `X.Y.Z`, or `X.Y.Z-rc.N` for a prerelease.
+2. It runs `make check`: the linter, `go vet`, `make test`, the race tests and `govulncheck`.
+3. It builds the release binary with the version and the full commit ID, checks that the binary reports both, and runs `make smoke` and `make package`.
+4. It runs `brew audit --strict` on the formula. It then installs and tests a copy of the formula that points to the local archive. The copy is called `uio-release-check`, is not linked, and is removed again, so an installed uio stays as it is.
+5. It writes the notes with `tools/release-notes.sh`, and creates the tag and the GitHub release together. The release holds the archive, `SHA256SUMS` and `uio.rb`.
+6. For a final version, `tools/publish-tap.sh` commits the formula to `RedKenrok/homebrew-tap`. `tools/upgrade-fixture.sh` then writes the version's database to `testdata/upgrades`. Commit that file.
 
-The tap job needs the `HOMEBREW_TAP_TOKEN` secret: a fine-grained token with write access to the contents of `RedKenrok/homebrew-tap` only. No other job gets it, and the repository needs no other secret.
+After a failure in steps 1 to 5, fix the cause and run the same command again. If only the tap update failed, run `make publish-tap VERSION=X.Y.Z`, and then `sh tools/upgrade-fixture.sh vX.Y.Z vX.Y.Z`. Never delete or move a published final tag. Publish corrections in a new patch release.
 
-When only the formula check, the tap update or the fixture failed, run the workflow by hand (`workflow_dispatch`) with the tag; it repeats those three jobs from the published `uio.rb` without a new build. The tap job keeps a newer installed formula when retrying an older release. If publication failed, check whether a release exists before retrying. If nothing was published, fix the cause on main and confirm the tag recovery steps with the maintainer. Never delete or move a published final tag. Publish corrections in a new patch release.
+The notes list the commit subjects since the previous final tag (since the previous tag of any kind for a prerelease). When `buildinfo.Schema` changed, they start with an upgrade notice that says whether the previous release still opens the database, from `store.MinimumReader` through `tools/schemainfo`. The first release, without an earlier tag, gets a fixed introduction and the warning about alpha databases instead.
 
-Every action in the workflows is pinned to a full commit SHA with its version in a comment, because a tag such as `v4` can be moved to other code, and the release workflow can write to the repository and the tap. Nothing proposes newer versions automatically, so check the actions and the modules in `go.mod` by hand before a release (`go list -m -u all`). The `vulnerabilities` job runs on every push to `main` and in the release workflow, where a vulnerability stops the release. No run is scheduled, so run `govulncheck` by hand when `main` has not changed for a while. When `govulncheck` reports one in code that uio calls, or Go publishes a security release of the toolchain or of a module in `go.mod`, update it and tag a patch release. A vulnerability in a module that uio links but never calls can wait for the next release.
+The release needs Homebrew, `jq`, `golangci-lint` and the GitHub CLI, signed in with write access to both repositories. The archive has no build attestation (a proof from GitHub of where a file was built).
 
-```sh
-go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/*.yml
-```
-
-checks both workflows, including their shell steps, before a change is pushed. GitHub runs shell steps with `pipefail`, so a step does not end a pipe with `grep -q`: it can stop the command before it early, which then counts as a failure of the pipe.
+Nothing proposes newer versions automatically, so check the modules in `go.mod` by hand before a release (`go list -m -u all`). Run `make vulnerabilities` by hand when there has been no release for a while. When `govulncheck` reports a vulnerability in code that uio calls, or Go publishes a security release of the toolchain or of a module in `go.mod`, update it and publish a patch release. A vulnerability in a module that uio links but never calls can wait for the next release.
 
 ### Verification
 
-`make test` builds `bin/uio-test` separately from `bin/uio` and runs permanent unit, compiled-binary e2e and process probes with bundled SQLite. Subprocess tests use temporary `UIO_DATA_DIR` values and fake providers or local recording endpoints. Tests cover routing, leases, trust, interruption, process supervision, replay, all four provider protocols, forks, maintenance, subagents and budgets. `go test -race -tags sqlite_omit_load_extension ./...` and `go vet -tags sqlite_omit_load_extension ./...` cover races and static checks. CI's `vulnerabilities` job runs `govulncheck` (Go's check for known vulnerabilities in the code uio actually calls) on its own, so a newly published vulnerability is not mistaken for a failed test; run it locally with `go run golang.org/x/vuln/cmd/govulncheck@latest -tags sqlite_omit_load_extension ./...`.
+`make test` builds `bin/uio-test` separately from `bin/uio` and runs permanent unit, compiled-binary e2e and process probes with bundled SQLite. Subprocess tests use temporary `UIO_DATA_DIR` values and fake providers or local recording endpoints. Tests cover routing, leases, trust, interruption, process supervision, replay, all four provider protocols, forks, maintenance, subagents and budgets. `go test -race -tags sqlite_omit_load_extension ./...` and `go vet -tags sqlite_omit_load_extension ./...` cover races and static checks. `make vulnerabilities` runs `govulncheck` (Go's check for known vulnerabilities in the code uio actually calls).
 
-`.github/workflows/ci.yml` makes the same checks in every run, on a `macos-26` runner with Apple silicon: `make test`, lint, the format check, vet, race tests, the version check, the smoke test and the packaging of an unsigned candidate. It runs on a push to `main`, for a release (`workflow_call`) and by hand (`workflow_dispatch`). A new push cancels the older run. Other branches and pull requests run nothing, so run the [local checks](../../CONTRIBUTING.md#build-and-test-checks) before merging them.
+`make check` runs all of these. `make hooks` turns on the Git hook in `.githooks/pre-commit`, which runs `make lint`, `make vet` and `make test-unit` before each commit. The hook leaves out the e2e tests, because a slow hook invites people to skip it.
 
 **Task evaluation suite.** `tools/eval` runs 10 self-contained tasks sequentially through the compiled `uio` binary (`--new --json` with `/dev/null` stdin unless a task pipes input), covering piped failure explanation, dirty-checkout bug fixes, schema-checked JSON output, continuation after compaction, shell and Go fixes, and targeted edits. Each task builds a local Git repository at a deterministic commit and checks the result, files changed outside the task's allowed set, steps, tokens, cost, elapsed time, re-reads before an edit and patches failing on a pasted line-number gutter. Run `go run ./tools/eval -binary ./bin/uio -compare ./bin/uio-candidate -model MODEL` to compare two builds per model and list every task whose outcome changed.
 

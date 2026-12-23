@@ -1,0 +1,14 @@
+#!/bin/sh
+# Checks a commit before Git makes it. `make hooks` turns this on. `git commit --no-verify` skips it.
+set -eu
+
+# Git points these variables at this commit. The tests make their own repositories, which must not write into this one.
+unset $(git rev-parse --local-env-vars)
+
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+echo "pre-commit: make lint vet test-unit"
+make lint vet test-unit >"$log" 2>&1 || {
+    grep -vE '^ok |no test files' "$log" >&2
+    exit 1
+}

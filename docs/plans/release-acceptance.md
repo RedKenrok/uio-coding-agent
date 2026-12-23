@@ -1,16 +1,16 @@
 # Release acceptance
 
-The first public release is `v0.1.0`. Pushing a version tag runs the [release workflow](../technical/development.md#releases): it runs CI, publishes the archive, `SHA256SUMS` and `uio.rb` as a GitHub Release, checks the formula with Homebrew, updates the `RedKenrok/homebrew-tap` repository and opens a pull request with the version's upgrade fixture. Check each step from an account with repository access.
+The first public release is `v0.1.0`. `make publish` runs every check on a Mac, publishes the archive, `SHA256SUMS` and `uio.rb` as a GitHub Release, updates the `RedKenrok/homebrew-tap` repository and captures the version's upgrade fixture ([releases](../technical/development.md#releases)).
 
 ### 1. Verify the published release candidate
 
 The schema line starts at `store.FloorSchema` without alpha upgrade steps ([storage](../technical/storage.md)), so the first release's database is the oldest one that later versions upgrade.
 
-`v0.1.0-rc.1` cannot run Maven with the default data folder, so the checks need a later candidate. Check that:
+`v0.1.0-rc.1` cannot run Maven with the default data folder, so the checks need `v0.1.0-rc.2` or later. Check that:
 
 - the prerelease holds one archive, `SHA256SUMS`, `uio.rb` and notes, and the tap is unchanged;
 - the notes describe what uio is and what this first version does, and explain how to back up and remove databases below schema 32, and point to the archive without offering Homebrew;
-- the archive passes `shasum -a 256 -c SHA256SUMS`, and `gh attestation verify`;
+- the archive passes `shasum -a 256 -c SHA256SUMS`;
 - `uio --version --verbose` from the archive reports the tag's version and commit, on macOS 26 as well as on the newest macOS.
 
 Complete the clean-installation checks below on the candidate before publishing a final release.
@@ -33,17 +33,15 @@ Also check that an unattended invocation never waits for the terminal and never 
 
 Before tagging the final version, check that the release candidate database opens in the final build. The README and the guides already describe uio as released, so a release candidate needs no Homebrew route: its testers install from the archive.
 
-Then push `v0.1.0`. Check that:
+Then run `make publish VERSION=0.1.0`. Check that:
 
-- the formula check passes, and the tap holds `Formula/uio.rb`;
+- the tap holds `Formula/uio.rb`;
 - `brew install RedKenrok/tap/uio` installs the binary, documentation, licences and the Bash, zsh and fish completions;
-- the fixture pull request adds the `v0.1.0` database as the first upgrade fixture, and `make test` passes on its branch;
+- `testdata/upgrades` holds the `v0.1.0` database as the first upgrade fixture, and `make test` passes with it;
 - the [installation guide](../installation.md) works as written: install with Homebrew, install from an archive with the checksum check and the Gatekeeper step for a browser download, and remove uio again.
-
-Also check the failure paths once: running the workflow by hand with the existing tag updates the tap again without a new build, and a tag on a commit that is not on `main` publishes nothing.
 
 **Accepted when:** a new user can install the published release with Homebrew or from an archive, verify its checksum, run `uio --version --verbose` and `uio --help` without developer assistance, and remove it again by following the guide.
 
 ### 4. Work after the release
 
-Stop committing directly to `main`. Work on a branch, run the local checks, and merge finished work, so that CI runs once per merge.
+Stop committing directly to `main`. Work on a branch, run the local checks, and merge finished work.

@@ -14,7 +14,7 @@ Users keep their database and settings across versions, so every change needs an
 6. Run `make test`. `TestMigratedSchemaMatchesFreshSchema` upgrades the floor fixture in `testdata/upgrades` with every step and compares the result with `schema.sql`. `TestReleaseFixturesUpgradeAndContinue` continues the fixture of every published version.
 7. Update the documentation. The doc check in `make test` fails when a page states an old schema version. Describe the change in `docs/technical/storage.md`.
 
-Never change or remove a published step, and never edit the fixtures in `testdata/upgrades`: each is a database written by a real earlier release. The release workflow adds the fixture of each new final version by itself. `store.FloorSchema` only rises when support for old databases is dropped on purpose.
+Never change or remove a published step, and never edit the fixtures in `testdata/upgrades`: each is a database written by a real earlier release. `make publish` writes the fixture of each new final version; commit it. `store.FloorSchema` only rises when support for old databases is dropped on purpose.
 
 ## Settings
 
