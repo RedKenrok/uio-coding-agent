@@ -149,6 +149,10 @@ func TestArchiveChecksumsAndFormula(t *testing.T) {
 			t.Fatal("missing formula part", part)
 		}
 	}
+	// Homebrew's audit fails on a version line that repeats the version in the URL.
+	if strings.Contains(string(formulaText), "\n  version ") {
+		t.Fatal("formula repeats the version of its URL")
+	}
 	if err := run("../bad", base, "dist"); err == nil {
 		t.Fatal("accepted invalid version")
 	}

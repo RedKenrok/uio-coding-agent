@@ -153,7 +153,7 @@ jobs:
           set -eu
           # Retrying the fixture of an older release must not downgrade current installations.
           if [ -f tap/Formula/uio.rb ]; then
-            current=$(sed -n 's/^  version "\([0-9.]*\)"$/\1/p' tap/Formula/uio.rb)
+            current=$(sed -n 's/^  url ".*\/uio-\([0-9.]*\)-darwin-arm64\.tar\.gz"$/\1/p' tap/Formula/uio.rb)
             [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Cannot read the current tap version"; exit 1; }
             if [ "$(printf "%s\n" "$current" "${TAG#v}" | sort -V | tail -1)" != "${TAG#v}" ]; then
               echo "Keeping newer tap version $current instead of $TAG."

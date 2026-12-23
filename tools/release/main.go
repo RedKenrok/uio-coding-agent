@@ -164,14 +164,13 @@ func archive(path, binary string) (err error) {
 	return os.Rename(temporaryFile.Name(), path)
 }
 
-// formula renders the Homebrew formula that installs the published archive, using the checksum of the archive just built so the formula can never point at a different file than the one uploaded.
+// formula renders the Homebrew formula that installs the published archive, using the checksum of the archive just built so the formula can never point at a different file than the one uploaded. It has no version line, because Homebrew reads the version from the URL and its audit rejects a line that repeats it.
 func formula(version, base string, hash string) string {
 	homepage := strings.Split(base, "/releases/download/")[0]
 	return fmt.Sprintf(`class Uio < Formula
   desc "Coding agent CLI with durable shell conversations"
   homepage %q
   url %q
-  version %q
   sha256 %q
 
   depends_on arch: :arm64
@@ -195,5 +194,5 @@ func formula(version, base string, hash string) string {
     assert_match "hello", shell_output("#{bin}/uio --model fake/echo --no-tools hello")
   end
 end
-`, homepage, base+"/uio-"+version+"-"+target+".tar.gz", version, hash)
+`, homepage, base+"/uio-"+version+"-"+target+".tar.gz", hash)
 }
