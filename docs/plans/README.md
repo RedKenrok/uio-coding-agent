@@ -9,11 +9,7 @@ Start with the [user documentation](../README.md) for current behaviour. The pla
 - **Confined tool execution.** Run commands inside the macOS sandbox, hiding sensitive paths and enforcing network policy.
 - **One platform, used fully.** Support macOS 26 and later on Apple silicon only. Use what the system offers, such as Seatbelt and the login Keychain, and ship one self-contained binary with clear privacy guarantees.
 
-The feature plans propose interfaces, not current commands. The order keeps shared work together.
-
-The product plans follow in recommended order. Open decisions are listed at the top of a plan.
-
-1. [Release acceptance](release-acceptance.md): the Homebrew installation check of `v0.1.0`, and the way of working after it.
+There are no open feature plans now. A feature plan proposes interfaces, not current commands, and lists its open decisions at the top.
 
 Completed work belongs in the [technical documentation](../technical/README.md), with measurements and their limitations in [performance evidence](../technical/performance/README.md). Remove completed steps from each plan; remove a finished plan and its references.
 

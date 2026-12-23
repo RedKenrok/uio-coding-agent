@@ -47,7 +47,7 @@ func TestReleaseBuildHasNoTestHooks(t *testing.T) {
 func TestArchiveChecksumsAndFormula(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
-	for _, path := range []string{"README.md", "docs/README.md", "docs/reference/commands.md", "docs/technical/storage.md", "docs/technical/performance/findings.md", "docs/plans/README.md", "docs/plans/release-acceptance.md", "docs/feature_request.md", "LICENSE", "THIRD_PARTY_NOTICES", "man/uio.1", "completions/uio.bash", "completions/_uio", "completions/uio.fish", "dist/uio-darwin-arm64"} {
+	for _, path := range []string{"README.md", "docs/README.md", "docs/reference/commands.md", "docs/technical/storage.md", "docs/technical/performance/findings.md", "docs/plans/README.md", "docs/plans/cache-lifetimes.md", "docs/feature_request.md", "LICENSE", "THIRD_PARTY_NOTICES", "man/uio.1", "completions/uio.bash", "completions/_uio", "completions/uio.fish", "dist/uio-darwin-arm64"} {
 		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 			t.Fatal(err)
 		}
@@ -130,7 +130,7 @@ func TestArchiveChecksumsAndFormula(t *testing.T) {
 		_ = gzipReader.Close()
 		// The result of the operation is already determined, so closing this handle is cleanup only.
 		_ = archiveFile.Close()
-		for _, path := range []string{"uio", "docs/README.md", "docs/reference/commands.md", "docs/technical/storage.md", "docs/technical/performance/findings.md", "docs/plans/README.md", "docs/plans/release-acceptance.md", "docs/feature_request.md", "man/uio.1", "completions/_uio", "LICENSE", "THIRD_PARTY_NOTICES"} {
+		for _, path := range []string{"uio", "docs/README.md", "docs/reference/commands.md", "docs/technical/storage.md", "docs/technical/performance/findings.md", "docs/plans/README.md", "docs/plans/cache-lifetimes.md", "docs/feature_request.md", "man/uio.1", "completions/_uio", "LICENSE", "THIRD_PARTY_NOTICES"} {
 			if !found[path] {
 				t.Fatal("missing archive input", path)
 			}
