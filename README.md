@@ -14,6 +14,8 @@ uio "summarise the changes" > summary.md
 uio needs macOS 26 (Tahoe) or later on Apple silicon. Install it with Homebrew, give it an OpenAI API key and ask a question in a project you trust:
 
 ```sh
+brew tap RedKenrok/tap
+brew trust --formula RedKenrok/tap/uio
 brew install RedKenrok/tap/uio
 export OPENAI_API_KEY=...
 cd your-project

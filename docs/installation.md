@@ -11,8 +11,12 @@ Older macOS versions, Intel Macs, Linux and Windows are not supported.
 ## Install with Homebrew
 
 ```sh
+brew tap RedKenrok/tap
+brew trust --formula RedKenrok/tap/uio
 brew install RedKenrok/tap/uio
 ```
+
+Homebrew only loads formulae from a third-party tap (an extra repository of install recipes) after you trust them. `brew trust --formula` trusts only `uio`, not the whole tap.
 
 Homebrew installs the binary, the documentation and the completions for Bash, zsh and fish. `brew upgrade uio` installs a new version. The first command after an upgrade can [upgrade the database](data-and-recovery.md#upgrades).
 

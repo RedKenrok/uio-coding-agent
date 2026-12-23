@@ -14,7 +14,7 @@ if [ -z "$uio_previous" ]; then
   guide_url="https://github.com/RedKenrok/uio-coding-agent/blob/$uio_tag/docs"
   case "$uio_tag" in
     *-*) installation='This is a prerelease. Download the archive for your system below.' ;;
-    *) installation='Download the archive below or run `brew install RedKenrok/tap/uio` once the Homebrew tap updates.' ;;
+    *) installation='Download the archive below, or install with Homebrew: run `brew tap RedKenrok/tap`, then `brew trust --formula RedKenrok/tap/uio`, then `brew install RedKenrok/tap/uio`.' ;;
   esac
   cat <<EOF
 uio is a coding agent for the command line. It explains code, changes files and runs tests with Bash commands in a sandbox, and keeps a conversation per shell session. This is its first release, for Macs with Apple silicon and macOS 26 (Tahoe) or later.

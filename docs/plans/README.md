@@ -13,7 +13,7 @@ The feature plans propose interfaces, not current commands. The order keeps shar
 
 The product plans follow in recommended order. Open decisions are listed at the top of a plan.
 
-1. [Release acceptance](release-acceptance.md): the first public releases and clean-installation verification.
+1. [Release acceptance](release-acceptance.md): the Homebrew installation check of `v0.1.0`, and the way of working after it.
 
 Completed work belongs in the [technical documentation](../technical/README.md), with measurements and their limitations in [performance evidence](../technical/performance/README.md). Remove completed steps from each plan; remove a finished plan and its references.
 
