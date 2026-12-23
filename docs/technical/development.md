@@ -81,7 +81,7 @@ A release is made on a Mac, with one command on a clean and pushed `main`:
 make publish VERSION=0.2.0
 ```
 
-There is no CI, because GitHub's macOS runners took hours to get. `tools/publish.sh` works in this order, so nothing reaches GitHub before every check has passed:
+There is no CI: every check runs on the Mac that makes the release. `tools/publish.sh` works in this order, so nothing reaches GitHub before every check has passed:
 
 1. It checks the version, the branch, the working tree, the tag and the write access to GitHub. The version is `X.Y.Z`, or `X.Y.Z-rc.N` for a prerelease.
 2. It runs `make check`: the linter, `go vet`, `make test`, the race tests and `govulncheck`.
