@@ -58,8 +58,8 @@ uio status
 
   | Service | Context window | Output ceiling |
   | --- | --- | --- |
-  | ChatGPT sign-in | 400,000 | 128,000 |
-  | `api.openai.com` | 400,000 | 16,384 |
+  | ChatGPT sign-in | 272,000 | 128,000 |
+  | `api.openai.com` | 272,000 | 16,384 |
   | `api.anthropic.com` | 400,000 | 32,000 |
   | Google's Gemini API | 1,048,576 | 65,536 |
   | Any other server, including OpenRouter and local ones | 65,536 | 4,096 |

@@ -29,8 +29,8 @@ context_window = 100000
 		output  int
 		assumed bool
 	}{
-		{"chatgpt/unlisted", 400000, 128000, true},
-		{"openai/unlisted", 400000, 16384, true},
+		{"chatgpt/unlisted", 272000, 128000, true},
+		{"openai/unlisted", 272000, 16384, true},
 		{"anthropic/unlisted", 400000, 32000, true},
 		{"proxy/unlisted", 400000, 32000, true},
 		{"gemini/unlisted", 1048576, 65536, true},
@@ -48,8 +48,8 @@ context_window = 100000
 			t.Errorf("%s: context %d, output %d, assumed %t", testCase.model, plan.Capability.Context, plan.Capability.Output, plan.WindowAssumed)
 		}
 	}
-	catalog.Limits.MaxContext = 272000
-	if plan, err := catalog.Plan("chatgpt/unlisted", ""); err != nil || plan.Capability.Context != 272000 || plan.WindowAssumed {
+	catalog.Limits.MaxContext = 200000
+	if plan, err := catalog.Plan("chatgpt/unlisted", ""); err != nil || plan.Capability.Context != 200000 || plan.WindowAssumed {
 		t.Fatal("a window capped by the settings is not an assumption", plan, err)
 	}
 }
