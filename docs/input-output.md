@@ -66,7 +66,7 @@ When stdout is redirected, stdout receives only the final answer once the run su
 - `output.theme` (`terminal`, `light`, `dark` or `plain`): `terminal` (default) uses dim, bold and the 16 base ANSI colours with no background fills. Non-empty `NO_COLOR` disables colour; `plain` keeps literal Markdown.
 - `output.verbosity` (`quiet`, `tools` or `verbose`; `-q` or `-v` per prompt): `tools` (default) shows `> command` and `< exit ...` blocks (with heredoc line counts and `apply_patch` file lists); `verbose` adds full commands, call IDs and the first 10 lines of output (add `UIO_TRACE_TRANSPORT=1` for HTTP traces).
 - `uio history` pipes through `$PAGER` on a terminal when `--json` is not set.
-- While a run works on a terminal, the bottom status line shows the elapsed time of the run and a spinner, below an empty line. While uio compacts the history or a subagent runs a command, it names that work too. It hides in `quiet` mode, redirected output, `--json` and subagent runs.
+- While a run works on a terminal, the bottom status line shows the elapsed time of the run and moving dots (`.`, `..`, `...`), below an empty line. While uio compacts the history or a subagent runs a command, it names that work too. It hides in `quiet` mode, redirected output, `--json` and subagent runs.
 
 ## Usage and estimated cost
 

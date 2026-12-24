@@ -17,11 +17,11 @@ import (
 // ActivityTick is how often the status line is redrawn, so its spinner and elapsed time show that the run is alive even while one step takes minutes.
 const ActivityTick = 100 * time.Millisecond
 
-// Spinner frames. The ASCII frames are used when the locale cannot show braille.
-var (
-	unicodeSpinner = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-	asciiSpinner   = []string{"|", "/", "-", "\\"}
-)
+// spinnerFrames are the frames of the spinner, an ellipsis that fills up. They have the same width, so text after the spinner does not move, and they are ASCII, so every locale can show them.
+var spinnerFrames = []string{".  ", ".. ", "..."}
+
+// spinnerTicks is how many ticks each frame stays. A new frame on every tick would flicker.
+const spinnerTicks = 4
 
 // eraseLine empties the cursor's row and returns the cursor to its start. eraseStatus also moves up to the empty row above the status line, where the next output continues. Without that step every redraw between two lines of output would leave an extra empty row behind.
 const (
@@ -248,7 +248,6 @@ type activity struct {
 	subagents      []SubagentCommand
 	subagentLookup func() []SubagentCommand
 	frame          int
-	unicode        bool
 }
 
 // runningCommand is a started command whose result has not been shown yet.
@@ -264,7 +263,6 @@ func (presentation *Presentation) StartActivity(level string, eligible bool, cre
 	progress.mutex.Lock()
 	defer progress.mutex.Unlock()
 	progress.level = level
-	progress.unicode = presentation.unicode
 	progress.started = time.Now()
 	for _, name := range credentialEnvNames {
 		if value := os.Getenv(name); value != "" {
@@ -349,18 +347,15 @@ func (progress *activity) subagentStatus() string {
 
 // describe is the status line's text: how long the run has taken and a spinner. The time comes first because the completion line starts with it too, so the line keeps its shape when the run ends. The tool block above already names the running commands, so only work that no other line shows is added.
 func (progress *activity) describe(now time.Time) string {
-	frames := asciiSpinner
-	if progress.unicode {
-		frames = unicodeSpinner
-	}
-	text := Elapsed(now.Sub(progress.started)) + " " + frames[progress.frame%len(frames)]
+	text := Elapsed(now.Sub(progress.started)) + " " + spinnerFrames[progress.frame/spinnerTicks%len(spinnerFrames)]
 	if progress.compacting {
 		return text + " compacting the history"
 	}
 	if subagent := progress.subagentStatus(); subagent != "" {
-		return text + " " + subagent
+		// Only the untrusted part becomes one printable line here, because Preview would collapse the padding of the spinner.
+		return text + " " + Preview(subagent)
 	}
-	return text
+	return strings.TrimRight(text, " ")
 }
 
 // drawLocked writes the status line, with an empty row above it that sets it apart from the output before it. It requires the activity lock.
@@ -374,7 +369,7 @@ func (presentation *Presentation) drawLocked() {
 		presentation.clearLocked()
 		return
 	}
-	text := bounded(Preview(progress.describe(time.Now())), int(size.Col)-1)
+	text := bounded(progress.describe(time.Now()), int(size.Col)-1)
 	start := eraseLine
 	if !progress.visible {
 		start += "\n"
