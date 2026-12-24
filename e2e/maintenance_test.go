@@ -528,7 +528,7 @@ func TestStatusShowsWhenCleanupMayRemove(t *testing.T) {
 	fixture.run(0, "clear")
 	attached := fixture.status()
 	check("", "-c", "forked")
-	if text, _ := fixture.run(0, "status", "-c", parent.ID); !strings.Contains(text, "Cleanup: may be removed from ") || !strings.Contains(text, "kept while a fork or summary reads its history") {
+	if text, _ := fixture.run(0, "status", "-c", parent.ID); !strings.Contains(text, "Cleanup: from ") || !strings.Contains(text, " (kept: read by a fork or summary)") {
 		t.Fatal(text)
 	}
 	dryRunText, _ := fixture.run(0, "cleanup", "--dry-run")

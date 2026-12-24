@@ -139,7 +139,7 @@ func TestUndoAndRedo(t *testing.T) {
 	original := map[string]string{"a.txt": "one\n", "created.txt": "", "deleted.txt": "deleted\n", "old.txt": "old\n", "moved/new.txt": ""}
 	expectFiles(t, fixture, changed)
 	status, _ := fixture.run(0, "status")
-	if !strings.Contains(status, "Undo: run ") || !strings.Contains(status, "changed 5 files") {
+	if !strings.Contains(status, "Undo: run ") || !strings.Contains(status, ", 5 files\n") {
 		t.Error("status must name the run undo restores:", status)
 	}
 	history, _ := fixture.run(0, "history")

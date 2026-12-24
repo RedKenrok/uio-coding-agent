@@ -152,7 +152,7 @@ func (reporter Reporter) conversationStatus(ctx context.Context, conversation st
 	return view, err
 }
 
-// statusLines is the text form of status. short is the conversation's short ID among the live conversations.
+// statusLines is the text form of status: first what the conversation is, then how much it used, then what undo restores, and last what surrounds it and rarely changes. The lines give facts only, because docs/conversations.md explains them. short is the conversation's short ID among the live conversations.
 func statusLines(view statusView, short string) []string {
 	name, directory, model, effort := "(unnamed)", "set by the first prompt", "", "provider default"
 	if view.Name != nil {
@@ -171,38 +171,21 @@ func statusLines(view statusView, short string) []string {
 		fmt.Sprintf("Conversation: %s (%s)", name, short),
 		"Directory: " + directory,
 		fmt.Sprintf("Model: %s, effort: %s", model, effort),
-		"Sandbox: " + view.Sandbox.Summary(),
-	}
-	if len(view.PinnedSandboxDifferences) > 0 {
-		lines = append(lines, "Sandbox pinned: "+strings.Join(view.PinnedSandboxDifferences, ", ")+" (differs from the settings file)")
-	}
-	if len(view.Instructions) > 0 {
-		parts := make([]string, 0, len(view.Instructions))
-		for _, item := range view.Instructions {
-			parts = append(parts, fmt.Sprintf("%s (%s)", item.Path, item.State))
-		}
-		lines = append(lines, "Instructions: "+strings.Join(parts, ", "))
 	}
 	if view.Context != nil {
-		if view.Context.Window != nil && view.Context.Available != nil {
-			lines = append(lines, fmt.Sprintf("Context: estimated %s of %s tokens (%s available)", groupDigits(view.Context.Input), groupDigits(*view.Context.Window), groupDigits(*view.Context.Available)))
+		used := "~" + groupDigits(view.Context.Input)
+		if window := view.Context.Window; window != nil {
+			used += fmt.Sprintf(" of %s tokens (%.1f%%)", groupDigits(*window), float64(view.Context.Input)/float64(*window)*100)
 		} else {
-			lines = append(lines, fmt.Sprintf("Context: estimated %s tokens", groupDigits(view.Context.Input)))
+			used += " tokens"
 		}
+		lines = append(lines, "Context: "+used)
 	}
 	lines = append(lines, "Tokens: "+tokenLine(view.Usage.Usage))
 	if view.LastRunUsage == nil {
 		lines = append(lines, "Last run: none yet")
 	} else {
 		lines = append(lines, "Last run: "+tokenLine(view.LastRunUsage.Usage))
-	}
-	if undo := view.Undo; undo != nil {
-		short := undo.RunID[:min(12, len(undo.RunID))]
-		if len(undo.Uncertainty) > 0 {
-			lines = append(lines, fmt.Sprintf("Undo: run %s changed %d %s; its snapshots can include other work, so uio undo --dry-run shows why and undo needs --run %s --force", short, undo.FileCount, Plural(undo.FileCount, "file", "files"), short))
-		} else {
-			lines = append(lines, fmt.Sprintf("Undo: run %s changed %d %s; uio undo restores them", short, undo.FileCount, Plural(undo.FileCount, "file", "files")))
-		}
 	}
 	if cost := view.Usage.Cost; cost != nil && *cost > 0 {
 		text := fmt.Sprintf("$%.4f", *cost)
@@ -214,15 +197,33 @@ func statusLines(view statusView, short string) []string {
 	if equivalent := view.Usage.Equivalent; equivalent != nil && *equivalent > 0 {
 		lines = append(lines, "API-equivalent cost: "+partial(fmt.Sprintf("~$%.4f", *equivalent), view.Usage.Unpriced(true), true, "unpriced"))
 	}
+	if undo := view.Undo; undo != nil {
+		line := fmt.Sprintf("Undo: run %s, %d %s", undo.RunID[:min(12, len(undo.RunID))], undo.FileCount, Plural(undo.FileCount, "file", "files"))
+		if len(undo.Uncertainty) > 0 {
+			line += ", needs --run and --force"
+		}
+		lines = append(lines, line)
+	}
+	if len(view.Instructions) > 0 {
+		parts := make([]string, 0, len(view.Instructions))
+		for _, item := range view.Instructions {
+			parts = append(parts, fmt.Sprintf("%s (%s)", item.Path, item.State))
+		}
+		lines = append(lines, "Instructions: "+strings.Join(parts, ", "))
+	}
+	lines = append(lines, "Sandbox: "+view.Sandbox.Short())
+	if len(view.PinnedSandboxDifferences) > 0 {
+		lines = append(lines, "Sandbox pinned: "+strings.Join(view.PinnedSandboxDifferences, ", ")+" (differs from the settings file)")
+	}
 	return append(lines, cleanupLines(view.Cleanup)...)
 }
 
 // keptWords words a protection reason of CleanupStatus for the text form.
 var keptWords = map[string]string{
-	"running":  "a prompt is running or unfinished",
-	"attached": "a running shell is attached to it",
-	"subagent": "a subagent run is linked to it",
-	"fork":     "a fork or summary reads its history",
+	"running":  "unfinished prompt",
+	"attached": "attached to a running shell",
+	"subagent": "linked to a subagent run",
+	"fork":     "read by a fork or summary",
 }
 
 // cleanupLines is the text form of the cleanup status: the date automatic cleanup may remove the conversation, and storage that waits for uio cleanup.
@@ -232,11 +233,11 @@ func cleanupLines(cleanup *CleanupStatus) []string {
 	}
 	var lines []string
 	if cleanup.EligibleAtMS != nil {
-		line := "Cleanup: may be removed from " + time.UnixMilli(*cleanup.EligibleAtMS).Format("2006-01-02 15:04") + " by automatic cleanup"
+		line := "Cleanup: from " + time.UnixMilli(*cleanup.EligibleAtMS).Format("2006-01-02 15:04")
 		if cleanup.KeptBy != nil {
-			line += "; kept while " + keptWords[*cleanup.KeptBy]
+			line += " (kept: " + keptWords[*cleanup.KeptBy] + ")"
 		}
-		lines = append(lines, line+". A prompt in it moves the date.")
+		lines = append(lines, line)
 	}
 	var waiting []string
 	if count := cleanup.DeferredConversations; count > 0 {

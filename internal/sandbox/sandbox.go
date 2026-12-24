@@ -170,15 +170,23 @@ func Describe(enabled bool, options Options) State {
 	return state
 }
 
-// Summary is the state in a few words for a person, such as "on, network off".
-func (state State) Summary() string {
+// Short is the state in a few words for a person, such as "on, network off".
+func (state State) Short() string {
 	switch {
 	case !state.Enabled:
 		return "off"
 	case state.Problem != "":
 		return "on, but unavailable: " + state.Problem
 	}
-	summary := "on, network " + state.Network
+	return "on, network " + state.Network
+}
+
+// Summary is Short followed by the file patterns that the sandbox hides, protects or lets commands change.
+func (state State) Summary() string {
+	summary := state.Short()
+	if !state.Enabled || state.Problem != "" {
+		return summary
+	}
 	if len(state.Hidden) > 0 {
 		summary += ", hides " + strings.Join(state.Hidden, ", ")
 	}
