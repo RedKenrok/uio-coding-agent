@@ -39,7 +39,7 @@ func handleAgent(invocation *invocation) error {
 			if budget.Billed != nil {
 				billed = fmt.Sprint(*budget.Billed)
 			}
-			return invocation.presentation.Print(fmt.Sprintf("Run %s at %d ms: %d/%d steps used, %d ms remaining (deadline %d ms)\nBilled tokens: %s, remaining: %s, pending requests: %d\nChildren: %d/%d slots available, %d/%d tokens available after reservations\n", budget.Run, budget.Sampled, budget.Steps, budget.StepLimit, budget.TimeLeft, budget.Deadline, billed, remaining, budget.Pending, budget.Slots, budget.ChildLimit, budget.ChildLeft, budget.ChildTokens))
+			return invocation.presentation.Print(fmt.Sprintf("Run %s at %dms: %d/%d steps used, %dms remaining (deadline %dms)\nBilled tokens: %s, remaining: %s, pending requests: %d\nChildren: %d/%d slots available, %d/%d tokens available after reservations\n", budget.Run, budget.Sampled, budget.Steps, budget.StepLimit, budget.TimeLeft, budget.Deadline, billed, remaining, budget.Pending, budget.Slots, budget.ChildLimit, budget.ChildLeft, budget.ChildTokens))
 		})
 	case "diff":
 		conversation, err := fileConversation(invocation, "")

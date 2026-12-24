@@ -27,9 +27,9 @@ func Ago(unixMilliseconds int64, now time.Time) string {
 	case elapsed < time.Minute:
 		return "just now"
 	case elapsed < time.Hour:
-		return fmt.Sprintf("%d min ago", int(elapsed.Minutes()))
+		return fmt.Sprintf("%dm ago", int(elapsed.Minutes()))
 	case elapsed < 24*time.Hour:
-		return fmt.Sprintf("%d h ago", int(elapsed.Hours()))
+		return fmt.Sprintf("%dh ago", int(elapsed.Hours()))
 	case elapsed < 30*24*time.Hour:
 		days := int(elapsed.Hours() / 24)
 		if days == 1 {

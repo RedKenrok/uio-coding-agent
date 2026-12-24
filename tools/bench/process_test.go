@@ -31,3 +31,15 @@ func TestPackageInit(t *testing.T) {
 		t.Fatal("no inittrace lines means no init time")
 	}
 }
+
+// TestPreparationTime protects the comparison with a release: the preparation time is read with and without a space before the unit, and other lines give no value.
+func TestPreparationTime(t *testing.T) {
+	for line, want := range map[string]float64{"local preparation: 7.758ms (request ready)": 7.758, "uio: local preparation: 7.0 ms (request ready)": 7} {
+		if got, ok := preparationTime(line); !ok || got != want {
+			t.Errorf("%q: %v %v", line, got, ok)
+		}
+	}
+	if _, ok := preparationTime("connection setup: 1.2ms"); ok {
+		t.Error("another line gave a preparation time")
+	}
+}

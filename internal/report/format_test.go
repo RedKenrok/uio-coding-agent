@@ -31,7 +31,7 @@ func TestShortIDsStayUnambiguous(t *testing.T) {
 // TestAgo protects the wording of relative times in listings.
 func TestAgo(t *testing.T) {
 	now := time.UnixMilli(10_000_000_000)
-	for offset, want := range map[time.Duration]string{10 * time.Second: "just now", 5 * time.Minute: "5 min ago", 3 * time.Hour: "3 h ago", 30 * time.Hour: "yesterday", 72 * time.Hour: "3 days ago"} {
+	for offset, want := range map[time.Duration]string{10 * time.Second: "just now", 5 * time.Minute: "5m ago", 3 * time.Hour: "3h ago", 30 * time.Hour: "yesterday", 72 * time.Hour: "3 days ago"} {
 		if got := Ago(now.Add(-offset).UnixMilli(), now); got != want {
 			t.Errorf("%v: %s", offset, got)
 		}
