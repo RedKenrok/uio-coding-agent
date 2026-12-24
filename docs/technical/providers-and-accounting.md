@@ -242,7 +242,7 @@ The host ID (`ext_agent_host_id`) and the issued registrations live in `chatgpt-
 
 A real account confirmed the registration name, its reuse and a declined consent in the browser ([provider fact review](provider-fact-review.md#chatgpt-sign-in-registration)). Sign-in, refresh and logout have offline protocol tests. Manual subscription inference has exercised answers and Bash tools, including completion envelopes whose `output` array is empty. Automated live verification of the browser flow is deferred. Account eligibility and service availability still apply.
 
-The subscription profile uses namespace tools and leaves the control of output length to the service. So its local token limit check uses the full output ceiling of the model. Subscription usage does not borrow API-key prices for stored or reported cost. Only the completion footer shows a `~$` API-equivalent estimate, described in [terminal output](terminal-output.md#completion-footer).
+The subscription profile uses namespace tools and leaves the control of output length to the service. So the local check of `--max-tokens` uses the full output ceiling of the model. Compaction does not: it keeps the same [reserve for the next step](compaction.md) free for every provider. Subscription usage does not borrow API-key prices for stored or reported cost. Only the completion footer shows a `~$` API-equivalent estimate, described in [terminal output](terminal-output.md#completion-footer).
 
 ### Credentials
 

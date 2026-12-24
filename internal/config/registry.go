@@ -188,7 +188,7 @@ var scalars = []Entry{
 	},
 	{
 		Key:     "limits.max_context_tokens",
-		Summary: "Largest context window a run uses, capped by the model's own; compaction starts at 80% of it.",
+		Summary: "Largest context window a run uses, capped by the model's own; compaction starts at 85% of it.",
 		Type:    "integer",
 		Unit:    "tokens",
 		Scope:   "run",

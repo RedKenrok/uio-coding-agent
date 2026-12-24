@@ -30,7 +30,7 @@ Models whose record sets `compaction = "native"` (the built-in `openai` and `ant
 
 ## When it happens
 
-uio compacts automatically when estimated input passes 80% of the active window, or when the next step and summary would not both fit, or once on a provider "too long" error. The first message of a conversation is sent as it is when it fits, because there is no history to summarise yet. When uio does not know the model's window, the notice marks it as `assumed` ([assumed windows](providers-models.md)). The active window is the smaller of the model's context window and `limits.max_context_tokens` (272,000 by default; Claude Haiku 5.5 caps at 100,000 via `long_context_cap`):
+uio compacts automatically when estimated input passes 85% of the active window, or when the next step and summary would not both fit, or once on a provider "too long" error. The first message of a conversation is sent as it is when it fits, because there is no history to summarise yet. When uio does not know the model's window, the notice marks it as `assumed` ([assumed windows](providers-models.md)). The active window is the smaller of the model's context window and `limits.max_context_tokens` (272,000 by default; Claude Haiku 5.5 caps at 100,000 via `long_context_cap`):
 
 ```sh
 uio settings set limits.max_context_tokens 1050000

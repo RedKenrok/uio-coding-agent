@@ -335,9 +335,9 @@ func apiEquivalent(conversationStore *store.Store, catalog models.Catalog, run c
 	return &total
 }
 
-// suggestFork picks a fork boundary that removes context and fits the same model with room for the next short prompt. It estimates tokens as three tenths of the replay bytes, rounded up, and adds the output ceiling and fixed headroom for that prompt.
+// suggestFork picks a fork boundary that removes context and fits the same model with room for the next short prompt. It estimates tokens as three tenths of the replay bytes, rounded up, and adds the reserve for the next step and fixed headroom for that prompt.
 func suggestFork(ctx context.Context, conversationStore *store.Store, id string, window int64, outputCeiling int) (string, error) {
 	return conversationStore.ForkBoundary(ctx, id, func(current, size int64) bool {
-		return size < current && (size*3+9)/10+int64(outputCeiling)+4096+256 < window
+		return size < current && (size*3+9)/10+core.StepReserve(window, int64(outputCeiling), true)+4096+256 < window
 	})
 }

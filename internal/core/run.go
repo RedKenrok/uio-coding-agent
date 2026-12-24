@@ -43,7 +43,7 @@ type Loop struct {
 	LearnDensity bool
 	// OutputLowered is called when a request's output ceiling is lowered to fit a tight --max-tokens budget; nil reports nothing.
 	OutputLowered func(requested, lowered int64)
-	// Compactor summarizes the history when the next request would not fit the window. SummaryProvider sends the summary request: the run's own model without the tool headroom a turn keeps free, because a summary runs no tools.
+	// Compactor summarizes the history when the next request would not fit the window. SummaryProvider sends the summary request: the run's own model without the room for tool output a turn keeps free, because a summary runs no tools.
 	Compactor       Compactor
 	SummaryProvider Provider
 	// Checkpoints asks the provider for its own compaction of the history whenever the run compacts, or is nil when the model record does not enable native compaction.
@@ -242,6 +242,8 @@ type runState struct {
 	checkAttempts int
 	// density is the active byte-to-token density for this run, updated after completed requests when LearnDensity is enabled.
 	density Density
+	// outputFitted is set while the latest request carries an output ceiling that the window lowered, so an answer that stops there is a full window, not a ceiling the user chose.
+	outputFitted bool
 }
 
 // effectiveDensity returns state.density when set, falling back to fallback.
@@ -459,7 +461,7 @@ func (loop Loop) check(ctx context.Context, state *runState) (*CheckFailure, err
 	return loop.Check(ctx, state.run, state.calledTools)
 }
 
-// failed handles a request that produced no turn, after send recorded it as failed. A reasoning rejection before any visible text is retried once on a fresh projection epoch, and a request the window could not hold is retried once on a compacted one; visible text is kept as a partial response so the next request knows what the user already saw.
+// failed handles a request that produced no turn, after send recorded it as failed. A reasoning rejection before any visible text is retried once on a fresh projection epoch, and a request the window could not hold is retried once on a compacted one, as is a response that stopped at a ceiling the window had lowered; visible text is kept as a partial response so the next request knows what the user already saw.
 func (loop Loop) failed(ctx context.Context, state *runState, segments []Segment, estimate int64, visible string, cause error) (retry bool, err error) {
 	var rejected *ReasoningError
 	if visible == "" && errors.As(cause, &rejected) && !state.checkpointDropped {
@@ -468,7 +470,7 @@ func (loop Loop) failed(ctx context.Context, state *runState, segments []Segment
 		}
 	}
 	var limit *LimitError
-	if visible == "" && loop.Compactor != nil && loop.Window > 0 && !state.compactedSinceStep && errors.As(cause, &limit) && limit.Kind == LimitContext {
+	if visible == "" && loop.Compactor != nil && loop.Window > 0 && !state.compactedSinceStep && errors.As(cause, &limit) && (limit.Kind == LimitContext || limit.Kind == LimitOutput && state.outputFitted) {
 		if err = loop.compact(ctx, state, segments, estimate, CompactOverflowCause); err != nil {
 			return false, err
 		}
@@ -543,6 +545,13 @@ func (loop Loop) send(ctx context.Context, state *runState, segments []Segment, 
 			if loop.OutputLowered != nil {
 				loop.OutputLowered(requested, output)
 			}
+		}
+	}
+	// The budget keeps reserving the unlowered ceiling, because a subscription endpoint ignores the one that is sent.
+	state.outputFitted = false
+	if state.run.Intent != IntentCompaction {
+		if fitted := loop.windowOutput(estimate, output); fitted < output {
+			requestMaxOutput, state.outputFitted = int(fitted), true
 		}
 	}
 	spend := &attemptBudget{limit: loop.Limits.TokenLimit, billed: state.billed, reserve: inputReserve + output, reserved: 1, ambiguous: state.uncertain}

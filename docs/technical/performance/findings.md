@@ -113,7 +113,7 @@ A summary request continues the last request of the conversation. It does not se
 
 ### Automatic compaction
 
-Compaction decides from a token estimate, not from the request size in bytes. In a live run on `chatgpt/gpt-6.1-sol`, a 65,536-token window ended at about 28,500 tokens, while a byte limit would have stopped the run at about 15,000. When a history is too large for a summary request, compaction cuts it before a step or user message that comes earlier in the history. It keeps the latest steps word for word. A window should be at least four times the output ceiling plus the tool headroom. At 32,768 tokens with an 8,192-token output ceiling, every step triggered a new compaction, and the run reached the limit of four compactions after five turns. At 65,536 the same task compacted once in twelve turns. All five summaries in that run kept the user's rules and the warnings from tool output.
+Compaction decides from a token estimate, not from the request size in bytes. A byte limit would compact at about a third of the real fill. When a history is too large for a summary request, compaction cuts it before a step or user message that comes earlier in the history. It keeps the latest steps word for word. A small window compacts more often, because the summary request needs a room that shrinks little with the window. In the live runs, all five summaries kept the user's rules and the warnings from tool output.
 
 #### Summary-only start
 

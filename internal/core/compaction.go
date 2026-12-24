@@ -12,8 +12,8 @@ import (
 
 // Compaction limits. They are fixed rather than settings: each one is a share of the model's context window, so the window already scales them, and a user who wants compaction to start earlier configures a smaller context_window for the model.
 const (
-	// CompactThreshold is the share of the window, in percent, above which a request is not sent before the history is compacted. It leaves room for the summary request itself on small windows.
-	CompactThreshold = 80
+	// CompactThreshold is the share of the window, in percent, above which a request is not sent before the history is compacted. The rest of the window absorbs the error of the token estimate and leaves room for the next step and the summary request; a small window compacts earlier when they need more.
+	CompactThreshold = 85
 	// CompactProgress is the share the estimate must fall below after a compaction; a compaction that frees less would only fire again on the next step.
 	CompactProgress = 60
 	// MaxCompactions guards against a loop of compactions within one run. Each summary generation counts, including a retry after an invalid summary.
@@ -141,12 +141,24 @@ func SegmentTokens(segments []Segment, density Density) int64 {
 	return density.Tokens(bytes) + media
 }
 
-// ToolHeadroom is the room a request with tool access keeps free for the output of the tools the model may call next, so one large result does not overflow the window.
-func ToolHeadroom(window int64, tools bool) int64 {
-	if !tools {
-		return 0
+// StepReserve is the room a request keeps free for the next step: the model's answer and, with tool access, the output of the tools it calls. It is a tenth of the window and at most 32,768 tokens, not the output ceiling, because a step rarely comes near a ceiling that can be half of the window. A step that needs more is compacted and sent again. Without tools the answer cannot need more than output, its ceiling. A window of 0 is unknown and reserves the whole ceiling.
+func StepReserve(window, output int64, tools bool) int64 {
+	if window <= 0 {
+		return output
 	}
-	return min(32768, window/8)
+	share := min(32768, window/10)
+	if tools {
+		return share
+	}
+	return min(output, share)
+}
+
+// windowOutput is the output ceiling to send with a request of estimate tokens, so that input and output together fit the window: some providers refuse a request whose input and ceiling exceed it. It never goes below the step's reserve; a request without that much room is refused before it is sent.
+func (loop Loop) windowOutput(estimate, output int64) int64 {
+	if loop.Window <= 0 {
+		return output
+	}
+	return min(output, max(loop.Window-estimate, StepReserve(loop.Window, output, false)))
 }
 
 // SummaryRequest is the request a compaction sends: the run's history, possibly cut at an earlier step, followed by the summary instructions as the last segment. Estimate is its estimated input. A checkpoint request sends the same segments without the instructions, so both requests share a prefix the provider can read from its prompt cache.
@@ -204,7 +216,7 @@ func (loop Loop) compactionTrigger(estimate, reserve int64, tools bool) bool {
 	if loop.Window <= 0 {
 		return false
 	}
-	next := loop.Limits.MaxOutput + ToolHeadroom(loop.Window, tools)
+	next := StepReserve(loop.Window, loop.Limits.MaxOutput, tools)
 	return estimate*100 > loop.Window*CompactThreshold || estimate+next+reserve > loop.Window
 }
 
@@ -425,7 +437,7 @@ func (loop Loop) fit(ctx context.Context, state *runState, segments []Segment, s
 	if !loop.compactionTrigger(estimate, reserve+index, state.run.Tools) {
 		return segments, size, estimate, nil
 	}
-	if !earlier && estimate+loop.Limits.MaxOutput+ToolHeadroom(loop.Window, state.run.Tools) <= loop.Window {
+	if !earlier && estimate+StepReserve(loop.Window, loop.Limits.MaxOutput, state.run.Tools) <= loop.Window {
 		return segments, size, estimate, nil
 	}
 	if state.compactedSinceStep {
