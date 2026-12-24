@@ -26,7 +26,9 @@ type RunPlan struct {
 	Capability config.Capability
 	// MaxOutput is the output token ceiling for limits.max_output_tokens.
 	MaxOutput int
-	CacheTTL  string
+	// WindowAssumed marks a context window that nothing states, so uio assumed it (see assumedLimits). A lower limits.max_context_tokens replaces the assumption.
+	WindowAssumed bool
+	CacheTTL      string
 	// Subscription marks a provider billed by subscription (see Catalog.Subscription).
 	Subscription bool
 }
@@ -52,9 +54,11 @@ func (catalog Catalog) Plan(model, effort string) (RunPlan, error) {
 		// The record has no TTL-specific schedule, so a longer write cannot be repriced by an assumed multiplier.
 		plan.Capability.CacheWritePrice = nil
 	}
+	plan.WindowAssumed = catalog.assumesWindow(plan.Model)
 	if catalog.Limits.MaxContext > 0 && catalog.Limits.MaxContext < plan.Capability.Context {
 		// Everything that sizes a request reads the capped window, so compaction, the transport's overflow check and the context fill all agree on it.
 		plan.Capability.Context = catalog.Limits.MaxContext
+		plan.WindowAssumed = false
 	}
 	if plan.Capability.LongContextCap && plan.Capability.LongContextThreshold > 0 && plan.Capability.LongContextThreshold < plan.Capability.Context {
 		// The window holds input and output, so capping it at the threshold keeps every request's input within the standard price tier.

@@ -172,6 +172,16 @@ func TestCompactionAtTheFirstRequestOfALaterPrompt(t *testing.T) {
 	}
 }
 
+// A fresh conversation whose first message fits the window answers directly, although a summary request would not fit beside it. TestCompactionAtTheFirstRequestOfALaterPrompt covers the same place in a conversation with a history.
+func TestFirstMessageThatFitsIsNotCompacted(t *testing.T) {
+	fixture := setup(t)
+	writeConfig(fixture, smallWindow)
+	output, _ := fixture.run(0, "--trust", "--json", strings.Repeat("pad ", 21500))
+	if decoded := decodeEnvelope(t, output); decoded.Status != "completed" || len(decoded.Compactions) != 0 {
+		t.Fatal(decoded.Status, decoded.Compactions)
+	}
+}
+
 // An invalid summary is generated once more; a second invalid one ends the run with the context limit.
 func TestInvalidSummaryRetriesOnceThenStops(t *testing.T) {
 	fixture := setup(t)

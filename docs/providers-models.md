@@ -54,6 +54,17 @@ uio status
 
 - **Caching and refresh:** providers with a fresh cached list are read straight from disk; missing or stale caches refresh in parallel with a short timeout, falling back to saved and configured records with a warning. `models refresh` always queries the network, loads global settings only, creates no database and exits 1 if any provider fails (`models refresh PROVIDER` refreshes one provider). Subscription listing defaults to disabled.
 - **What listings report:** listings are observations; they do not establish account access or supported reasoning efforts. uio reads context limits from four listing types: Anthropic, Google's Gemini listing, official OpenRouter and custom endpoints that state `max_model_len` (such as vLLM and oMLX; see [listed context limits](custom-endpoints.md#listed-context-limits)). The `SOURCE` column names the record origin (`built-in`, `provider list` or `configured`) and notes the context window's own source when it differs.
+- **Models without a known window:** uio assumes one from the provider's address and sign-in, and marks it as assumed when it compacts. The assumption is a round figure for the service, not a fact about the model. Set `models."PROVIDER/MODEL".context_window` when the real window differs.
+
+  | Service | Context window | Output ceiling |
+  | --- | --- | --- |
+  | ChatGPT sign-in | 400,000 | 128,000 |
+  | `api.openai.com` | 400,000 | 16,384 |
+  | `api.anthropic.com` | 400,000 | 32,000 |
+  | Google's Gemini API | 1,048,576 | 65,536 |
+  | Any other server, including OpenRouter and local ones | 65,536 | 4,096 |
+
+  `limits.max_context_tokens` (272,000 by default) and `limits.max_output_tokens` still cap these values. The ChatGPT service ignores a lower output ceiling.
 - **Offline prompts:** prompt preparation uses saved metadata offline and reads only the records of the models it uses, so a long saved list does not slow prompts down. `models`, `settings --all` and `settings get` of a model key read the whole list.
 
 `--model` and `--effort` stick to the conversation. Settings provide defaults for new conversations; explicit flags change existing ones. Use the full provider prefix to avoid ambiguity. A short ID uses the current default provider. Empty effort selects the provider default. Supported levels are model-specific members of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; unsupported levels are errors.

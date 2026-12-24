@@ -50,7 +50,7 @@ base_url = "http://localhost:11434/v1"
 api_key_env = ""                       # none needed for a local server
 
 # Capability record for a model uio does not know, so it gets a real context
-# window and effort levels instead of conservative defaults.
+# window and effort levels instead of assumed defaults.
 [models."local/qwen3-coder"]
 context_window = 131072
 max_output_tokens = 16384
@@ -218,7 +218,7 @@ Dynamic map keys are quoted TOML components where needed, such as `models."local
 | `tokenizer` | Empty/`generic`, `o200k` (built-in OpenAI) or `claude` (built-in Anthropic); counts `tools.output_tokens` ([results](bash-tool.md#results)). |
 | `edit_format` | Empty, `search_replace` or `apply_patch`; decides which [apply_patch](apply-patch.md#edit-formats-per-model) format is shown first (empty selects `search_replace` for Claude models and `apply_patch` for others). |
 | `structured_output` | Empty/`prompt` or `native`; chooses whether `--schema` uses the protocol's schema field or the message ([answers a script can parse](../input-output.md#answers-a-script-can-parse)). |
-| `compaction` | Empty or `native` (`openai-responses` and `anthropic` only); asks the provider for native [compaction](../compaction.md#provider-compaction). Built-in `openai/gpt-6-sol`, `openai/gpt-6.1-sol` and the `anthropic` Claude records set `native`; `chatgpt` and OpenRouter leave it empty. |
+| `compaction` | Empty or `native` (`openai-responses` and `anthropic` only); asks the provider for native [compaction](../compaction.md#provider-compaction). The built-in `openai` and `anthropic` records set `native`; `chatgpt` and OpenRouter leave it empty. |
 | `input_price`, `output_price`, `cache_read_price`, `cache_write_price`, `cache_write_1h_price` | Nonnegative per-million-token prices; missing values stay unknown and explicit zero is preserved. |
 | `long_context_threshold`, `long_context_cap`, `long_context_input_factor`, `long_context_output_factor` | Nonnegative threshold, Boolean cap and factors of at least 1 for long-context pricing tiers. |
 | `cache_min_tokens`, `cache_lifetime_seconds` | Positive values used to explain cache misses. |

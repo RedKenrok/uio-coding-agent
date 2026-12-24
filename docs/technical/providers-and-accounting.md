@@ -285,7 +285,7 @@ Resolution merges by field. The sources, from the lowest to the highest priority
 
 A configured `context_window` can be below an output limit that no settings file sets. Then the output limit drops to the window (`Catalog.assert`). So lowering a listed window alone gives a valid record. The field source of the output limit then reads `fallback`.
 
-Explicit zero prices and empty effort lists override earlier values. New models with partial metadata receive conservative limits for the missing fields. A listing that has only an ID does not become a capability record. Hosted assertions cannot follow a changed URL, protocol or profile into another service.
+Explicit zero prices and empty effort lists override earlier values. New models with partial metadata receive the limits assumed for their service for the missing fields (`assumedLimits` in `internal/models/assumed.go`). A model without any record gets the same limits, and `RunPlan.WindowAssumed` marks its window for the compaction notice. A listing that has only an ID does not become a capability record. Hosted assertions cannot follow a changed URL, protocol or profile into another service.
 
 `models --json` distinguishes the presence of a capability record from a listing. Its evidence exposes these items:
 

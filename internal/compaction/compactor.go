@@ -82,17 +82,18 @@ func (compactor *Compactor) SetDensity(density core.Density) {
 	}
 }
 
-// Reserve estimates the tokens the summary instructions add to the history. Their size depends on the event index, so it is rendered in full.
-func (compactor *Compactor) Reserve(ctx context.Context, run core.Run) (int64, error) {
+// Reserve estimates the tokens the summary instructions add to the history, and reports whether there is more to summarize than one user message. The size depends on the event index, so it is rendered in full.
+func (compactor *Compactor) Reserve(ctx context.Context, run core.Run) (int64, bool, error) {
 	history, err := compactor.store.CompactionHistory(ctx, run, false)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	items, err := coverage(history.Events)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	return compactor.density.Tokens(int64(len(summary.ContinuationWithFocus(items, compactor.focus)))), nil
+	earlier := len(items) != 1 || items[0].Kind != core.EventUserMessage
+	return compactor.density.Tokens(int64(len(summary.ContinuationWithFocus(items, compactor.focus)))), earlier, nil
 }
 
 // Request builds the summary request for segments, the history the next request would send, and keeps the covered events and any cut for Commit.

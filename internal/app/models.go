@@ -232,7 +232,7 @@ func refreshProvider(ctx context.Context, loaded config.Loaded, provider, direct
 	return nil
 }
 
-// printModels aligns the listing into columns and marks the configured model with "*". A model whose context window is unknown runs with conservative limits, so the listing ends with the setting that states the real window.
+// printModels aligns the listing into columns and marks the configured model with "*". A model whose context window is unknown runs with an assumed one, so the listing ends with the setting that states the real window.
 func printModels(presentation *output.Presentation, entries []modelEntry) {
 	rows := [][]string{{"", "MODEL", "EFFORT", "CONTEXT", "SOURCE"}}
 	current, preview := false, false
@@ -275,7 +275,7 @@ func printModels(presentation *output.Presentation, entries []modelEntry) {
 		presentation.Println("\npreview: the provider works, but its behavior may still change between releases.")
 	}
 	if unknownContext != "" {
-		presentation.Println("\nAn unknown context runs with conservative limits. Set what the server serves:")
+		presentation.Println("\nAn unknown context runs with an assumed window. Set what the server serves:")
 		presentation.Println("  uio settings set " + shellWord(config.Key([]string{"models", unknownContext, "context_window"})) + " TOKENS")
 	}
 }

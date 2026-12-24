@@ -163,6 +163,8 @@ type Compaction struct {
 	EstimateAfter  int64  `json:"estimate_after"`
 	// Window is the context window the estimates are measured against.
 	Window int64 `json:"-"`
+	// WindowAssumed says that nothing states the model's window, so uio assumed it.
+	WindowAssumed bool `json:"-"`
 	// SummaryTokens is the output of the summary generation.
 	SummaryTokens int64 `json:"-"`
 	// KeptSteps is how many of the latest steps the new start repeats verbatim.
@@ -178,8 +180,8 @@ type Compaction struct {
 //
 // Request prepares the summary request for the history the next request would send, and Commit uses the latest prepared request, so the two are always called in that order.
 type Compactor interface {
-	// Reserve estimates the tokens that the summary instructions add to the history.
-	Reserve(ctx context.Context, run Run) (int64, error)
+	// Reserve estimates the tokens that the summary instructions add to the history. earlier reports whether the history holds anything besides the latest user message, which a compaction repeats verbatim and so cannot shorten.
+	Reserve(ctx context.Context, run Run) (tokens int64, earlier bool, err error)
 	// Request builds the summary request for segments, the history the next request would send, whose input is estimate tokens. When the whole history does not fit limit tokens with the instructions, it is cut before an earlier step and the steps after the cut are kept verbatim.
 	Request(ctx context.Context, run Run, segments []Segment, estimate, limit int64) (SummaryRequest, error)
 	// Commit validates the summary in turn and starts the compacted epoch, which the returned run uses. An invalid summary returns an *InvalidSummaryError.
@@ -237,7 +239,7 @@ func (loop Loop) compact(ctx context.Context, state *runState, segments []Segmen
 			return err
 		}
 		loop.observer().Compacting()
-		compacted := Compaction{Cause: cause, EstimateBefore: estimate, Window: loop.Window}
+		compacted := Compaction{Cause: cause, EstimateBefore: estimate, Window: loop.Window, WindowAssumed: loop.WindowAssumed}
 		// A checkpoint takes the place of uio's summary, so its request is the compaction's only one. An encrypted checkpoint has no readable summary; an epoch for another model asks for one when it needs it (see SummaryNeededError in the store).
 		var turn Turn
 		native := false
@@ -407,7 +409,7 @@ func (loop Loop) projection(ctx context.Context, state *runState) ([]Segment, in
 	return segments, size, ContextEstimate(state.base, segments, state.effectiveDensity(loop.Density)), nil
 }
 
-// fit compacts the history when the next request would not fit the window and returns the request to send instead. Rendering the summary instructions reads the whole history, so their exact size is only computed once the request comes within a quarter window of the limit; an index larger than that would not fit a summary request anyway.
+// fit compacts the history when the next request would not fit the window and returns the request to send instead. Rendering the summary instructions reads the whole history, so their exact size is only computed once the request comes within a quarter window of the limit; an index larger than that would not fit a summary request anyway. A first message that fits is sent as it is, although no summary request would fit beside it: there is no earlier history to summarize yet.
 func (loop Loop) fit(ctx context.Context, state *runState, segments []Segment, size, estimate int64) ([]Segment, int64, int64, error) {
 	if loop.Compactor == nil || loop.Window <= 0 {
 		return segments, size, estimate, nil
@@ -416,11 +418,14 @@ func (loop Loop) fit(ctx context.Context, state *runState, segments []Segment, s
 	if !loop.compactionTrigger(estimate, reserve+loop.Window/4, state.run.Tools) {
 		return segments, size, estimate, nil
 	}
-	index, err := loop.Compactor.Reserve(ctx, state.run)
+	index, earlier, err := loop.Compactor.Reserve(ctx, state.run)
 	if err != nil {
 		return nil, 0, 0, err
 	}
 	if !loop.compactionTrigger(estimate, reserve+index, state.run.Tools) {
+		return segments, size, estimate, nil
+	}
+	if !earlier && estimate+loop.Limits.MaxOutput+ToolHeadroom(loop.Window, state.run.Tools) <= loop.Window {
 		return segments, size, estimate, nil
 	}
 	if state.compactedSinceStep {

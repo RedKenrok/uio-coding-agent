@@ -20,7 +20,7 @@ func (catalog Catalog) Derived(plan RunPlan) map[string]any {
 		"cache_write_price":     capability.CacheWritePrice,
 	}
 	if !recordPresent {
-		derived["model_record_source"] = "conservative fallback"
+		derived["model_record_source"] = "assumed for the service"
 	}
 	if plan.CacheTTL == "1h" {
 		derived["cache_write_price"] = capability.CacheWrite1hPrice
