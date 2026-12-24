@@ -5,7 +5,7 @@
 | Database | `~/Library/Application Support/uio/uio.db` |
 | Override | `UIO_DATA_DIR` (used by every test) |
 | Trusted directories and project settings files | In the database |
-| ChatGPT sign-in tokens | macOS login Keychain when available; otherwise `credentials.json` in the data directory, mode `0600` |
+| ChatGPT sign-in tokens | macOS login Keychain when available and the tokens fit; otherwise `credentials.json` in the data directory, mode `0600` |
 | ChatGPT host identity | `chatgpt-host.json` in the data directory, mode `0600`; `uio logout` keeps it |
 | User config | `$XDG_CONFIG_HOME/uio/config.toml` (default `~/.config/uio/config.toml`) |
 | Project instructions and skills | Nearest `AGENTS.md` and usable `.agents/skills/` within the Git boundary (starting directory only outside Git), plus independently merged global skills |
