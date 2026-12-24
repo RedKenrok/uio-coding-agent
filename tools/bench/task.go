@@ -223,10 +223,10 @@ func taskManifest(latency time.Duration, variant taskVariant) (map[string]any, e
 	return map[string]any{"prompt": taskPrompt, "fixture_sha256": fmt.Sprintf("%x", digest.Sum(nil)), "tool_latency_ms": latency.Milliseconds(), "expected_posts": len(taskScript), "tool_calls": variant.calls(), "first_step_commands": variant.commands, "first_step_list": variant.list, "steps": steps}, nil
 }
 
-// Measured tool durations and the private temporary directory are the model-visible values that change between otherwise identical task samples. Masking both gives a chain that must stay equal across samples and batches of one build. Durations appear as a JSON field in older tool results and as "(exit N, 1.2 s)" in command labels.
+// Measured tool durations and the private temporary directory are the model-visible values that change between otherwise identical task samples. Masking both gives a chain that must stay equal across samples and batches of one build. Durations appear as a JSON field in older tool results and as "(exit N, 1.2s)" in command labels. Releases up to v0.1.0 write a space before the unit, and a comparison can run one of them.
 var (
 	durationField = regexp.MustCompile(`,\\*"duration_ms\\*":[0-9]+`)
-	durationLabel = regexp.MustCompile(`\((exit -?[0-9]+), [0-9]+\.[0-9] s\)`)
+	durationLabel = regexp.MustCompile(`\((exit -?[0-9]+), [0-9]+\.[0-9] ?s\)`)
 )
 
 // normalizedRequestHash hashes a request after removing everything that legitimately differs between samples (cache key, durations, temporary root path). Two samples of the same task must produce the same hash, so a change means the request chain really changed.

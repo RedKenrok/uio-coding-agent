@@ -168,14 +168,17 @@ func TestNormalizedHashIgnoresLabelDurations(t *testing.T) {
 	body := func(label string) []byte {
 		return []byte(`{"model":"fixture","messages":[{"role":"tool","content":"{\"output\":\"[1/2] ls -R ` + label + `\\nbuild.sh\\n\"}"}]}`)
 	}
-	first, err := normalizedRequestHash(body("(exit 0, 0.1 s)"), "")
+	first, err := normalizedRequestHash(body("(exit 0, 0.1s)"), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second, err := normalizedRequestHash(body("(exit 0, 12.7 s)"), ""); err != nil || second != first {
+	if second, err := normalizedRequestHash(body("(exit 0, 12.7s)"), ""); err != nil || second != first {
 		t.Fatal("label duration changed the normalized hash", err)
 	}
-	if failed, err := normalizedRequestHash(body("(exit 1, 0.1 s)"), ""); err != nil || failed == first {
+	if spaced, err := normalizedRequestHash(body("(exit 0, 0.1 s)"), ""); err != nil || spaced != first {
+		t.Fatal("the label duration of v0.1.0 changed the normalized hash", err)
+	}
+	if failed, err := normalizedRequestHash(body("(exit 1, 0.1s)"), ""); err != nil || failed == first {
 		t.Fatal("a changed exit kept the normalized hash", err)
 	}
 }

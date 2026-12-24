@@ -12,11 +12,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
 	"github.com/RedKenrok/uio-coding-agent/internal/sandbox"
 	"github.com/RedKenrok/uio-coding-agent/internal/session"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
+	"github.com/RedKenrok/uio-coding-agent/internal/tokens"
 )
 
 // trustPrompt is the question below the trust details, on a line of its own so the answer is typed right after it. settingsPrompt replaces it when only the project settings file needs a confirmation.
@@ -125,7 +127,7 @@ func settingsDetails(request trustRequest) []string {
 	return lines
 }
 
-// trustDetails lists what the agent reads in the request's directory, warns when the folder is not a Git repository root, shows the size and first lines of project instructions through textutil.Redact, and names how project settings loosen the shell sandbox.
+// trustDetails lists what the agent reads in the request's directory, warns when the folder is not a Git repository root, shows the size of every instruction file and skill, and names how project settings loosen the shell sandbox.
 func trustDetails(request trustRequest) []string {
 	directory, discovery := request.Directory, request.Discovery
 	lines := []string{"Bash access in " + directory}
@@ -151,41 +153,27 @@ func trustDetails(request trustRequest) []string {
 				} else {
 					projectInstructions++
 				}
-				size, preview := previewInstructionsFile(file.Path)
-				if size >= 0 {
-					lines = append(lines, fmt.Sprintf("%s%s (%d bytes)", label, shortPath(directory, file.Path), size))
-					lines = append(lines, preview...)
-				} else {
-					lines = append(lines, label+shortPath(directory, file.Path))
-				}
+				path, _, _ := sizedPath(directory, file.Path)
+				lines = append(lines, label+path)
 			}
 		} else if discovery.AgentsPath != "" {
 			projectInstructions++
-			size, preview := previewInstructionsFile(discovery.AgentsPath)
-			if size >= 0 {
-				lines = append(lines, fmt.Sprintf("  Instructions   %s (%d bytes)", shortPath(directory, discovery.AgentsPath), size))
-				lines = append(lines, preview...)
-			} else {
-				lines = append(lines, "  Instructions   "+shortPath(directory, discovery.AgentsPath))
-			}
+			path, _, _ := sizedPath(directory, discovery.AgentsPath)
+			lines = append(lines, "  Instructions   "+path)
 		}
 		if projectInstructions == 0 {
 			lines = append(lines, "  Instructions   none")
 		}
-		projectCount, globalCount := 0, 0
+		var projectSkills, globalSkills []core.Skill
 		for _, skill := range discovery.Skills {
 			if skill.Scope == "global" {
-				globalCount++
+				globalSkills = append(globalSkills, skill)
 			} else {
-				projectCount++
+				projectSkills = append(projectSkills, skill)
 			}
 		}
-		if projectCount > 0 {
-			lines = append(lines, fmt.Sprintf("  Skills         %d in %s", projectCount, shortPath(directory, discovery.SkillsPath)))
-		}
-		if globalCount > 0 {
-			lines = append(lines, fmt.Sprintf("  Global skills  %d in %s", globalCount, shortPath(directory, discovery.GlobalSkillsPath)))
-		}
+		lines = append(lines, skillLines(directory, "  Skills         ", discovery.SkillsPath, projectSkills)...)
+		lines = append(lines, skillLines(directory, "  Global skills  ", discovery.GlobalSkillsPath, globalSkills)...)
 		if !discovery.Git {
 			lines = append(lines, "  Not a git repository: uio undo still restores the files a run changes, except files over 10 MiB and folders such as node_modules.")
 		}
@@ -246,39 +234,53 @@ func countNestedGitRepositories(directory string) int {
 	return count
 }
 
-// previewInstructionsFile returns the byte size of path and up to five redacted preview lines from the start of the file, or -1 when path cannot be read.
-func previewInstructionsFile(path string) (int64, []string) {
+// maximumMeasuredFile is the largest file whose tokens are counted for the trust question. A larger one shows its size, so an oversized file cannot delay the question.
+const maximumMeasuredFile = 1 << 20
+
+// fileTokens estimates how much of the context the file at path costs once the model reads it. counted is false for a file that cannot be read or is too large to count, and size then holds the byte size when it is known.
+func fileTokens(path string) (count int64, size string, counted bool) {
 	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
-		return -1, nil
+	if err != nil || !info.Mode().IsRegular() {
+		return 0, "", false
 	}
-	file, err := os.Open(path)
+	if info.Size() > maximumMeasuredFile {
+		return 0, textutil.Size(info.Size()), false
+	}
+	content, err := os.ReadFile(path)
 	if err != nil {
-		return -1, nil
+		return 0, "", false
 	}
-	defer func() { _ = file.Close() }()
-	const maxRead = 4096
-	const maxPreviewLines = 5
-	const maxLineWidth = 100
-	data, err := io.ReadAll(io.LimitReader(file, maxRead))
-	if err != nil {
-		return info.Size(), nil
+	count = int64(tokens.Count(tokens.Generic, string(content)))
+	return count, output.EstimatedTokens(count), true
+}
+
+// sizedPath names a file relative to directory with its size, such as "AGENTS.md (~3.1k tokens)". It also returns the token count behind that size, and whether the tokens were counted.
+func sizedPath(directory, path string) (name string, count int64, counted bool) {
+	name = shortPath(directory, path)
+	count, size, counted := fileTokens(path)
+	if size != "" {
+		name += " (" + size + ")"
 	}
-	var preview []string
-	for _, rawLine := range strings.Split(string(data), "\n") {
-		cleaned := strings.TrimSpace(textutil.Redact(textutil.Clean(rawLine)))
-		if cleaned == "" {
-			continue
-		}
-		if runes := []rune(cleaned); len(runes) > maxLineWidth {
-			cleaned = string(runes[:maxLineWidth-3]) + "..."
-		}
-		preview = append(preview, "    | "+cleaned)
-		if len(preview) >= maxPreviewLines {
-			break
-		}
+	return name, count, counted
+}
+
+// skillLines lists the skills of one scope under a heading with their number and total tokens, each on its own line with its path and size. The heading has no total when a skill could not be counted, because the sum would be too low.
+func skillLines(directory, label, folder string, skills []core.Skill) []string {
+	if len(skills) == 0 {
+		return nil
 	}
-	return info.Size(), preview
+	heading := fmt.Sprintf("%s%d in %s", label, len(skills), shortPath(directory, folder))
+	lines, total, complete := []string{heading}, int64(0), true
+	for _, skill := range skills {
+		path, count, counted := sizedPath(directory, skill.Path)
+		lines = append(lines, "    "+path)
+		total += count
+		complete = complete && counted
+	}
+	if complete {
+		lines[0] += " (" + output.EstimatedTokens(total) + ")"
+	}
+	return lines
 }
 
 // shortPath writes path relative to directory when it lies inside it, and with ~ for the home folder otherwise, so the details stay on one line in most terminals.

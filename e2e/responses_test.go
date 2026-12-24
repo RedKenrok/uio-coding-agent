@@ -691,7 +691,7 @@ func TestBashModelTimeoutOverride(t *testing.T) {
 				if err := fixture.database().QueryRow(`SELECT json_extract(payload_json, '$.result.output') FROM events WHERE kind='tool_result'`).Scan(&output); err != nil {
 					t.Fatal(err)
 				}
-				if !strings.HasPrefix(output, "$ sleep 2; printf completed (exit 0, ") || !strings.HasSuffix(output, " s)\ncompleted\n") {
+				if !strings.HasPrefix(output, "$ sleep 2; printf completed (exit 0, ") || !strings.HasSuffix(output, "s)\ncompleted\n") {
 					t.Fatalf("tool output = %q", output)
 				}
 			}

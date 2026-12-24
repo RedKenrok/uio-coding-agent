@@ -91,7 +91,7 @@ func readyNotice(presentation *output.Presentation, started time.Time, settings 
 	ready := false
 	return func() {
 		if !ready && settings.Verbose() {
-			_ = presentation.Line(output.Metadata, fmt.Sprintf("uio: local preparation: %.3f ms (request ready)", float64(time.Since(started).Microseconds())/1000))
+			_ = presentation.Line(output.Metadata, fmt.Sprintf("uio: local preparation: %.3fms (request ready)", float64(time.Since(started).Microseconds())/1000))
 		}
 		ready = true
 	}
@@ -101,7 +101,7 @@ func readyNotice(presentation *output.Presentation, started time.Time, settings 
 func connectionNotice(presentation *output.Presentation, settings config.Settings) func(time.Duration) {
 	return func(elapsed time.Duration) {
 		if settings.Verbose() {
-			_ = presentation.Line(output.Metadata, fmt.Sprintf("uio: connection setup: %.3f ms", float64(elapsed.Microseconds())/1000))
+			_ = presentation.Line(output.Metadata, fmt.Sprintf("uio: connection setup: %.3fms", float64(elapsed.Microseconds())/1000))
 		}
 	}
 }

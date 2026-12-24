@@ -37,18 +37,18 @@ func blockRun(t *testing.T, stream support) string {
 // TestToolBlockPlain protects the redirected layout: only the "> " and "< " prefixes mark a call, with no padding lines and no color, so logs stay compact.
 func TestToolBlockPlain(t *testing.T) {
 	got := blockRun(t, support{})
-	want := "> go test ./...\n< exit 0 · 2 lines · 1.5 s\n> go test ./...\n< exit 2 · 2 lines · 1.5 s\n2 steps\n"
+	want := "> go test ./...\n< exit 0 (~6 tokens, 1.5s)\n> go test ./...\n< exit 2 (~6 tokens, 1.5s)\n2 steps\n"
 	if got != want {
 		t.Fatalf("%q", got)
 	}
 }
 
-// TestToolBlockTintSharesPadding protects the terminal layout: consecutive blocks share one tinted padding line, and a failed exit is shown in the error color.
+// TestToolBlockTintSharesPadding protects the terminal layout: an empty line sets the first block apart from the shell prompt, consecutive blocks share one tinted padding line, and a failed exit is shown in the error color.
 func TestToolBlockTintSharesPadding(t *testing.T) {
 	got := blockRun(t, support{supported: true, color: true, extended: true})
 	padding := "\x1b[48;5;254m\x1b[K\x1b[0m\n"
 	// Each block closes as soon as its result is shown, and the next block reuses that line, so two calls need three padding lines. The summary drops the uio prefix on a terminal.
-	if strings.Count(got, padding) != 3 || !strings.HasPrefix(got, padding) || !strings.Contains(got, padding+"\x1b[38;5;240m2 steps") {
+	if strings.Count(got, padding) != 3 || !strings.HasPrefix(got, "\n"+padding) || strings.Contains(got, padding+"\n") || !strings.Contains(got, padding+"\x1b[38;5;240m2 steps") {
 		t.Fatalf("%q", got)
 	}
 	if !strings.Contains(got, "\x1b[38;5;160m < exit 2") {
@@ -56,14 +56,22 @@ func TestToolBlockTintSharesPadding(t *testing.T) {
 	}
 }
 
-// TestResultSummaryUsesBytesForTruncatedOutput protects the size shown for a result whose stored output was cut: the byte total is right, a line count of the kept part would not be.
-func TestResultSummaryUsesBytesForTruncatedOutput(t *testing.T) {
-	result := core.Result{Status: core.ToolCompleted, Output: "head", Bytes: 3 << 20, DurationMS: 12}
-	if got := resultSummary(result, nil); got != "exit 0 · 3.0 MiB · 0.0 s" {
-		t.Fatal(got)
-	}
-	if got := resultSummary(core.Result{Status: core.ToolNotRun}, nil); got != "not run · no output · 0.0 s" {
-		t.Fatal(got)
+// TestResultSummary protects the line below a command: it estimates the tokens of the excerpt the model reads, not of the full output, adds those of images, and falls back to the byte total when only that was stored.
+func TestResultSummary(t *testing.T) {
+	image := core.Media{MediaType: "image/png", Width: 1000, Height: 1000}
+	for _, testCase := range []struct {
+		result core.Result
+		want   string
+	}{
+		{core.Result{Status: core.ToolCompleted, Output: strings.Repeat("full ", 1000), ModelOutput: "a", Bytes: 5000, DurationMS: 1200}, "exit 0 (~1 token, 1.2s)"},
+		{core.Result{Status: core.ToolCompleted, Output: "head", Bytes: 3 << 20, DurationMS: 12}, "exit 0 (3.0 MiB, 0.0s)"},
+		{core.Result{Status: core.ToolCompleted, ModelOutput: "a", Bytes: 1, Media: []core.Media{image}}, "exit 0 (" + EstimatedTokens(1+image.EstimatedTokens()) + ", 0.0s)"},
+		{core.Result{Status: core.ToolCompleted, ExitCode: 137, Signal: "SIGKILL"}, "exit 137, SIGKILL (no output, 0.0s)"},
+		{core.Result{Status: core.ToolNotRun}, "not run (no output, 0.0s)"},
+	} {
+		if got := resultSummary(testCase.result, nil); got != testCase.want {
+			t.Errorf("got %q, want %q", got, testCase.want)
+		}
 	}
 }
 
@@ -112,7 +120,7 @@ func TestCommandListShowsResultsInFinishOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "> [1/3] sleep 2; echo a\n> [2/3] false\n> [3/3] echo c\n< [3/3] exit 0 · no output · 0.1 s\n< [1/3] exit 0 · no output · 0.1 s\n< [2/3] exit 1 · no output · 0.1 s\n"
+	want := "> [1/3] sleep 2; echo a\n> [2/3] false\n> [3/3] echo c\n< [3/3] exit 0 (no output, 0.1s)\n< [1/3] exit 0 (no output, 0.1s)\n< [2/3] exit 1 (no output, 0.1s)\n"
 	if string(written) != want {
 		t.Fatalf("%q", written)
 	}

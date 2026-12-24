@@ -12,7 +12,7 @@ func TestSizeAndDuration(t *testing.T) {
 			t.Errorf("Size(%d) = %q, want %q", bytes, got, want)
 		}
 	}
-	if got := Duration(4200 * time.Millisecond); got != "4.2 s" {
+	if got := Duration(4200 * time.Millisecond); got != "4.2s" {
 		t.Error(got)
 	}
 }

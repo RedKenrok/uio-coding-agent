@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/models"
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
 	"github.com/RedKenrok/uio-coding-agent/internal/procinfo"
@@ -67,8 +68,8 @@ func TestTrustQuestionNamesLoosenedSandbox(t *testing.T) {
 	}
 }
 
-// TestTrustDetailsWarnsNonProjectAndPreviewsAgents protects Plan 2 items 2 and 3: trusting a parent folder holding multiple Git repos warns with the count (while a Git root does not), and project AGENTS.md shows its byte size and redacted first lines (while a repo without AGENTS.md shows none).
-func TestTrustDetailsWarnsNonProjectAndPreviewsAgents(t *testing.T) {
+// TestTrustDetailsWarnsNonProjectAndListsFiles protects what the trust question names: trusting a parent folder holding multiple Git repos warns with the count (while a Git root does not), AGENTS.md shows its size but none of its text, and every skill shows its path and size but no description, below a heading with their total.
+func TestTrustDetailsWarnsNonProjectAndListsFiles(t *testing.T) {
 	parent := t.TempDir()
 	repoOne := filepath.Join(parent, "repo-one")
 	repoTwo := filepath.Join(parent, "repo-two")
@@ -85,28 +86,53 @@ func TestTrustDetailsWarnsNonProjectAndPreviewsAgents(t *testing.T) {
 		t.Fatalf("expected Instructions none without AGENTS.md:\n%s", parentDetails)
 	}
 
-	// A repository root with AGENTS.md shows no non-project warning and previews AGENTS.md size and redacted first lines.
+	// A repository root with AGENTS.md and skills shows no non-project warning.
 	agentsPath := filepath.Join(repoOne, "AGENTS.md")
 	agentsBody := "# Repo rules\nRun make test.\nAuthorization: Bearer supersecretvalue123\n"
 	if err := os.WriteFile(agentsPath, []byte(agentsBody), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	repoDetails := strings.Join(trustDetails(trustRequest{
+	skillsPath := filepath.Join(repoOne, ".agents", "skills")
+	var skills []core.Skill
+	// The generic estimate counts "a" as one token, so the expected sizes are exact.
+	for _, name := range []string{"deploy", "review"} {
+		path := filepath.Join(skillsPath, name, "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("a"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		skills = append(skills, core.Skill{Name: name, Scope: "project", Path: path, Description: "Describes the skill."})
+	}
+	request := trustRequest{
 		Directory: repoOne,
 		Discovery: &session.Context{
 			Git:              true,
 			AgentsPath:       agentsPath,
 			InstructionFiles: []session.InstructionFile{{Path: agentsPath, Scope: "project"}},
+			SkillsPath:       skillsPath,
+			Skills:           skills,
 		},
 		Sandboxed: true,
-	}), "\n")
+	}
+	repoDetails := strings.Join(trustDetails(request), "\n")
 	if strings.Contains(repoDetails, "not a Git repository root") {
 		t.Fatalf("Git root must not show non-project warning:\n%s", repoDetails)
 	}
-	if !strings.Contains(repoDetails, "AGENTS.md (") || !strings.Contains(repoDetails, "# Repo rules") || !strings.Contains(repoDetails, "Run make test.") {
-		t.Fatalf("expected AGENTS.md size and first lines:\n%s", repoDetails)
+	if !strings.Contains(repoDetails, "AGENTS.md (~") || strings.Contains(repoDetails, "Repo rules") {
+		t.Fatalf("expected the size of AGENTS.md without its text:\n%s", repoDetails)
 	}
-	if strings.Contains(repoDetails, "supersecretvalue123") || !strings.Contains(repoDetails, "[redacted]") {
-		t.Fatalf("expected secret token redacted in AGENTS.md preview:\n%s", repoDetails)
+	want := "  Skills         2 in .agents/skills (~2 tokens)\n    .agents/skills/deploy/SKILL.md (~1 token)\n    .agents/skills/review/SKILL.md (~1 token)\n"
+	if !strings.Contains(repoDetails, want) || strings.Contains(repoDetails, "Describes the skill") {
+		t.Fatalf("expected the skills with their sizes and total:\n%s", repoDetails)
+	}
+
+	// A total that misses a skill would be too low, so an unreadable skill leaves it out.
+	if err := os.Remove(skills[1].Path); err != nil {
+		t.Fatal(err)
+	}
+	if repoDetails = strings.Join(trustDetails(request), "\n"); !strings.Contains(repoDetails, "  Skills         2 in .agents/skills\n") {
+		t.Fatalf("expected no total with an unreadable skill:\n%s", repoDetails)
 	}
 }

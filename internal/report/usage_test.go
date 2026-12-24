@@ -94,11 +94,11 @@ func TestRequestUsageReportsCacheShareAndKeepsUnknowns(t *testing.T) {
 	}
 	lines := strings.Split(strings.TrimSpace(string(printed)), "\n")
 	want := []string{
-		"Turn   Step  Input  Cache read         Cache write          Read share  Output  Reasoning  Time   tok/s    Cost                      Miss reason",
-		"1      1     1,000  0                  900                  0.0%        5       unknown    1.2 s  5.0      $0.500000                 first",
-		"1      2     1,200  900                300                  75.0%       5       unknown    0.5 s  unknown  $0.500000",
-		"2      1     2,000  unknown            unknown              unknown     5       unknown    1.0 s  unknown  unknown                   unknown",
-		"Total        4,200  900 (+ 1 unknown)  1,200 (+ 1 unknown)  unknown     15      unknown    2.7 s           $1.000000 (+ 1 unpriced)",
+		"Turn   Step  Input  Cache read         Cache write          Read share  Output  Reasoning  Time  tok/s    Cost                      Miss reason",
+		"1      1     1,000  0                  900                  0.0%        5       unknown    1.2s  5.0      $0.500000                 first",
+		"1      2     1,200  900                300                  75.0%       5       unknown    0.5s  unknown  $0.500000",
+		"2      1     2,000  unknown            unknown              unknown     5       unknown    1.0s  unknown  unknown                   unknown",
+		"Total        4,200  900 (+ 1 unknown)  1,200 (+ 1 unknown)  unknown     15      unknown    2.7s           $1.000000 (+ 1 unpriced)",
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("%q", lines)

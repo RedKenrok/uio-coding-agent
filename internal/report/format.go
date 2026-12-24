@@ -27,27 +27,27 @@ func Ago(unixMilliseconds int64, now time.Time) string {
 	case elapsed < time.Minute:
 		return "just now"
 	case elapsed < time.Hour:
-		return fmt.Sprintf("%d min ago", int(elapsed.Minutes()))
+		return fmt.Sprintf("%dm ago", int(elapsed.Minutes()))
 	case elapsed < 24*time.Hour:
-		return fmt.Sprintf("%d h ago", int(elapsed.Hours()))
+		return fmt.Sprintf("%dh ago", int(elapsed.Hours()))
 	case elapsed < 30*24*time.Hour:
 		days := int(elapsed.Hours() / 24)
 		if days == 1 {
 			return "yesterday"
 		}
-		return fmt.Sprintf("%d days ago", days)
+		return fmt.Sprintf("%dd ago", days)
 	}
 	return time.UnixMilli(unixMilliseconds).Format("2006-01-02")
 }
 
-// CompactCount writes large counts as 1.05M or 262K, so columns stay narrow. Millions keep two decimals because context windows such as 1,050,000 differ only there.
+// CompactCount writes large counts as 1.05M or 262k, so columns stay narrow. Millions keep two decimals because context windows such as 1,050,000 differ only there.
 func CompactCount(count int64) string {
 	switch {
 	case count >= 1_000_000:
 		text := strings.TrimRight(fmt.Sprintf("%.2f", float64(count)/1_000_000), "0")
 		return strings.TrimSuffix(text, ".") + "M"
 	case count >= 1_000:
-		return fmt.Sprintf("%dK", (count+500)/1_000)
+		return fmt.Sprintf("%dk", (count+500)/1_000)
 	}
 	return fmt.Sprint(count)
 }

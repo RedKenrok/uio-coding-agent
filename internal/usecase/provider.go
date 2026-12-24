@@ -69,9 +69,9 @@ func newProvider(dependencies Dependencies, catalog models.Catalog, run core.Run
 	}
 	if presentation := dependencies.Presentation; presentation != nil {
 		options.Retrying = func(reason string, delay time.Duration, next, total int) {
-			// Whole seconds, rounded up, because a wait shown as 0 s would look like no wait at all.
+			// Whole seconds, rounded up, because a wait shown as 0s would look like no wait at all.
 			seconds := int((delay + time.Second - 1) / time.Second)
-			_ = presentation.Line(output.Warning, fmt.Sprintf("uio: %s; retrying in %d s (attempt %d of %d)", reason, seconds, next, total))
+			_ = presentation.Line(output.Warning, fmt.Sprintf("uio: %s; retrying in %ds (attempt %d of %d)", reason, seconds, next, total))
 		}
 	}
 	options.ReadsImages, options.ReadsDocuments = capability.ImageInput == "supported", capability.PDFInput == "supported"

@@ -793,12 +793,8 @@ func measureCase(binaries []binaryInfo, protocol, caseName string, turns, warmup
 						row.ChildRSS = &rss
 					}
 				}
-				// Diagnostic lines lose their "uio: " prefix in the presentation layer, so the line is matched with or without it.
-				if text, ok := strings.CutPrefix(strings.TrimPrefix(line, "uio: "), "local preparation: "); ok {
-					value, err := strconv.ParseFloat(strings.Fields(text)[0], 64)
-					if err == nil {
-						row.Preparation = &value
-					}
+				if value, ok := preparationTime(line); ok {
+					row.Preparation = &value
 				}
 				if text, ok := strings.CutPrefix(line, "uio: transport trace: "); ok {
 					if err = json.Unmarshal([]byte(text), &row.Trace); err != nil {

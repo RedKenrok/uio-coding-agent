@@ -428,7 +428,7 @@ func (runner *checkRunner) runOne(ctx context.Context, run core.Run, item checkC
 	case err != nil:
 		return nil, err
 	case result.Status == core.ToolTimedOut:
-		failure.Outcome = fmt.Sprintf("was stopped after %d s", item.timeout)
+		failure.Outcome = fmt.Sprintf("was stopped after %ds", item.timeout)
 		failure.Output = stopped("The " + kind + " took longer than " + setting + " allows.")
 	case result.Status == core.ToolOutputLimit:
 		failure.Outcome = "was stopped because it printed too much output"

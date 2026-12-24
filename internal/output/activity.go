@@ -518,7 +518,7 @@ func (presentation *Presentation) ToolFinished(finished core.Finished, err error
 			summary = fmt.Sprintf("< [%d/%d] %s", command.Index+1, command.Count, resultSummary(result, err))
 		}
 		if level == "verbose" {
-			summary += " · call " + presentation.activity.preview(shortID(command.Call.ID))
+			summary += ", call " + presentation.activity.preview(shortID(command.Call.ID))
 		}
 		presentation.blockLine(role, summary)
 		if level == "verbose" {

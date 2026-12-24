@@ -146,7 +146,7 @@ func (delivery Delivery) Event(providerID string) ToolResultEvent {
 	return ToolResultEvent{CallID: delivery.Call.ID, ProviderID: providerID, Result: result, Commands: commands}
 }
 
-// commandOutcome is the parenthesized outcome after a label, such as "(exit 1, 4.2 s)" or "(exit 137, killed by SIGKILL, 0.3 s)".
+// commandOutcome is the parenthesized outcome after a label, such as "(exit 1, 4.2s)" or "(exit 137, killed by SIGKILL, 0.3s)".
 func commandOutcome(result Result) string {
 	seconds := textutil.Duration(time.Duration(result.DurationMS) * time.Millisecond)
 	switch result.Status {

@@ -139,7 +139,7 @@ func TestHookTimeoutEndsRun(t *testing.T) {
 	if decoded.Status != "stopped" || decoded.Cause != "hook.failed" || len(decoded.Hooks) != 1 || decoded.Hooks[0].Hook != "after_edit" || decoded.Hooks[0].Status != "failed" || decoded.Hooks[0].ExitCode != nil {
 		t.Error("the run must stop with hook.failed and report the hook:", stdout)
 	}
-	if !strings.Contains(stderr, `the after_edit hook "sleep 5" still was stopped after 1 s`) {
+	if !strings.Contains(stderr, `the after_edit hook "sleep 5" still was stopped after 1s`) {
 		t.Error("the error must name the hook:", stderr)
 	}
 	if _, stderr = fixture.runReal(2, "retry", "--trust"); !strings.Contains(stderr, "hooks") {
