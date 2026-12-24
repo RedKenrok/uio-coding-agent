@@ -181,7 +181,7 @@ func TestOIUDiscoveryEndToEnd(t *testing.T) {
 		t.Fatalf("expected doctor to report missing oiu discovery file:\n%s", doctorMissing)
 	}
 	modelsMissing, modelsMissingErr := runWithHome(missingFixture, missingHome, nil, 0, "models")
-	if strings.Contains(modelsMissing, "oiu/") || strings.Contains(modelsMissingErr, "oiu:") {
+	if strings.Contains(modelsMissing, "oiu/") || modelsMissingErr != "" {
 		t.Fatalf("missing oiu file should not cause error or list oiu:\nstdout: %s\nstderr: %s", modelsMissing, modelsMissingErr)
 	}
 
@@ -203,7 +203,7 @@ func TestOIUDiscoveryEndToEnd(t *testing.T) {
 
 	fixture := setup(t)
 	doctorOut, _ := runWithHome(fixture, home, nil, 0, "doctor")
-	if !strings.Contains(doctorOut, "oiu: found (unix://"+socketPath) {
+	if !strings.Contains(doctorOut, "  oiu: found\n") {
 		t.Fatalf("doctor did not report discovered oiu socket:\n%s", doctorOut)
 	}
 
@@ -233,6 +233,19 @@ func TestOIUDiscoveryEndToEnd(t *testing.T) {
 	doctorCloud, _ := runWithHome(fixture, home, []string{"ANTHROPIC_API_KEY=sk-ant-demo"}, 0, "doctor")
 	if !strings.Contains(doctorCloud, "Model: anthropic/claude-sonnet-5-6") {
 		t.Fatalf("expected cloud key to take precedence over oiu:\n%s", doctorCloud)
+	}
+
+	// A server that does not run gets a short line in the listing of every provider, and the reason when it is named.
+	offlineJSON, _ := json.Marshal(map[string]any{"version": 1, "socket": filepath.Join(home, "gone.sock")})
+	if err := os.WriteFile(discoveryFile, offlineJSON, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	offlineFixture := setup(t)
+	if _, offlineErr := runWithHome(offlineFixture, home, nil, 0, "models"); offlineErr != "oiu is offline\n" {
+		t.Fatalf("unexpected note about an offline oiu: %q", offlineErr)
+	}
+	if _, offlineErr := runWithHome(offlineFixture, home, nil, 0, "models", "oiu"); !strings.Contains(offlineErr, "oiu has no saved model list: cannot connect to the socket ") {
+		t.Fatalf("a named offline provider must give the reason: %q", offlineErr)
 	}
 
 	// 3. Unknown discovery file version is refused with a message naming the version.

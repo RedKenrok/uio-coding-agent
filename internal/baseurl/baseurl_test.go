@@ -62,7 +62,7 @@ func TestSocketClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	client := address.Client(&http.Client{})
-	if _, err = client.Get(address.Base + "/models"); err == nil || !strings.Contains(address.Explain(err).Error(), "cannot connect to the socket "+socket+": no such file; is the server running?") {
+	if _, err = client.Get(address.Base + "/models"); err == nil || !errors.Is(address.Explain(err), ErrOffline) || !strings.Contains(address.Explain(err).Error(), "cannot connect to the socket "+socket+": no such file; is the server running?") {
 		t.Fatal(err)
 	}
 	listener, err := net.Listen("unix", socket)

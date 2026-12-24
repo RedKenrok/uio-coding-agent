@@ -748,20 +748,17 @@ func credentialsSection(report Report) string {
 	return "Credentials:\n  " + strings.Join(lines, "\n  ") + "\n"
 }
 
-// oiuCredentialLine describes whether oiu's discovery file was found and which endpoint uio would use.
+// oiuCredentialLine says whether uio found oiu. The JSON form holds the endpoint and the path of the discovery file, and a Problem line gives the reason for an invalid file.
 func oiuCredentialLine(info doctorOIU) string {
 	switch {
 	case info.Error != nil && info.Endpoint == nil:
-		return fmt.Sprintf("oiu: invalid (%s)", *info.Error)
-	case info.Found && info.Endpoint != nil:
-		return fmt.Sprintf("oiu: found (%s; %s)", *info.Endpoint, info.Path)
+		return "oiu: invalid"
+	case info.Found && info.Error == nil:
+		return "oiu: found"
 	case info.Endpoint != nil:
-		return fmt.Sprintf("oiu: configured (%s)", *info.Endpoint)
-	case info.Path != "":
-		return fmt.Sprintf("oiu: not found (%s)", info.Path)
-	default:
-		return "oiu: not found"
+		return "oiu: configured"
 	}
+	return "oiu: not found"
 }
 
 // projectLine describes the project directory doctor found, and whether it has an instructions file.
