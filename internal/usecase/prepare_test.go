@@ -57,7 +57,7 @@ func TestOutputCeilingAgreesAcrossCommands(t *testing.T) {
 		{"openai/gpt-6-sol", 0, 32768},
 		{"openai/gpt-6-sol", 1000, 1000},
 		{"openai/gpt-6-sol", 500000, 128000},
-		{"openai/unlisted", 8192, 4096},
+		{"openai/unlisted", 0, 16384},
 		{"chatgpt/gpt-6-sol", 1000, 128000},
 		{models.FakeModel, 1234, 1234},
 	} {

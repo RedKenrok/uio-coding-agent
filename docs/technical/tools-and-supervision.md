@@ -154,7 +154,7 @@ How the check works:
 
 Actual usage can exceed the estimate, for example after a prompt cache miss. So this limit is an operational ceiling, not exact billing.
 
-**Size estimates.** A model's capability record supplies its context window, its maximum output and, when available, a better estimator. Without a better estimator, `uio` estimates 1 token per 4 bytes plus a 20% margin. It uses a configured or conservative default window. So local and OpenRouter models work without extra configuration.
+**Size estimates.** A model's capability record supplies its context window, its maximum output and, when available, a better estimator. Without a better estimator, `uio` estimates 1 token per 4 bytes plus a 20% margin. It uses a configured window, or one assumed for the service. So local and OpenRouter models work without extra configuration.
 
 Each command's result records the exit code, the merged output, byte counts, truncation, duration and whether the command was killed. The model sees at most `tools.output_tokens` tokens of each command's output (default 8192). A label line comes first. It holds the command's position, the first line of the command cut to about 60 characters, the exit status and the duration. The labelled excerpts of a delivery are stored as its `model_output`. Longer output keeps a quarter of the token budget from the start and three quarters from the end. The two parts are joined by `[N bytes omitted, about T tokens]`.
 

@@ -102,13 +102,17 @@ type scriptedCompactor struct {
 	after    int64
 	commits  int
 	requests int
+	// first marks a history that holds only the first user message.
+	first bool
 	// turns and received keep what each commit was given.
 	turns    []Turn
 	received []Compaction
 }
 
-// Reserve reports a small summary instruction size.
-func (compactor *scriptedCompactor) Reserve(context.Context, Run) (int64, error) { return 100, nil }
+// Reserve reports a small summary instruction size, and an earlier history unless the script marks the first message.
+func (compactor *scriptedCompactor) Reserve(context.Context, Run) (int64, bool, error) {
+	return 100, !compactor.first, nil
+}
 
 // Request asks for a summary of the whole history and counts the request.
 func (compactor *scriptedCompactor) Request(_ context.Context, _ Run, segments []Segment, estimate, _ int64) (SummaryRequest, error) {
@@ -140,6 +144,34 @@ func (provider *summaryProvider) Next(context.Context, Request, func(string)) (T
 // compactLoop builds a loop over a 100000 token window that compacts with the given doubles.
 func compactLoop(compactor *scriptedCompactor, store *compactStore) Loop {
 	return Loop{Store: store, Provider: &cacheMissProvider{}, SummaryProvider: &summaryProvider{}, Tool: budgetTool{}, Window: 100000, Limits: LoopLimits{MaxOutput: 1000}, Compactor: compactor, Pause: func(context.Context, string) error { return nil }}
+}
+
+// TestFirstMessageThatFitsIsNotCompacted protects a fresh conversation: its first message is sent as it is when only the room for a summary request is missing. The same request with an earlier history compacts, and so does a first message that does not fit.
+func TestFirstMessageThatFitsIsNotCompacted(t *testing.T) {
+	// 85,000 tokens leave room for the output ceiling and the tool headroom, but not for a summary.
+	const fits, tooLarge = 85000, 90000
+	for _, testCase := range []struct {
+		name     string
+		first    bool
+		estimate int64
+		want     int
+	}{
+		{"first message that fits", true, fits, 0},
+		{"earlier history", false, fits, 1},
+		{"first message that does not fit", true, tooLarge, 1},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			compactor := &scriptedCompactor{first: testCase.first, after: 1000}
+			loop := compactLoop(compactor, &compactStore{})
+			state := &runState{run: Run{Tools: true}, late: newLate(), density: loop.Density}
+			if _, _, _, err := loop.fit(context.Background(), state, []Segment{{}}, 0, testCase.estimate); err != nil {
+				t.Fatal(err)
+			}
+			if compactor.commits != testCase.want {
+				t.Fatal("compactions", compactor.commits)
+			}
+		})
+	}
 }
 
 // TestCompactionWithoutProgressStops protects against compacting before every step: the projection never shrinks in this script, so a compaction that frees nothing stops the run.

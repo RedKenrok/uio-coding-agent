@@ -22,7 +22,7 @@ A summary is written by the model and can lose fine detail from old tool output.
 
 ## Provider compaction
 
-Models whose record sets `compaction = "native"` (such as `openai/gpt-6-sol`, `openai/gpt-6.1-sol`, `anthropic/claude-sonnet-5-6` and `anthropic/claude-opus-5-6`) ask the provider for a native compaction block in one request instead of writing uio's own summary ([settings reference](reference/settings.md#additional-setting-leaves)):
+Models whose record sets `compaction = "native"` (the built-in `openai` and `anthropic` records) ask the provider for a native compaction block in one request instead of writing uio's own summary ([settings reference](reference/settings.md#additional-setting-leaves)):
 
 - **Anthropic** returns a readable signed summary.
 - **OpenAI** returns an encrypted item usable only by that model; switching to another model first runs one extra `switch` compaction to produce a readable summary.
@@ -30,7 +30,7 @@ Models whose record sets `compaction = "native"` (such as `openai/gpt-6-sol`, `o
 
 ## When it happens
 
-uio compacts automatically when estimated input passes 80% of the active window, or when the next step and summary would not both fit, or once on a provider "too long" error. The active window is the smaller of the model's context window and `limits.max_context_tokens` (272,000 by default; Claude Haiku 5.5 caps at 100,000 via `long_context_cap`):
+uio compacts automatically when estimated input passes 80% of the active window, or when the next step and summary would not both fit, or once on a provider "too long" error. The first message of a conversation is sent as it is when it fits, because there is no history to summarise yet. When uio does not know the model's window, the notice marks it as `assumed` ([assumed windows](providers-models.md)). The active window is the smaller of the model's context window and `limits.max_context_tokens` (272,000 by default; Claude Haiku 5.5 caps at 100,000 via `long_context_cap`):
 
 ```sh
 uio settings set limits.max_context_tokens 1050000

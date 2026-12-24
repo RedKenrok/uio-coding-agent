@@ -110,7 +110,7 @@ func CheckChoices(loaded config.Loaded) error {
 	return catalog.ValidateChoices()
 }
 
-// EvidenceFor says where the record of model came from. A model without a record is a conservative fallback.
+// EvidenceFor says where the record of model came from. A model without a record gets the limits assumed for its service.
 func (catalog Catalog) EvidenceFor(model string) Evidence {
 	if evidence, ok := catalog.evidence[model]; ok {
 		return evidence

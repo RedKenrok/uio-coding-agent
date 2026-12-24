@@ -184,7 +184,7 @@ func damageCache(t *testing.T, folder string, source listing.Source) {
 	}
 }
 
-// TestLoadLeavesOutDamagedCache protects the fallback for an unreadable cache: a listing that cannot be read is left out as a whole with a warning, so every model of that provider falls back to embedded and conservative records instead of failing the run.
+// TestLoadLeavesOutDamagedCache protects the fallback for an unreadable cache: a listing that cannot be read is left out as a whole with a warning, so every model of that provider falls back to embedded records and assumed limits instead of failing the run.
 func TestLoadLeavesOutDamagedCache(t *testing.T) {
 	generation := routedGeneration(time.Now().UTC())
 	path := withoutAssertions(t, writeRouted(t, generation, CatalogValidation()))
@@ -193,7 +193,7 @@ func TestLoadLeavesOutDamagedCache(t *testing.T) {
 	if len(catalog.Warnings) != 1 || !strings.Contains(catalog.Warnings[0], "openrouter unavailable") || catalog.generation.Providers["openrouter"] != nil {
 		t.Fatal(catalog.Warnings)
 	}
-	if _, record, err := catalog.Resolve("openrouter/vendor/new", ""); err != nil || record.Context != 32768 {
+	if _, record, err := catalog.Resolve("openrouter/vendor/new", ""); err != nil || record.Context != 65536 {
 		t.Fatal(record, err)
 	}
 	if record := catalog.Models["openrouter/openai/gpt-6-sol"]; *record.InputPrice != 2 {
@@ -215,9 +215,9 @@ func TestLoadLeavesOutDamagedCache(t *testing.T) {
 // TestCatalogValidationKeySelectsWholeValidation protects the choice between validation in full and on demand: a cache validated under other rules or embedded records is validated in full while loading, so one invalid record refuses all of it; under this build's rules an invalid record that slipped past refresh is refused when it is used.
 func TestCatalogValidationKeySelectsWholeValidation(t *testing.T) {
 	generation := routedGeneration(time.Now().UTC())
-	generation.Models = append(generation.Models, listing.Model{ID: "vendor/too-long", Fields: map[string]json.RawMessage{"max_output_tokens": raw(`50000`)}})
+	generation.Models = append(generation.Models, listing.Model{ID: "vendor/too-long", Fields: map[string]json.RawMessage{"max_output_tokens": raw(`100000`)}})
 	if err := ValidateProviderData(generation); err == nil {
-		t.Fatal("refresh would accept an output beyond the conservative context")
+		t.Fatal("refresh would accept an output beyond the assumed context")
 	}
 	current := load(t, withoutAssertions(t, writeRouted(t, generation, CatalogValidation())))
 	if len(current.Warnings) != 0 {
@@ -231,7 +231,7 @@ func TestCatalogValidationKeySelectsWholeValidation(t *testing.T) {
 		t.Fatal(other.Warnings)
 	}
 	for _, name := range []string{"openrouter/vendor/too-long", "openrouter/vendor/new"} {
-		if _, record, err := other.Resolve(name, ""); err != nil || record.Context != 32768 || record.Output != 4096 {
+		if _, record, err := other.Resolve(name, ""); err != nil || record.Context != 65536 || record.Output != 4096 {
 			t.Fatal(name, record, err)
 		}
 	}

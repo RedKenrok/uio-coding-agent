@@ -66,6 +66,8 @@ The loop compacts when either of these holds:
    - The next step's reserve is the output ceiling plus the tool headroom. The tool headroom is `min(32768, window/8)` with tool access.
    - The summary reserve is the summary ceiling, 4,096 bytes of renderer allowance and the tokens of the summary instructions. The summary ceiling is 8,192 tokens, but never more than a quarter of the window (`core.SummaryOutputFor`). So a model with a window of 8,000 tokens still has room to answer a short prompt.
 
+A first message is the exception. When the history holds only one user message, and the estimate plus the next step's reserve fits the window, the request is sent without a compaction. A compaction repeats the latest message verbatim, so it could not free any room.
+
 Rendering the instructions reads the whole history. So `Compactor.Reserve` is called only when the request comes within a quarter window of the limit.
 
 The transport or the provider can report `LimitContext` before any visible text. Then `Loop.failed` compacts with cause `overflow` and retries the step once, like the reasoning retry.

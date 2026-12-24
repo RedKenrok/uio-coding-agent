@@ -12,4 +12,8 @@ func TestCompactionNotice(t *testing.T) {
 	if got != "uio: context 81% of 272k; compacted (summary 3.1k tokens, kept the last 2 steps)" {
 		t.Fatal(got)
 	}
+	got = compactionNotice(core.Compaction{EstimateBefore: 53740, Window: 65536, WindowAssumed: true, SummaryTokens: 900, KeptSteps: 1})
+	if got != "uio: context 82% of 66k (assumed; set the model's context_window if it differs); compacted (summary 900 tokens, kept the last step)" {
+		t.Fatal(got)
+	}
 }

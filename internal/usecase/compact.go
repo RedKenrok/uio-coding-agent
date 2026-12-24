@@ -116,7 +116,7 @@ func compactNow(ctx context.Context, dependencies Dependencies, heldLease *lease
 // automaticCompaction lets loop compact the run's history when its context window fills. It returns the notices that report each compaction, which the caller makes part of the loop's observer.
 func automaticCompaction(dependencies Dependencies, loop *core.Loop, run core.Run, prepared preparedRun) *compactionNotices {
 	plan := prepared.plan
-	loop.Window = plan.Capability.Context
+	loop.Window, loop.WindowAssumed = plan.Capability.Context, plan.WindowAssumed
 	loop.Compactor = compaction.NewCompactor(dependencies.Store, run, plan.Capability.Context, loop.Density)
 	// A summary runs no tools, so its request keeps no room for tool output, and it needs no more output than a summary may take.
 	summarySettings := dependencies.Catalog

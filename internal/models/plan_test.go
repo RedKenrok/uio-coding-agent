@@ -9,7 +9,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 )
 
-// TestPlanOutputCeiling protects the output token ceiling of a plan: the configured limit bounds it, the model's own output limit caps it, an unknown model gets the conservative fallback, and the subscription endpoint always reserves its full ceiling.
+// TestPlanOutputCeiling protects the output token ceiling of a plan: the configured limit bounds it, the model's own output limit caps it, an unknown model gets the ceiling assumed for its service, and the subscription endpoint always reserves its full ceiling.
 func TestPlanOutputCeiling(t *testing.T) {
 	for _, test := range []struct {
 		name, model string
@@ -19,7 +19,7 @@ func TestPlanOutputCeiling(t *testing.T) {
 		{name: "default", model: "openai/gpt-6-sol", want: 32768, protocol: core.ProtocolResponses},
 		{name: "configured lower than capability", model: "openai/gpt-6-sol", limit: 1000, want: 1000, protocol: core.ProtocolResponses},
 		{name: "configured higher than capability", model: "openai/gpt-6-sol", limit: 500000, want: 128000, protocol: core.ProtocolResponses},
-		{name: "unknown capability", model: "openai/unlisted", limit: 8192, want: 4096, protocol: core.ProtocolResponses},
+		{name: "unknown capability", model: "openai/unlisted", want: 16384, protocol: core.ProtocolResponses},
 		{name: "codex", model: "chatgpt/gpt-6-sol", limit: 1000, want: 128000, protocol: core.ProtocolResponses},
 		{name: "fake", model: FakeModel, limit: 1234, want: 1234, protocol: core.ProtocolChat},
 	} {

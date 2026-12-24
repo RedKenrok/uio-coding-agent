@@ -36,6 +36,8 @@ type Loop struct {
 	Interrupted func(started bool) Result
 	// Window is the model's context window in tokens; zero disables compaction.
 	Window int64
+	// WindowAssumed says that nothing states the model's window, for the notice of a compaction.
+	WindowAssumed bool
 	// Density estimates the tokens of request bytes for the model's tokenizer. LearnDensity updates it after completed requests with reported input tokens for models without a known tokenizer.
 	Density      Density
 	LearnDensity bool

@@ -194,7 +194,7 @@ func overlayGeneration(base *baseCatalog, generation listing.Generation, stale b
 	return validateRecords(overlay.settings, overlay.settings.Models)
 }
 
-// overlayer applies downloaded fields of one generation to embedded or conservative records. It caches the canonical field envelope of each seed, because a large catalog would otherwise encode the same seed record once per model.
+// overlayer applies downloaded fields of one generation to embedded or assumed records. It caches the canonical field envelope of each seed, because a large catalog would otherwise encode the same seed record once per model.
 type overlayer struct {
 	settings  config.Settings
 	templates map[string]map[string]json.RawMessage
@@ -220,7 +220,7 @@ func (overlay *overlayer) validate(name string, record config.Capability) error 
 	return validateRecords(overlay.settings, map[string]config.Capability{name: record})
 }
 
-// record lays the downloaded fields of one model over its embedded record, or over conservative limits when no embedded record describes the same endpoint, and returns the record with evidence naming the source of every field.
+// record lays the downloaded fields of one model over its embedded record, or over the limits assumed for its service when no embedded record describes the same endpoint, and returns the record with evidence naming the source of every field.
 func (overlay *overlayer) record(base baseCatalog, model listing.Model) (string, config.Capability, Evidence, error) {
 	name := overlay.source.Provider + "/" + model.ID
 	record, embedded := base.Models[name]
@@ -232,7 +232,7 @@ func (overlay *overlayer) record(base baseCatalog, model listing.Model) (string,
 		}
 	}
 	if !embedded {
-		record = config.Capability{Context: 32768, Output: 4096}
+		record = assumedLimits(config.Endpoint{URL: overlay.source.URL})
 	}
 	seed := ""
 	if embedded {

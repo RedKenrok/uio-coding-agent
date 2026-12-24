@@ -9,7 +9,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
 )
 
-// Resolve completes a model name with the configured provider and returns its capability record. A model without a record gets conservative limits, and an effort is only accepted when the record lists it.
+// Resolve completes a model name with the configured provider and returns its capability record. A model without a record gets the limits assumed for its service, and an effort is only accepted when the record lists it.
 func (catalog Catalog) Resolve(model, effort string) (string, config.Capability, error) {
 	if model == FakeModel {
 		if effort != "" && !slices.Contains(fakeCapability.Efforts, effort) {
@@ -45,7 +45,7 @@ func (catalog Catalog) Resolve(model, effort string) (string, config.Capability,
 		return "", config.Capability{}, err
 	}
 	if !verified {
-		capability = config.Capability{Context: 32768, Output: 4096}
+		capability = assumedLimits(catalog.Providers[prefix])
 	}
 	if capability.Context <= 0 || capability.Output <= 0 {
 		return "", capability, fmt.Errorf("invalid capability record for %s", model)

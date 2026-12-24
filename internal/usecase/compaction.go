@@ -20,6 +20,10 @@ func compactionNotice(compaction core.Compaction) string {
 	fill := "context"
 	if compaction.Window > 0 {
 		fill = fmt.Sprintf("context %d%% of %s", compaction.EstimateBefore*100/compaction.Window, output.CompactTokens(compaction.Window))
+		if compaction.WindowAssumed {
+			// The user can only correct a wrong assumption when the notice names it.
+			fill += " (assumed; set the model's context_window if it differs)"
+		}
 	}
 	if compaction.Cause == core.CompactSwitchCause {
 		// The context fill is not why this compaction ran, so the notice names the reason the user can act on instead.
