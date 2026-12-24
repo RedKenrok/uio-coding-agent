@@ -84,7 +84,7 @@ Sandbox: on, network off
 Cleanup: from 2027-01-23 19:37 (kept: attached to a running shell)
 ```
 
-- **Context** estimates the input of the next request against the active window. uio [compacts](compaction.md) at 80%, or earlier when the next step would not fit.
+- **Context** estimates the input of the next request against the active window. uio [compacts](compaction.md) before the window is full.
 - **Tokens** and the cost cover the whole conversation. `unpriced` counts the requests without a known price. The API-equivalent cost is what a subscription's requests would cost at the public API prices.
 - **Undo** names the run that [`uio undo`](data-and-recovery.md#undo-the-file-changes-of-a-run) restores next. `needs --run and --force` means that its snapshots can include other work; `uio undo --dry-run` shows why.
 - **Sandbox** gives the state and the network mode. `uio doctor` also lists the hidden and protected files.
