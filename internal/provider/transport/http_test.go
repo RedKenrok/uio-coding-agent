@@ -17,7 +17,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 )
 
-// TestDisabledToolsDoNotReserveToolOutput protects the context check: tool output headroom is reserved only when tools are enabled, so a request that fits without tools is not refused.
+// TestDisabledToolsDoNotReserveToolOutput protects the context check: room for tool output is reserved only when tools are enabled, so a request that fits without tools is not refused.
 func TestDisabledToolsDoNotReserveToolOutput(t *testing.T) {
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -26,15 +26,15 @@ func TestDisabledToolsDoNotReserveToolOutput(t *testing.T) {
 		_, _ = io.WriteString(writer, "ok")
 	}))
 	defer server.Close()
-	body := []byte(`{}` + strings.Repeat(" ", 848))
-	// The loop attaches its token estimate; 850 tokens leave room for the output ceiling but not for tool headroom as well.
-	request := core.Request{Estimate: 850}
+	body := []byte(`{}` + strings.Repeat(" ", 948))
+	// The loop attaches its token estimate; 950 tokens leave room for the output ceiling of 20 but not for the 83 that tool output needs.
+	request := core.Request{Estimate: 950}
 	ctx := context.Background()
-	options := Options{URL: server.URL, ContextWindow: 1000, MaxOutput: 100, Tools: true}
+	options := Options{URL: server.URL, ContextWindow: 1000, MaxOutput: 20, Tools: true}
 	_, err := options.Send(ctx, Dialect{Path: "/test"}, request, body)
 	var limit *core.LimitError
 	if !errors.As(err, &limit) || requests != 0 {
-		t.Fatal("tool headroom was not reserved", requests, err)
+		t.Fatal("room for tool output was not reserved", requests, err)
 	}
 	options.Tools = false
 	response, err := options.Send(ctx, Dialect{Path: "/test"}, request, body)

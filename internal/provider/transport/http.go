@@ -641,7 +641,7 @@ func (options Options) Limit() int64 {
 	return 8 << 20
 }
 
-// CheckContext refuses a request whose estimated input, output ceiling and tool headroom exceed the context window, before anything is sent. The estimate is the request's, which the agent loop starts from the input tokens the provider reported for the previous request; zero means unknown, and the input is then estimated from the request's size in bytes. Comparing bytes with the window directly would refuse requests at about a third of their real size.
+// CheckContext refuses a request whose estimated input and core.StepReserve exceed the context window, before anything is sent. The estimate is the request's, which the agent loop starts from the input tokens the provider reported for the previous request; zero means unknown, and the input is then estimated from the request's size in bytes. Comparing bytes with the window directly would refuse requests at about a third of their real size.
 func (options Options) CheckContext(estimate int64, size int) error {
 	if options.ContextWindow <= 0 {
 		return nil
@@ -649,8 +649,8 @@ func (options Options) CheckContext(estimate int64, size int) error {
 	if estimate == 0 {
 		estimate = options.Density.RequestTokens(int64(size))
 	}
-	if estimate+int64(options.MaxOutput)+core.ToolHeadroom(options.ContextWindow, options.Tools) > options.ContextWindow {
-		return &core.LimitError{Kind: core.LimitContext, Message: fmt.Sprintf("estimated context of %d tokens plus output and tool headroom exceeds the %d-token window", estimate, options.ContextWindow)}
+	if estimate+core.StepReserve(options.ContextWindow, int64(options.MaxOutput), options.Tools) > options.ContextWindow {
+		return &core.LimitError{Kind: core.LimitContext, Message: fmt.Sprintf("estimated context of %d tokens plus the room for the next step exceeds the %d-token window", estimate, options.ContextWindow)}
 	}
 	return nil
 }

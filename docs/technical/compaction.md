@@ -61,10 +61,14 @@ The loop passes the estimate in `core.Request.Estimate`. `transport.Options.Chec
 
 The loop compacts when either of these holds:
 
-1. The estimate exceeds 80% of the window.
+1. The estimate exceeds 85% of the window.
 2. The estimate plus the next step's reserve plus the summary reserve exceeds the window.
-   - The next step's reserve is the output ceiling plus the tool headroom. The tool headroom is `min(32768, window/8)` with tool access.
+   - The next step's reserve (`core.StepReserve`) is the room for the answer and for the output of the tools it calls: `min(32768, window/12)`. Without tool access it is also at most the output ceiling. It is not the whole output ceiling, because a step rarely comes near it. On `chatgpt` that ceiling is 128,000 tokens, almost half of the default window.
    - The summary reserve is the summary ceiling, 4,096 bytes of renderer allowance and the tokens of the summary instructions. The summary ceiling is 8,192 tokens, but never more than a quarter of the window (`core.SummaryOutputFor`). So a model with a window of 8,000 tokens still has room to answer a short prompt.
+
+On the default window of 272,000 tokens, the reserves need about 32,000 tokens plus the instructions. So the 85% threshold usually decides there. On a small window, the reserves decide.
+
+A request near the limit can have an output ceiling that no longer fits beside its input, and some providers refuse such a request. So `Loop.windowOutput` lowers the ceiling that is sent to the room that is left. The token budget still reserves the full ceiling, because the subscription endpoint ignores the one that is sent. If an answer without visible text stops at the lowered ceiling, the run treats it as a full window: it compacts and sends the step again once.
 
 A first message is the exception. When the history holds only one user message, and the estimate plus the next step's reserve fits the window, the request is sent without a compaction. A compaction repeats the latest message verbatim, so it could not free any room.
 
@@ -80,7 +84,7 @@ These limits are fixed constants in `internal/core/compaction.go` and `internal/
 
 | Limit | Value |
 | --- | --- |
-| Threshold | 80% of the window. The window is the model's window capped by `limits.max_context_tokens` (272,000 by default). For a record with `long_context_cap`, its `long_context_threshold` also caps the window. |
+| Threshold | 85% of the window. The window is the model's window capped by `limits.max_context_tokens` (272,000 by default). For a record with `long_context_cap`, its `long_context_threshold` also caps the window. |
 | Summary generations per run | 4, counting retries |
 | Progress | The estimate after a compaction must fall below 60%. The trigger must not fire again before the next step completes. |
 | Summary output ceiling | 8,192 tokens, lowered to a quarter of the window when that is smaller (the full recorded ceiling on `chatgpt`, which ignores client bounds) |
@@ -110,7 +114,7 @@ The instructions say three things:
 - The constraints of an earlier summary in the conversation still apply, unless the user changed them.
 - `references` must cite the last `user_message` or `context_compacted` event in the list.
 
-The request is sent under the cache key of the epoch, with the model, effort and endpoint of the run. So the provider reads the history from its prompt cache. The request declares the same tools, so the prefix matches. But a tool call in the reply fails the attempt. The transport options of the request keep no tool headroom. When the model supports native structured output (`structured_output = "native"`), the summary request also sends `summary.Schema()` as its structured output format; provider checkpoint requests clear the schema because they return a compaction block instead of a JSON summary.
+The request is sent under the cache key of the epoch, with the model, effort and endpoint of the run. So the provider reads the history from its prompt cache. The request declares the same tools, so the prefix matches. But a tool call in the reply fails the attempt. The transport options of the request keep no room for tool output. When the model supports native structured output (`structured_output = "native"`), the summary request also sends `summary.Schema()` as its structured output format; provider checkpoint requests clear the schema because they return a compaction block instead of a JSON summary.
 
 ### Cutting a history that is too long
 
@@ -300,7 +304,7 @@ A subagent compacts in its own conversation, under its own lease and token cap. 
 
 ### Unit tests
 
-- **Estimate and trigger** (`internal/core`): the estimate, both trigger conditions, the reserve rule on a small window, the retry of an invalid summary, the cap and the no-progress stop.
+- **Estimate and trigger** (`internal/core`): the estimate, both trigger conditions, the default window with a large output ceiling, the reserve rule on a small window, the output ceiling lowered near the limit and the retry after an answer stops there, the retry of an invalid summary, the cap and the no-progress stop.
 - **New start** (`internal/compaction`): the layout of the new start, that it quotes the latest message with its attachments and no earlier message, tail shrinking and the half-window limit.
 - **Summary format** (`internal/summary`): a string where a list is expected and the event index after a second compaction.
 - **Store**: `CompactEpoch` atomicity, refusal of pending calls and a stale history, the marker-aware rebuild after a model switch, forks before and after a marker, the cache key and `compacted` cause, and the cleanup of a compacted conversation.

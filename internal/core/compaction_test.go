@@ -40,15 +40,16 @@ func TestCompactionTrigger(t *testing.T) {
 	if SummaryOutputFor(8000) != 2000 || SummaryOutputFor(0) != SummaryOutput {
 		t.Fatal("summary ceiling", SummaryOutputFor(8000), SummaryOutputFor(0))
 	}
-	// Below the threshold, the next step and the summary request must still fit: 1,000 output, 12,500 tool headroom and the summary reserve.
-	fits := loop.Window - 1000 - 12500 - reserve
+	// Below the threshold, the next step and the summary request must still fit: a twelfth of the window for the step and the summary reserve.
+	fits := loop.Window - loop.Window/12 - reserve
 	for _, testCase := range []struct {
 		estimate int64
 		tools    bool
 		want     bool
 	}{
 		{70000, false, false},
-		{80001, false, true},
+		{85000, false, false},
+		{85001, false, true},
 		{fits + 1, true, true},
 		{fits, true, false},
 	} {
@@ -59,10 +60,46 @@ func TestCompactionTrigger(t *testing.T) {
 	if (Loop{}).compactionTrigger(1<<40, reserve, true) {
 		t.Fatal("an unknown window triggered")
 	}
+	// On the default window the threshold decides, even for a subscription model whose output ceiling is almost half of the window.
+	large := Loop{Window: 272000, Limits: LoopLimits{MaxOutput: 128000}}
+	if large.compactionTrigger(231200, reserve+1000, true) || !large.compactionTrigger(231201, reserve+1000, true) {
+		t.Fatal("the output ceiling moved the trigger on a large window")
+	}
 	// On a small window the summary reserve alone decides.
 	small := Loop{Window: 16000, Limits: LoopLimits{MaxOutput: 1000}}
 	if !small.compactionTrigger(4000, reserve+500, true) || small.compactionTrigger(4000, reserve+500, false) {
 		t.Fatal("reserve rule on a small window")
+	}
+}
+
+// TestWindowOutputFitsBesideTheInput protects the output ceiling that is sent: it stays whole while it fits, shrinks to the room the input leaves, and never goes below the step's reserve.
+func TestWindowOutputFitsBesideTheInput(t *testing.T) {
+	loop := Loop{Window: 100000}
+	for _, testCase := range []struct{ estimate, output, want int64 }{
+		{50000, 32768, 32768},
+		{80000, 32768, 20000},
+		{95000, 32768, 8333},
+		{95000, 4000, 4000},
+	} {
+		if got := loop.windowOutput(testCase.estimate, testCase.output); got != testCase.want {
+			t.Fatal(testCase, got)
+		}
+	}
+	if (Loop{}).windowOutput(1<<40, 32768) != 32768 {
+		t.Fatal("an unknown window lowered the ceiling")
+	}
+}
+
+// TestLoweredOutputLimitCompacts protects the retry of an answer that stopped at a ceiling the window had lowered: the run compacts and repeats the step. An answer that stopped at the full ceiling ends the run instead.
+func TestLoweredOutputLimitCompacts(t *testing.T) {
+	for _, fitted := range []bool{true, false} {
+		compactor := &scriptedCompactor{after: 1000}
+		loop := compactLoop(compactor, &compactStore{})
+		state := &runState{run: Run{Tools: true}, late: newLate(), outputFitted: fitted}
+		retry, err := loop.failed(context.Background(), state, nil, 80000, "", &LimitError{Kind: LimitOutput, Message: "stopped"})
+		if retry != fitted || (err == nil) != fitted || (compactor.commits == 1) != fitted {
+			t.Fatal(fitted, retry, err, compactor.commits)
+		}
 	}
 }
 
@@ -148,8 +185,8 @@ func compactLoop(compactor *scriptedCompactor, store *compactStore) Loop {
 
 // TestFirstMessageThatFitsIsNotCompacted protects a fresh conversation: its first message is sent as it is when only the room for a summary request is missing. The same request with an earlier history compacts, and so does a first message that does not fit.
 func TestFirstMessageThatFitsIsNotCompacted(t *testing.T) {
-	// 85,000 tokens leave room for the output ceiling and the tool headroom, but not for a summary.
-	const fits, tooLarge = 85000, 90000
+	// 85,000 tokens leave room for the next step, but not for a summary.
+	const fits, tooLarge = 85000, 92000
 	for _, testCase := range []struct {
 		name     string
 		first    bool

@@ -154,7 +154,8 @@ A warning about a newer unsuccessful or unfinished prompt goes to stderr, not in
 
 - `conversation_id`: the inspected conversation.
 - `run_id` and `last_completed_event_id`: the run and the newest event that the stored input holds. Both are empty before the first request.
-- `model`, `context_window` and `reserved_output_tokens`: these come from the latest prompt's settings.
+- `model` and `context_window`: these come from the latest prompt's settings.
+- `reserved_output_tokens`: the part of the window kept free for the next step, which is the answer and the output of its tools. It is a twelfth of the window, and at most 32,768 tokens. When the window is unknown, it is the output ceiling.
 - `estimated_input_tokens`: the estimate that the run loop uses.
 - `available_tokens`: the window minus the input and the reserved output, and at least 0. An unknown window makes `context_window` and `available_tokens` null.
 - `run_active`: true while a run holds the conversation.
@@ -171,7 +172,7 @@ Two options add more fields to `conversation.context`. Empty lists are omitted.
 - With `--instructions`, `instructions` lists the instructions file and `skill:NAME` for each listed skill. `instruction_sources` lists each source in order with `kind` (`instructions` or `skill`), `name` and, for a skill, `state` (`listed` or `requested`).
 
 ```json
-{"run_id":"run","last_completed_event_id":"event","model":"openai/gpt-6-sol","context_window":272000,"estimated_input_tokens":2140,"reserved_output_tokens":32768,"available_tokens":237092,"conversation_id":"conversation","breakdown":[{"source":"harness","bytes":1075,"estimated_tokens":323},{"source":"project_context","bytes":963,"estimated_tokens":289},{"source":"conversation","bytes":4200,"estimated_tokens":1260},{"source":"command_results","bytes":900,"estimated_tokens":270},{"source":"attachments","bytes":0,"estimated_tokens":0},{"source":"summaries","bytes":0,"estimated_tokens":0},{"source":"notices","bytes":0,"estimated_tokens":0},{"source":"request_overhead","bytes":0,"estimated_tokens":0},{"source":"adjustment","bytes":0,"estimated_tokens":-2}],"estimate":{"method":"bytes","tokens_per_thousand_bytes":300,"request_overhead_tokens":0,"tokenizer":"o200k","reported_input_tokens":null},"run_active":false,"notes":["The window, reserved output and tokenizer are those of the latest prompt; changed settings apply at the next prompt."]}
+{"run_id":"run","last_completed_event_id":"event","model":"openai/gpt-6-sol","context_window":272000,"estimated_input_tokens":2140,"reserved_output_tokens":22666,"available_tokens":247194,"conversation_id":"conversation","breakdown":[{"source":"harness","bytes":1075,"estimated_tokens":323},{"source":"project_context","bytes":963,"estimated_tokens":289},{"source":"conversation","bytes":4200,"estimated_tokens":1260},{"source":"command_results","bytes":900,"estimated_tokens":270},{"source":"attachments","bytes":0,"estimated_tokens":0},{"source":"summaries","bytes":0,"estimated_tokens":0},{"source":"notices","bytes":0,"estimated_tokens":0},{"source":"request_overhead","bytes":0,"estimated_tokens":0},{"source":"adjustment","bytes":0,"estimated_tokens":-2}],"estimate":{"method":"bytes","tokens_per_thousand_bytes":300,"request_overhead_tokens":0,"tokenizer":"o200k","reported_input_tokens":null},"run_active":false,"notes":["The window, reserved output and tokenizer are those of the latest prompt; changed settings apply at the next prompt."]}
 ```
 
 ## Status

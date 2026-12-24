@@ -34,7 +34,7 @@ type ContextReport struct {
 	Model        string   `json:"model"`
 	Window       *int64   `json:"context_window"`
 	Input        int64    `json:"estimated_input_tokens"`
-	Reserved     int      `json:"reserved_output_tokens"`
+	Reserved     int64    `json:"reserved_output_tokens"`
 	Available    *int64   `json:"available_tokens"`
 	Files        []string `json:"files,omitempty"`
 	Instructions []string `json:"instructions,omitempty"`
@@ -97,11 +97,11 @@ func BuildContext(input ContextInput) ContextReport {
 	for index, segment := range input.Segments {
 		segments[index] = segment.Segment
 	}
-	result := ContextReport{Run: input.Run, Boundary: input.Boundary, Model: input.Model, Conversation: input.Conversation, Reserved: input.Settings.MaxOutput, Active: input.Active, Notes: []string{}}
+	result := ContextReport{Run: input.Run, Boundary: input.Boundary, Model: input.Model, Conversation: input.Conversation, Reserved: core.StepReserve(input.Settings.Window, int64(input.Settings.MaxOutput), true), Active: input.Active, Notes: []string{}}
 	result.Input = core.ContextEstimate(input.Base, segments, density)
 	if input.Settings.Window > 0 {
 		window := input.Settings.Window
-		available := max(0, window-result.Input-int64(result.Reserved))
+		available := max(0, window-result.Input-result.Reserved)
 		result.Window, result.Available = &window, &available
 	}
 	tokenizer := input.Settings.Tokenizer
