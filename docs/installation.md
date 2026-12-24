@@ -20,6 +20,19 @@ Homebrew only loads formulae from a third-party tap (an extra repository of inst
 
 Homebrew installs the binary, the documentation and the completions for Bash, zsh and fish. `brew upgrade uio` installs a new version. The first command after an upgrade can [upgrade the database](data-and-recovery.md#upgrades).
 
+### Release candidates
+
+Homebrew can also install release candidates (test versions that come before a release). They have their own formula, `uio-rc`, so `uio` never installs one. Both formulae install the same program, so remove `uio` first:
+
+```sh
+brew uninstall uio
+brew tap RedKenrok/tap
+brew trust --formula RedKenrok/tap/uio-rc
+brew install RedKenrok/tap/uio-rc
+```
+
+`brew upgrade uio-rc` installs the next candidate, or the final release when that is newer. Your conversations and settings stay when you change formula. A candidate can [upgrade the database](data-and-recovery.md#upgrades), and an older version may not open it after that. To go back, run `brew uninstall uio-rc` and install `uio` again.
+
 ## Install without Homebrew
 
 1. Start in an empty directory. Download the archive from the [releases page](https://github.com/RedKenrok/uio-coding-agent/releases), together with `SHA256SUMS`. The archive name ends in `darwin-arm64`.

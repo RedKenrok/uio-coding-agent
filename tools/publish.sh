@@ -1,6 +1,6 @@
 #!/bin/sh
 # Publishes a release from this Mac: checks, builds, packages and tests everything first, and only then creates the tag and the GitHub release. A failure before that point changes nothing on GitHub, so the same version can be tried again.
-# Usage: make publish VERSION=1.2.3 (or 1.2.3-rc.1 for a prerelease, which does not reach the Homebrew tap)
+# Usage: make publish VERSION=1.2.3 (or 1.2.3-rc.1 for a prerelease, which reaches only the uio-rc formula of the Homebrew tap)
 set -eu
 
 program=uio
@@ -80,10 +80,10 @@ case "$version" in *-*) set -- "$@" --prerelease ;; esac
 gh release create "$tag" "$@" --repo "$repository" --target "$revision" --title "$program $version" --notes-file "$temporary/notes.md"
 own_tag=""
 
+sh tools/publish-tap.sh "$version" || fail "$tag is published, but the tap is not updated; run: make publish-tap VERSION=$version"
 case "$version" in
-    *-*) echo "publish: published prerelease $tag; the Homebrew tap is unchanged" ;;
+    *-*) echo "publish: published prerelease $tag" ;;
     *)
-        sh tools/publish-tap.sh "$version" || fail "$tag is published, but the tap is not updated; run: make publish-tap VERSION=$version"
         sh tools/upgrade-fixture.sh "$tag" "$tag"
         echo "publish: commit the new upgrade fixture in testdata/upgrades"
         echo "publish: published $tag"
