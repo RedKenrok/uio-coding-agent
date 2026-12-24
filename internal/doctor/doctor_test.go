@@ -328,7 +328,7 @@ func TestDoctorReportsDeferredStorage(t *testing.T) {
 	}
 }
 
-// TestDoctorReportsShadowedWrapperOnPath protects the sandbox PATH warning: an unreadable PATH folder that shadows a system command like rm is reported with its path and reason.
+// TestDoctorReportsShadowedWrapperOnPath protects the sandbox PATH report: an unreadable PATH folder and the command that replaces a wrapper in it are listed as facts, and only a command that is lost without a replacement is a problem.
 func TestDoctorReportsShadowedWrapperOnPath(t *testing.T) {
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -343,13 +343,13 @@ func TestDoctorReportsShadowedWrapperOnPath(t *testing.T) {
 	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", wrapperDirectory+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("PATH", wrapperDirectory+":/usr/bin:/bin")
 	dataDirectory := t.TempDir()
 	evidence, probeErr := procinfo.ProbeRouting()
 	report := Collect(evidence, probeErr, dataDirectory, load)
 	check := commandCheck(report, "sandbox_path")
-	if check.Status != "warning" || check.Reason != "unreadable_path_entries" {
-		t.Fatalf("expected sandbox_path warning, got %+v (issues=%+v)", check, report.PathIssues)
+	if check.Status != "ok" || check.Reason != "entries_dropped" || check.Remedy != "" {
+		t.Fatalf("expected no sandbox_path warning, got %+v (issues=%+v)", check, report.PathIssues)
 	}
 	var foundFolder, foundCommand bool
 	for _, issue := range report.PathIssues {
@@ -364,7 +364,19 @@ func TestDoctorReportsShadowedWrapperOnPath(t *testing.T) {
 		t.Fatalf("expected dropped folder and shadowed rm in %s, got %+v", wrapperDirectory, report.PathIssues)
 	}
 	text := Text(report)
-	if !strings.Contains(text, "PATH entry dropped in sandbox:") || !strings.Contains(text, wrapperDirectory) || !strings.Contains(text, "rm") {
-		t.Fatalf("expected PATH warning in doctor text:\n%s", text)
+	if !strings.Contains(text, "  not on PATH: "+wrapperDirectory+"\n") || !strings.Contains(text, "  rm runs as /bin/rm instead of "+wrapper+"\n") || strings.Contains(text, "inside the sandbox") {
+		t.Fatalf("expected PATH facts without a problem in doctor text:\n%s", text)
+	}
+	// fd is on the list of commands the model is told about, and macOS has none of its own.
+	lost := filepath.Join(wrapperDirectory, "fd")
+	if err := os.WriteFile(lost, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	report = Collect(evidence, probeErr, dataDirectory, load)
+	if check = commandCheck(report, "sandbox_path"); check.Status != "warning" || check.Reason != "unreadable_path_entries" {
+		t.Fatalf("expected sandbox_path warning, got %+v (issues=%+v)", check, report.PathIssues)
+	}
+	if text = Text(report); !strings.Contains(text, "Problem: Commands that do not work inside the sandbox: fd ("+lost+"). Add their folders to sandbox.read_paths") {
+		t.Fatalf("expected the lost command in doctor text:\n%s", text)
 	}
 }

@@ -588,34 +588,36 @@ func collectSandbox(result *Report, workingDirectory, dataDirectory string, load
 	}
 	result.PathIssues = sandbox.InspectPath(workingDirectory, readPaths, writePaths, loaded.Sandbox.Hidden(), os.Getenv("PATH"), hintedNames)
 	pathCheck := Check{ID: "sandbox_path", Status: "ok", Reason: "clean"}
-	if len(result.PathIssues) > 0 {
-		var descriptions []string
-		for _, issue := range result.PathIssues {
-			descriptions = append(descriptions, formatPathIssue(issue))
+	var lost []string
+	for _, issue := range result.PathIssues {
+		if issue.Kind == "command" && issue.Shadows == "" {
+			lost = append(lost, formatPathIssue(issue))
 		}
+	}
+	// Apps often add folders to PATH that the model never needs, so a dropped folder is only worth a warning when a command that uio checks is lost with it.
+	if len(lost) > 0 {
 		pathCheck.Status = "warning"
 		pathCheck.Reason = "unreadable_path_entries"
-		pathCheck.Remedy = "Some PATH entries cannot be read or run inside the sandbox: " + strings.Join(descriptions, "; ") + ". Add the folder to sandbox.read_paths if commands need it."
+		pathCheck.Remedy = "Commands that do not work inside the sandbox: " + strings.Join(lost, "; ") + ". Add their folders to sandbox.read_paths if the model needs them."
+	} else if len(result.PathIssues) > 0 {
+		pathCheck.Reason = "entries_dropped"
 	}
 	result.Checks = append(result.Checks, pathCheck)
 }
 
-// formatPathIssue renders one unreadable PATH folder or shadowed command with its reason.
+// formatPathIssue names an unreadable PATH folder or command. Being outside the readable folders is the usual reason, so only a hidden file gets one.
 func formatPathIssue(issue sandbox.PathIssue) string {
-	reason := "outside the sandbox readable folders"
-	if issue.Reason == "hidden" {
-		reason = "hidden by sandbox.hidden_files"
-	}
+	text := displayPath(doctorPath{Path: issue.Path})
 	if issue.Kind == "command" {
-		if issue.Shadows != "" {
-			return fmt.Sprintf("%s (%s, shadows %s: %s)", issue.Name, issue.Path, issue.Shadows, reason)
-		}
-		return fmt.Sprintf("%s (%s: %s)", issue.Name, issue.Path, reason)
+		text = issue.Name + " (" + text + ")"
 	}
-	return fmt.Sprintf("%s (%s)", issue.Path, reason)
+	if issue.Reason == "hidden" {
+		text += ", hidden by sandbox.hidden_files"
+	}
+	return text
 }
 
-// sandboxSection is the sandbox line of the text report, with one line for each rule this system cannot enforce and any unreadable PATH entries.
+// sandboxSection is the sandbox line of the text report, with one line for each rule this system cannot enforce, each PATH folder that commands do not get, and each command that another one replaces because of that. A command without a replacement is a problem, which its check reports.
 func sandboxSection(report Report) string {
 	var builder strings.Builder
 	fmt.Fprintf(&builder, "Sandbox: %s\n", report.Sandbox.Summary())
@@ -623,7 +625,11 @@ func sandboxSection(report Report) string {
 		fmt.Fprintf(&builder, "  not enforced here: %s\n", gap)
 	}
 	for _, issue := range report.PathIssues {
-		fmt.Fprintf(&builder, "  PATH entry dropped in sandbox: %s\n", formatPathIssue(issue))
+		if issue.Kind != "command" {
+			fmt.Fprintf(&builder, "  not on PATH: %s\n", formatPathIssue(issue))
+		} else if issue.Shadows != "" {
+			fmt.Fprintf(&builder, "  %s runs as %s instead of %s\n", issue.Name, displayPath(doctorPath{Path: issue.Shadows}), displayPath(doctorPath{Path: issue.Path}))
+		}
 	}
 	return builder.String()
 }
