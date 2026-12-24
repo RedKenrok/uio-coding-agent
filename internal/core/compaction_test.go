@@ -40,8 +40,8 @@ func TestCompactionTrigger(t *testing.T) {
 	if SummaryOutputFor(8000) != 2000 || SummaryOutputFor(0) != SummaryOutput {
 		t.Fatal("summary ceiling", SummaryOutputFor(8000), SummaryOutputFor(0))
 	}
-	// Below the threshold, the next step and the summary request must still fit: a tenth of the window for the step and the summary reserve.
-	fits := loop.Window - 10000 - reserve
+	// Below the threshold, the next step and the summary request must still fit: a twelfth of the window for the step and the summary reserve.
+	fits := loop.Window - loop.Window/12 - reserve
 	for _, testCase := range []struct {
 		estimate int64
 		tools    bool
@@ -78,7 +78,7 @@ func TestWindowOutputFitsBesideTheInput(t *testing.T) {
 	for _, testCase := range []struct{ estimate, output, want int64 }{
 		{50000, 32768, 32768},
 		{80000, 32768, 20000},
-		{95000, 32768, 10000},
+		{95000, 32768, 8333},
 		{95000, 4000, 4000},
 	} {
 		if got := loop.windowOutput(testCase.estimate, testCase.output); got != testCase.want {
@@ -186,7 +186,7 @@ func compactLoop(compactor *scriptedCompactor, store *compactStore) Loop {
 // TestFirstMessageThatFitsIsNotCompacted protects a fresh conversation: its first message is sent as it is when only the room for a summary request is missing. The same request with an earlier history compacts, and so does a first message that does not fit.
 func TestFirstMessageThatFitsIsNotCompacted(t *testing.T) {
 	// 85,000 tokens leave room for the next step, but not for a summary.
-	const fits, tooLarge = 85000, 90001
+	const fits, tooLarge = 85000, 92000
 	for _, testCase := range []struct {
 		name     string
 		first    bool

@@ -63,10 +63,10 @@ The loop compacts when either of these holds:
 
 1. The estimate exceeds 85% of the window.
 2. The estimate plus the next step's reserve plus the summary reserve exceeds the window.
-   - The next step's reserve (`core.StepReserve`) is the room for the answer and for the output of the tools it calls: `min(32768, window/10)`. Without tool access it is also at most the output ceiling. It is not the whole output ceiling, because a step rarely comes near it. On `chatgpt` that ceiling is 128,000 tokens, almost half of the default window.
+   - The next step's reserve (`core.StepReserve`) is the room for the answer and for the output of the tools it calls: `min(32768, window/12)`. Without tool access it is also at most the output ceiling. It is not the whole output ceiling, because a step rarely comes near it. On `chatgpt` that ceiling is 128,000 tokens, almost half of the default window.
    - The summary reserve is the summary ceiling, 4,096 bytes of renderer allowance and the tokens of the summary instructions. The summary ceiling is 8,192 tokens, but never more than a quarter of the window (`core.SummaryOutputFor`). So a model with a window of 8,000 tokens still has room to answer a short prompt.
 
-On the default window of 272,000 tokens, the reserves need about 37,000 tokens plus the instructions. So the 85% threshold usually decides there. On a small window, the reserves decide.
+On the default window of 272,000 tokens, the reserves need about 32,000 tokens plus the instructions. So the 85% threshold usually decides there. On a small window, the reserves decide.
 
 A request near the limit can have an output ceiling that no longer fits beside its input, and some providers refuse such a request. So `Loop.windowOutput` lowers the ceiling that is sent to the room that is left. The token budget still reserves the full ceiling, because the subscription endpoint ignores the one that is sent. If an answer without visible text stops at the lowered ceiling, the run treats it as a full window: it compacts and sends the step again once.
 

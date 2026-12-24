@@ -141,12 +141,12 @@ func SegmentTokens(segments []Segment, density Density) int64 {
 	return density.Tokens(bytes) + media
 }
 
-// StepReserve is the room a request keeps free for the next step: the model's answer and, with tool access, the output of the tools it calls. It is a tenth of the window and at most 32,768 tokens, not the output ceiling, because a step rarely comes near a ceiling that can be half of the window. A step that needs more is compacted and sent again. Without tools the answer cannot need more than output, its ceiling. A window of 0 is unknown and reserves the whole ceiling.
+// StepReserve is the room a request keeps free for the next step: the model's answer and, with tool access, the output of the tools it calls. It is a twelfth of the window and at most 32,768 tokens, not the output ceiling, because a step rarely comes near a ceiling that can be half of the window. A step that needs more is compacted and sent again. Without tools the answer cannot need more than output, its ceiling. A window of 0 is unknown and reserves the whole ceiling.
 func StepReserve(window, output int64, tools bool) int64 {
 	if window <= 0 {
 		return output
 	}
-	share := min(32768, window/10)
+	share := min(32768, window/12)
 	if tools {
 		return share
 	}

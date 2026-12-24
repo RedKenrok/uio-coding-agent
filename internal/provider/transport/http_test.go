@@ -27,7 +27,7 @@ func TestDisabledToolsDoNotReserveToolOutput(t *testing.T) {
 	}))
 	defer server.Close()
 	body := []byte(`{}` + strings.Repeat(" ", 948))
-	// The loop attaches its token estimate; 950 tokens leave room for the output ceiling of 20 but not for the 100 that tool output needs.
+	// The loop attaches its token estimate; 950 tokens leave room for the output ceiling of 20 but not for the 83 that tool output needs.
 	request := core.Request{Estimate: 950}
 	ctx := context.Background()
 	options := Options{URL: server.URL, ContextWindow: 1000, MaxOutput: 20, Tools: true}
