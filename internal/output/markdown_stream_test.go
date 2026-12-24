@@ -25,7 +25,7 @@ func TestTerminalThemeUsesBaseColorsWithoutBackground(t *testing.T) {
 		stderrSupport: support{supported: true, color: true, extended: true, emphasis: true},
 	}
 	presentation.blockLine(Metadata, "> go test ./...")
-	presentation.blockLine(Error, "< exit 1 (~20 tokens, 0.1 s)")
+	presentation.blockLine(Error, "< exit 1 (~20 tokens, 0.1s)")
 	presentation.closeBlock()
 	_ = presentation.Line(Warning, "uio: check warning")
 	if err := presentation.Answer("## Section\n\nUse `apply_patch` and **bold**.\n\n```python\ndef f():\n    return 1\n```\n"); err != nil {

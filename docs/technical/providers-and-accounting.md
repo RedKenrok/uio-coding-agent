@@ -189,7 +189,7 @@ Provider requests have no total timeout, because a long answer may stream for lo
 A 429 or 5xx response is retried, up to `core.PhysicalAttempts` attempts in all.
 
 - **A network failure before the response starts:** a closed keep-alive connection (`EOF`), a reset, a timeout or an HTTP/2 stream reset is retried with the same backoff. A refused connection, a failed name lookup and a refused certificate stay final, because they fail the same way again.
-- **Every retry** calls `Options.Retrying`, which prints one line such as `uio: rate limited by the provider; retrying in 4 s (attempt 2 of 3)`.
+- **Every retry** calls `Options.Retrying`, which prints one line such as `uio: rate limited by the provider; retrying in 4s (attempt 2 of 3)`.
 - **With a `Retry-After` header:** The header is in seconds or a date. A value of at most 30 seconds is waited out. A longer value ends the request at once as `provider.rate_limit`. Holding the run that long helps nobody, and a script can schedule its own retry.
 - **Without the header:** `backoff` waits 4 seconds after the first failure and 12 seconds after the second. Each wait is up to a quarter shorter or longer, chosen at random. So a short overload, such as Anthropic's 529, does not end a long run. Runs that failed together do not retry together.
 

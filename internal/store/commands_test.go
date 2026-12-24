@@ -83,7 +83,7 @@ func TestFinishComposesResultFromMixedCommands(t *testing.T) {
 	if err := json.Unmarshal([]byte(results[0]), &result); err != nil {
 		t.Fatal(err)
 	}
-	want := "$ [1/3] printf a (exit 0, 0.0 s)\na\n$ [2/3] sleep 30 (interrupted, outcome unknown)\nInterrupted\n$ [3/3] sleep 31 (not run)\nInterrupted\n"
+	want := "$ [1/3] printf a (exit 0, 0.0s)\na\n$ [2/3] sleep 30 (interrupted, outcome unknown)\nInterrupted\n$ [3/3] sleep 31 (not run)\nInterrupted\n"
 	if result.Result.ModelOutput != want || result.Result.Status != core.ToolUnknown || len(result.Commands) != 3 {
 		t.Fatalf("%q %v", result.Result.ModelOutput, result)
 	}
@@ -119,7 +119,7 @@ func TestLateResultsReplayAndFinish(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := string(original[len(original)-1].JSON)
-	if !strings.Contains(last, "Results of commands that were still running when call wire returned:\\n$ [3/3] sleep 31 (exit 3, 31.0 s)") || !strings.Contains(string(original[len(original)-2].JSON), "Still running") {
+	if !strings.Contains(last, "Results of commands that were still running when call wire returned:\\n$ [3/3] sleep 31 (exit 3, 31.0s)") || !strings.Contains(string(original[len(original)-2].JSON), "Still running") {
 		t.Fatal(last)
 	}
 	// The note follows the tool result it belongs to, so the adapters fold it into that result; the rebuild below must decide the same.
@@ -145,7 +145,7 @@ func TestLateResultsReplayAndFinish(t *testing.T) {
 	}
 	notes := notices(t, store, run, core.NoticeLateResults)
 	// A summary reads each note's calls by their provider ID and the excerpt the model saw.
-	if !strings.Contains(notes[0], `"provider_id":"wire"`) || !strings.Contains(notes[0], `"model_output":"$ [3/3] sleep 31 (exit 3, 31.0 s)\n"`) {
+	if !strings.Contains(notes[0], `"provider_id":"wire"`) || !strings.Contains(notes[0], `"model_output":"$ [3/3] sleep 31 (exit 3, 31.0s)\n"`) {
 		t.Fatal(notes[0])
 	}
 	if len(notes) != 2 || !strings.Contains(notes[1], `[2/3] sleep 30 (interrupted, outcome unknown)`) || strings.Contains(notes[1], "sleep 31") {

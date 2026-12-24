@@ -73,7 +73,7 @@ When stdout is redirected, stdout receives only the final answer once the run su
 At `tools` verbosity, each run ends with one completion line on stderr:
 
 ```text
-41.2 s ↹3 ↑178k ↓15k ↻3.0M/94.0% $0.810 ◔32.1%/272k
+41.2s ↹3 ↑178k ↓15k ↻3.0M/94.0% $0.810 ◔32.1%/272k
 ```
 
 The segments show elapsed time, completed turns (`↹`), uncached input (`↑`), output including reasoning (`↓`), cache reads and share (`↻`), estimated cost (`$`, `<$0.001`, `cost ?` when unknown, or `~$` API-equivalent on subscription profiles such as `ChatGPT plan`) and context fill (`◔` against the active window). Non-UTF-8 locales replace icons with ASCII words; `-v` prints one labelled row per counter; `-q` prints none.

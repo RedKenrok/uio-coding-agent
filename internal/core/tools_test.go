@@ -428,7 +428,7 @@ func TestDeliveryLabelsResults(t *testing.T) {
 		{Command: commands[2], Result: Result{Status: ToolUnknown, Output: "Interrupted"}},
 	}, Outstanding: []Command{commands[1]}}
 	event := delivery.Event("wire")
-	want := "$ [1/3] go test ./internal/... (exit 1, 4.2 s)\nFAIL\n$ [3/3] " + strings.Repeat("x", 60) + " ... (interrupted, outcome unknown)\nInterrupted\n" + stillRunning + "[2/3] sleep 5 ...\n"
+	want := "$ [1/3] go test ./internal/... (exit 1, 4.2s)\nFAIL\n$ [3/3] " + strings.Repeat("x", 60) + " ... (interrupted, outcome unknown)\nInterrupted\n" + stillRunning + "[2/3] sleep 5 ...\n"
 	if event.Result.ModelOutput != want {
 		t.Fatalf("%q", event.Result.ModelOutput)
 	}
@@ -436,7 +436,7 @@ func TestDeliveryLabelsResults(t *testing.T) {
 		t.Fatal(event)
 	}
 	single := Delivery{Call: call, Finished: []Finished{{Command: call.CommandList([]string{"pwd"})[0], Result: Result{Status: ToolCompleted, Output: "/tmp\n", DurationMS: 30}}}}
-	if got := single.Event("wire").Result.ModelOutput; got != "$ pwd (exit 0, 0.0 s)\n/tmp\n" {
+	if got := single.Event("wire").Result.ModelOutput; got != "$ pwd (exit 0, 0.0s)\n/tmp\n" {
 		t.Fatalf("%q", got)
 	}
 }
@@ -447,10 +447,10 @@ func TestDeliveryLabelsMinifiedResults(t *testing.T) {
 	minified := &Minification{Transforms: []AppliedTransform{{Name: "json", Version: 1}}, Bytes: 48213, MinifiedBytes: 39904}
 	delivery := Delivery{Call: call, Finished: []Finished{{Command: call.CommandList([]string{"curl -s api/items"})[0], Result: Result{Status: ToolCompleted, Output: "{\n}\n", ModelOutput: "{}\n", DurationMS: 300, Minified: minified}}}}
 	event := delivery.Event("wire")
-	if want := "$ curl -s api/items (exit 0, 0.3 s, minified: json; 47 KiB to 39 KiB; verbatim: true for the exact output)\n{}\n"; event.Result.ModelOutput != want {
+	if want := "$ curl -s api/items (exit 0, 0.3s, minified: json; 47 KiB to 39 KiB; verbatim: true for the exact output)\n{}\n"; event.Result.ModelOutput != want {
 		t.Fatalf("%q", event.Result.ModelOutput)
 	}
-	if event.Result.Output != "$ curl -s api/items (exit 0, 0.3 s)\n{\n}\n" || event.Result.Minified != nil || event.Commands[0].Minified != minified {
+	if event.Result.Output != "$ curl -s api/items (exit 0, 0.3s)\n{\n}\n" || event.Result.Minified != nil || event.Commands[0].Minified != minified {
 		t.Fatal(event)
 	}
 }

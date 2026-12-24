@@ -128,7 +128,7 @@ func (presentation *Presentation) beforeLineLocked() {
 	presentation.last = wroteLine
 }
 
-// resultSummary describes a finished tool call in one line, such as "exit 0 (~340 tokens, 1.2 s)".
+// resultSummary describes a finished tool call in one line, such as "exit 0 (~340 tokens, 1.2s)".
 func resultSummary(result core.Result, err error) string {
 	state := fmt.Sprintf("exit %d", result.ExitCode)
 	switch {
@@ -266,17 +266,6 @@ func (presentation *Presentation) Panel(terminal *os.File, lines []string) strin
 	}
 	builder.WriteString(tintedRow(tint, "", "", width))
 	return builder.String()
-}
-
-// PanelRow cuts text to one row of a Panel on terminal and marks the cut with an ellipsis. Without a known width the text stays whole.
-func PanelRow(terminal *os.File, text string) string {
-	text = textutil.Clean(text)
-	// A tinted row starts with a space, which takes one column.
-	width := terminalWidth(terminal) - 1
-	if width <= 1 || uniseg.StringWidth(text) <= width {
-		return text
-	}
-	return bounded(text, width-1) + "…"
 }
 
 // tintedRow paints one block row. Every cell up to the terminal width is written as a space on the tint, rather than left to erase-to-end-of-line: terminals differ in how they color erased cells, and the text and padding rows must show exactly the same background. A wrapped line is filled to the end of its last row. Without a known width, erasing is the fallback.

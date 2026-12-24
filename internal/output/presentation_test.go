@@ -178,10 +178,10 @@ func TestCompletionSummary(t *testing.T) {
 		want          string
 	}{
 		{"quiet", "completed", 3, &cost, ""},
-		{"compact", "completed", 3, &cost, "0.9 s ↹3 ↑500 ↓80 ↻400/80.0% <$0.001 ○0.1%/272k\n"},
-		{"tools", "failed", 1, nil, "failed 0.9 s ↹1 ↑500 ↓80 ↻400/80.0% cost ? ○0.1%/272k\n"},
-		{"tools", "cancelled", 0, nil, "cancelled 0.9 s ↹0 ↑500 ↓80 ↻400/80.0% cost ? ○0.1%/272k\n"},
-		{"verbose", "completed", 3, &cost, "Time: 0.9 s\nTurns: 3\nInput tokens: 500\nOutput tokens: 80\nCached tokens: 400\nCache hit rate: 80.0%\nCache write tokens: unknown\nBilled tokens: 180\nEstimated cost: <$0.001\nContext: 0.1% of 272k\n"},
+		{"compact", "completed", 3, &cost, "0.9s ↹3 ↑500 ↓80 ↻400/80.0% <$0.001 ○0.1%/272k\n"},
+		{"tools", "failed", 1, nil, "failed 0.9s ↹1 ↑500 ↓80 ↻400/80.0% cost ? ○0.1%/272k\n"},
+		{"tools", "cancelled", 0, nil, "cancelled 0.9s ↹0 ↑500 ↓80 ↻400/80.0% cost ? ○0.1%/272k\n"},
+		{"verbose", "completed", 3, &cost, "Time: 0.9s\nTurns: 3\nInput tokens: 500\nOutput tokens: 80\nCached tokens: 400\nCache hit rate: 80.0%\nCache write tokens: unknown\nBilled tokens: 180\nEstimated cost: <$0.001\nContext: 0.1% of 272k\n"},
 	} {
 		reader, writer, err := os.Pipe()
 		if err != nil {
@@ -244,7 +244,7 @@ func TestTranscriptSamples(t *testing.T) {
 		presentation := &Presentation{Theme: theme, unicode: true, stdout: writer, stderr: writer, stdoutSupport: support{supported: theme != "plain", color: theme != "plain", extended: true}, stderrSupport: support{supported: true, color: theme != "plain", extended: true}}
 		for _, command := range []string{"rg -n Parse internal/", "go test ./..."} {
 			presentation.blockLine(Metadata, "> "+command)
-			presentation.blockLine(Metadata, "< exit 0 (~340 tokens, 0.4 s)")
+			presentation.blockLine(Metadata, "< exit 0 (~340 tokens, 0.4s)")
 			presentation.closeBlock()
 		}
 		_ = presentation.Line(Warning, "uio: instructions truncated; review the omitted files")

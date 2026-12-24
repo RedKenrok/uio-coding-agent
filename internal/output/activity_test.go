@@ -137,21 +137,21 @@ func TestToolsLevelShowsLiveStatusLine(t *testing.T) {
 func TestActivityDescription(t *testing.T) {
 	now := time.Now()
 	progress := &activity{since: now.Add(-1500 * time.Millisecond)}
-	if got := progress.describe(now); got != "| 1.5 s working" {
+	if got := progress.describe(now); got != "| 1.5s working" {
 		t.Fatal(got)
 	}
 	progress.phase = phaseWaiting
 	progress.running = []runningCommand{{text: "sleep 5", started: now.Add(-3 * time.Second)}}
-	if got := progress.describe(now); got != "| 1.5 s waiting for the model · 1 command running" {
+	if got := progress.describe(now); got != "| 1.5s waiting for the model · 1 command running" {
 		t.Fatal(got)
 	}
 	progress.phase = ""
 	progress.frame, progress.unicode = 1, true
-	if got := progress.describe(now); got != "⠙ 3.0 s running sleep 5" {
+	if got := progress.describe(now); got != "⠙ 3.0s running sleep 5" {
 		t.Fatal(got)
 	}
 	progress.running = append(progress.running, runningCommand{text: "make", started: now})
-	if got := progress.describe(now); got != "⠙ 3.0 s running 2 commands: sleep 5" {
+	if got := progress.describe(now); got != "⠙ 3.0s running 2 commands: sleep 5" {
 		t.Fatal(got)
 	}
 }

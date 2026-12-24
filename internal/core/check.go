@@ -10,7 +10,7 @@ type CheckFailure struct {
 	// Hook is the hook setting the command comes from, such as after_edit, or empty for a check.
 	Hook    string
 	Command string
-	// Outcome says how the check failed, such as "failed with exit 2" or "was stopped after 600 s".
+	// Outcome says how the check failed, such as "failed with exit 2" or "was stopped after 600s".
 	Outcome string
 	Output  string
 }

@@ -9,7 +9,7 @@ uio compact "keep the migration notes"  # tell the summariser what to keep in mo
 
 ```text
 context 67% of 66k; compacted (summary 1.1k tokens, kept the last 2 steps)
-188.0 s ↹12 ↑84k ↓4.2k ↻267k/76.2% ~$0.236 ◕55.4%/66k
+188.0s ↹12 ↑84k ↓4.2k ↻267k/76.2% ~$0.236 ◕55.4%/66k
 ```
 
 ## What carries over

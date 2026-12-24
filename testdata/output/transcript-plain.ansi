@@ -1,8 +1,8 @@
 
 > rg -n Parse internal/
-< exit 0 (~340 tokens, 0.4 s)
+< exit 0 (~340 tokens, 0.4s)
 > go test ./...
-< exit 0 (~340 tokens, 0.4 s)
+< exit 0 (~340 tokens, 0.4s)
 instructions truncated; review the omitted files
 
 # Updated the parser
@@ -13,6 +13,6 @@ All tests pass. **Ready to review.**
 return nil
 ```
 
-0.9 s ↹3 ↑500 ↓80 <$0.001 ○0.1%/272k
-failed 0.9 s ↹1 ↑500 ↓80 cost ?
+0.9s ↹3 ↑500 ↓80 <$0.001 ○0.1%/272k
+failed 0.9s ↹1 ↑500 ↓80 cost ?
 error: provider connection failed

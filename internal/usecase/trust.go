@@ -87,8 +87,7 @@ func ask(ctx context.Context, presentation *output.Presentation, request trustRe
 	// The operation's result is already determined; closing this handle is cleanup only.
 	defer func() { _ = terminal.Close() }()
 	// Panel already removed control sequences from the details, and output.Write would strip the tint as well.
-	row := func(text string) string { return output.PanelRow(terminal, text) }
-	details, question := trustDetails(request, row), trustPrompt
+	details, question := trustDetails(request), trustPrompt
 	if !directory {
 		details, question = settingsDetails(request), settingsPrompt
 	}
@@ -128,8 +127,8 @@ func settingsDetails(request trustRequest) []string {
 	return lines
 }
 
-// trustDetails lists what the agent reads in the request's directory, warns when the folder is not a Git repository root, shows the size of every instruction file and skill, and names how project settings loosen the shell sandbox. row cuts a line that may be long to one row of the terminal.
-func trustDetails(request trustRequest, row func(string) string) []string {
+// trustDetails lists what the agent reads in the request's directory, warns when the folder is not a Git repository root, shows the size of every instruction file and skill, and names how project settings loosen the shell sandbox.
+func trustDetails(request trustRequest) []string {
 	directory, discovery := request.Directory, request.Discovery
 	lines := []string{"Bash access in " + directory}
 	if !isGitRoot(directory) {
@@ -154,11 +153,13 @@ func trustDetails(request trustRequest, row func(string) string) []string {
 				} else {
 					projectInstructions++
 				}
-				lines = append(lines, label+sizedPath(directory, file.Path))
+				path, _, _ := sizedPath(directory, file.Path)
+				lines = append(lines, label+path)
 			}
 		} else if discovery.AgentsPath != "" {
 			projectInstructions++
-			lines = append(lines, "  Instructions   "+sizedPath(directory, discovery.AgentsPath))
+			path, _, _ := sizedPath(directory, discovery.AgentsPath)
+			lines = append(lines, "  Instructions   "+path)
 		}
 		if projectInstructions == 0 {
 			lines = append(lines, "  Instructions   none")
@@ -171,8 +172,8 @@ func trustDetails(request trustRequest, row func(string) string) []string {
 				projectSkills = append(projectSkills, skill)
 			}
 		}
-		lines = append(lines, skillLines(directory, "  Skills         ", discovery.SkillsPath, projectSkills, row)...)
-		lines = append(lines, skillLines(directory, "  Global skills  ", discovery.GlobalSkillsPath, globalSkills, row)...)
+		lines = append(lines, skillLines(directory, "  Skills         ", discovery.SkillsPath, projectSkills)...)
+		lines = append(lines, skillLines(directory, "  Global skills  ", discovery.GlobalSkillsPath, globalSkills)...)
 		if !discovery.Git {
 			lines = append(lines, "  Not a git repository: uio undo still restores the files a run changes, except files over 10 MiB and folders such as node_modules.")
 		}
@@ -236,40 +237,48 @@ func countNestedGitRepositories(directory string) int {
 // maximumMeasuredFile is the largest file whose tokens are counted for the trust question. A larger one shows its size, so an oversized file cannot delay the question.
 const maximumMeasuredFile = 1 << 20
 
-// fileSize describes how much of the context the file at path costs once the model reads it, as an estimated token count, or is empty when the file cannot be read.
-func fileSize(path string) string {
+// fileTokens estimates how much of the context the file at path costs once the model reads it. counted is false for a file that cannot be read or is too large to count, and size then holds the byte size when it is known.
+func fileTokens(path string) (count int64, size string, counted bool) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
-		return ""
+		return 0, "", false
 	}
 	if info.Size() > maximumMeasuredFile {
-		return textutil.Size(info.Size())
+		return 0, textutil.Size(info.Size()), false
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return ""
+		return 0, "", false
 	}
-	return output.EstimatedTokens(int64(tokens.Count(tokens.Generic, string(content))))
+	count = int64(tokens.Count(tokens.Generic, string(content)))
+	return count, output.EstimatedTokens(count), true
 }
 
-// sizedPath names a file relative to directory with its size, such as "AGENTS.md (~3.1k tokens)".
-func sizedPath(directory, path string) string {
-	name := shortPath(directory, path)
-	if size := fileSize(path); size != "" {
+// sizedPath names a file relative to directory with its size, such as "AGENTS.md (~3.1k tokens)". It also returns the token count behind that size, and whether the tokens were counted.
+func sizedPath(directory, path string) (name string, count int64, counted bool) {
+	name = shortPath(directory, path)
+	count, size, counted := fileTokens(path)
+	if size != "" {
 		name += " (" + size + ")"
 	}
-	return name
+	return name, count, counted
 }
 
-// skillLines lists the skills of one scope under their heading, each on one row with its path, size and description. The description comes from the repository, so it is redacted and joined into one line, and row cuts the result to the terminal.
-func skillLines(directory, label, folder string, skills []core.Skill, row func(string) string) []string {
+// skillLines lists the skills of one scope under a heading with their number and total tokens, each on its own line with its path and size. The heading has no total when a skill could not be counted, because the sum would be too low.
+func skillLines(directory, label, folder string, skills []core.Skill) []string {
 	if len(skills) == 0 {
 		return nil
 	}
-	lines := []string{fmt.Sprintf("%s%d in %s", label, len(skills), shortPath(directory, folder))}
+	heading := fmt.Sprintf("%s%d in %s", label, len(skills), shortPath(directory, folder))
+	lines, total, complete := []string{heading}, int64(0), true
 	for _, skill := range skills {
-		description := strings.Join(strings.Fields(textutil.Redact(textutil.Clean(skill.Description))), " ")
-		lines = append(lines, row("    "+sizedPath(directory, skill.Path)+": "+description))
+		path, count, counted := sizedPath(directory, skill.Path)
+		lines = append(lines, "    "+path)
+		total += count
+		complete = complete && counted
+	}
+	if complete {
+		lines[0] += " (" + output.EstimatedTokens(total) + ")"
 	}
 	return lines
 }

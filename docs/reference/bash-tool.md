@@ -79,11 +79,11 @@ Two events stop only the command that caused them:
 - The command reaches its timeout.
 - The command prints more than the total output limit.
 
-The result of such a command has the status `timed_out` or `output_limit`. Its exit code is 124, which is what the `timeout` command reports for a command that it stopped. The result holds the output that the command printed until then. The run continues. The label says what happened, such as `(stopped at its timeout after 60.0 s, output so far)`.
+The result of such a command has the status `timed_out` or `output_limit`. Its exit code is 124, which is what the `timeout` command reports for a command that it stopped. The result holds the output that the command printed until then. The run continues. The label says what happened, such as `(stopped at its timeout after 60.0s, output so far)`.
 
-When the run reaches its deadline, uio stops every command that still runs. The result of such a command has the status `deadline` and the exit code `null`, because the command has no exit status of its own. The result holds the output that the command printed and the time it ran. The label says `(stopped at the run deadline after 3.0 s, output so far)`. The run then ends.
+When the run reaches its deadline, uio stops every command that still runs. The result of such a command has the status `deadline` and the exit code `null`, because the command has no exit status of its own. The result holds the output that the command printed and the time it ran. The label says `(stopped at the run deadline after 3.0s, output so far)`. The run then ends.
 
-A command that a signal killed has the exit code 128 plus the signal number, as a shell reports it. Its label names the signal, such as `(exit 137, killed by SIGKILL, 0.3 s)`.
+A command that a signal killed has the exit code 128 plus the signal number, as a shell reports it. Its label names the signal, such as `(exit 137, killed by SIGKILL, 0.3s)`.
 
 ## Results
 
@@ -94,9 +94,9 @@ The output of each command has a label with three parts:
 - its outcome
 
 ```text
-$ [2/3] go test ./internal/... (exit 1, 4.2 s)
+$ [2/3] go test ./internal/... (exit 1, 4.2s)
 <output, at most tools.output_tokens>
-$ [1/3] ls -R (exit 0, 0.1 s)
+$ [1/3] ls -R (exit 0, 0.1s)
 <output>
 ```
 
@@ -183,7 +183,7 @@ A JPEG with an EXIF orientation tag, such as a portrait photo from a phone, is f
 `tools.minify_output` defaults to `auto`. When it is `auto` or `lossless` and `verbatim` is not `true`, uio rewrites the output of a command for the model if the output is at least 1 KiB. In `auto` mode it works in two stages (lossless transforms, then lossy shortening when the excerpt still exceeds `tools.output_tokens`). In `lossless` mode it runs only the first stage and leaves the rest to the token cut. In `off` mode it skips both stages. The label then names the transforms that changed the output, in order. It also gives the size before and after. The sizes are measured before the cut to `tools.output_tokens`.
 
 ```text
-curl -s api/items (exit 0, 0.3 s, minified: json, strings, urls; 223 KiB to 53 KiB; verbatim: true for the exact output)
+curl -s api/items (exit 0, 0.3s, minified: json, strings, urls; 223 KiB to 53 KiB; verbatim: true for the exact output)
 ```
 
 

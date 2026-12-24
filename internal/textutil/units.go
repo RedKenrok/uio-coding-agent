@@ -26,7 +26,7 @@ func Size(bytes int64) string {
 	return fmt.Sprintf("%.0f %s", value, unit)
 }
 
-// Duration writes a duration in seconds with one decimal and a space before the unit, such as "4.2 s". Short commands then read "0.0 s" rather than switching units, so a label always has the same shape.
+// Duration writes a duration in seconds with one decimal and no space before the unit, such as "4.2s". Short commands then read "0.0s" rather than switching units, so a label always has the same shape.
 func Duration(duration time.Duration) string {
-	return fmt.Sprintf("%.1f s", duration.Seconds())
+	return fmt.Sprintf("%.1fs", duration.Seconds())
 }

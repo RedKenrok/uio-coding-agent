@@ -140,7 +140,7 @@ func TestFooterCellsMatchTheLine(t *testing.T) {
 	if got := (Footer{Usage: core.Usage{Input: 10, Output: 2}}).Cells(); got.Cost != "unknown" || got.Input != "10" || got.Cache != "unknown" {
 		t.Fatalf("an unknown cost reads unknown, not cost ?: %+v", got)
 	}
-	if Elapsed(4440*time.Millisecond) != "4.4 s" {
+	if Elapsed(4440*time.Millisecond) != "4.4s" {
 		t.Fatal(Elapsed(4440 * time.Millisecond))
 	}
 }

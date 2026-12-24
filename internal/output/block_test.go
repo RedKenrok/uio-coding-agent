@@ -37,7 +37,7 @@ func blockRun(t *testing.T, stream support) string {
 // TestToolBlockPlain protects the redirected layout: only the "> " and "< " prefixes mark a call, with no padding lines and no color, so logs stay compact.
 func TestToolBlockPlain(t *testing.T) {
 	got := blockRun(t, support{})
-	want := "> go test ./...\n< exit 0 (~6 tokens, 1.5 s)\n> go test ./...\n< exit 2 (~6 tokens, 1.5 s)\n2 steps\n"
+	want := "> go test ./...\n< exit 0 (~6 tokens, 1.5s)\n> go test ./...\n< exit 2 (~6 tokens, 1.5s)\n2 steps\n"
 	if got != want {
 		t.Fatalf("%q", got)
 	}
@@ -63,11 +63,11 @@ func TestResultSummary(t *testing.T) {
 		result core.Result
 		want   string
 	}{
-		{core.Result{Status: core.ToolCompleted, Output: strings.Repeat("full ", 1000), ModelOutput: "a", Bytes: 5000, DurationMS: 1200}, "exit 0 (~1 token, 1.2 s)"},
-		{core.Result{Status: core.ToolCompleted, Output: "head", Bytes: 3 << 20, DurationMS: 12}, "exit 0 (3.0 MiB, 0.0 s)"},
-		{core.Result{Status: core.ToolCompleted, ModelOutput: "a", Bytes: 1, Media: []core.Media{image}}, "exit 0 (" + EstimatedTokens(1+image.EstimatedTokens()) + ", 0.0 s)"},
-		{core.Result{Status: core.ToolCompleted, ExitCode: 137, Signal: "SIGKILL"}, "exit 137, SIGKILL (no output, 0.0 s)"},
-		{core.Result{Status: core.ToolNotRun}, "not run (no output, 0.0 s)"},
+		{core.Result{Status: core.ToolCompleted, Output: strings.Repeat("full ", 1000), ModelOutput: "a", Bytes: 5000, DurationMS: 1200}, "exit 0 (~1 token, 1.2s)"},
+		{core.Result{Status: core.ToolCompleted, Output: "head", Bytes: 3 << 20, DurationMS: 12}, "exit 0 (3.0 MiB, 0.0s)"},
+		{core.Result{Status: core.ToolCompleted, ModelOutput: "a", Bytes: 1, Media: []core.Media{image}}, "exit 0 (" + EstimatedTokens(1+image.EstimatedTokens()) + ", 0.0s)"},
+		{core.Result{Status: core.ToolCompleted, ExitCode: 137, Signal: "SIGKILL"}, "exit 137, SIGKILL (no output, 0.0s)"},
+		{core.Result{Status: core.ToolNotRun}, "not run (no output, 0.0s)"},
 	} {
 		if got := resultSummary(testCase.result, nil); got != testCase.want {
 			t.Errorf("got %q, want %q", got, testCase.want)
@@ -120,7 +120,7 @@ func TestCommandListShowsResultsInFinishOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "> [1/3] sleep 2; echo a\n> [2/3] false\n> [3/3] echo c\n< [3/3] exit 0 (no output, 0.1 s)\n< [1/3] exit 0 (no output, 0.1 s)\n< [2/3] exit 1 (no output, 0.1 s)\n"
+	want := "> [1/3] sleep 2; echo a\n> [2/3] false\n> [3/3] echo c\n< [3/3] exit 0 (no output, 0.1s)\n< [1/3] exit 0 (no output, 0.1s)\n< [2/3] exit 1 (no output, 0.1s)\n"
 	if string(written) != want {
 		t.Fatalf("%q", written)
 	}

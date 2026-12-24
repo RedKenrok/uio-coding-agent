@@ -143,7 +143,7 @@ func TestFooterRedirectedAndASCII(t *testing.T) {
 			}
 			got := stderr.String()
 			// The footer is the first line that starts with the elapsed time, which varies with machine load, so only its format is checked.
-			elapsed := regexp.MustCompile(`(?m)^(Time: )?[0-9]+\.[0-9] s`)
+			elapsed := regexp.MustCompile(`(?m)^(Time: )?[0-9]+\.[0-9]s`)
 			if start := elapsed.FindStringIndex(got); start != nil {
 				got = elapsed.ReplaceAllString(got[start[0]:], "${1}Ts")
 			} else {
@@ -296,8 +296,8 @@ func TestStyledInterruptedTurnIsNotAnAnswer(t *testing.T) {
 	}
 }
 
-// commandDuration matches the duration in the heading of a stored tool result, such as "(exit 0, 0.1 s)".
-var commandDuration = regexp.MustCompile(`(\(exit -?\d+), [\d.]+ s\)`)
+// commandDuration matches the duration in the heading of a stored tool result, such as "(exit 0, 0.1s)".
+var commandDuration = regexp.MustCompile(`(\(exit -?\d+), [\d.]+s\)`)
 
 // TestThemeDoesNotChangeRequestsOrSavedText protects replay: the theme changes only presentation. Provider requests, saved text and assistant replay bytes stay identical across themes, and continuing a conversation adds no context notice.
 func TestThemeDoesNotChangeRequestsOrSavedText(t *testing.T) {
@@ -340,7 +340,7 @@ func TestThemeDoesNotChangeRequestsOrSavedText(t *testing.T) {
 				if result, ok := payload["result"].(map[string]any); ok {
 					if output, ok := result["output"].(string); ok {
 						// The duration in the result's heading depends on how fast the command ran, not on the theme.
-						storedText = append(storedText, commandDuration.ReplaceAllString(output, "$1 s)"))
+						storedText = append(storedText, commandDuration.ReplaceAllString(output, "$1)"))
 					}
 				}
 				if text, ok := payload["text"].(string); ok {
