@@ -17,8 +17,8 @@ import (
 // ActivityTick is how often the status line is redrawn, so its spinner and elapsed time show that the run is alive even while one step takes minutes.
 const ActivityTick = 100 * time.Millisecond
 
-// spinnerFrames are the frames of the spinner, an ellipsis that fills up. They have the same width, so text after the spinner does not move, and they are ASCII, so every locale can show them.
-var spinnerFrames = []string{".  ", ".. ", "..."}
+// spinnerFrames are the frames of the spinner, an ellipsis that fills up. They are ASCII, so every locale can show them.
+var spinnerFrames = []string{".", "..", "..."}
 
 // spinnerTicks is how many ticks each frame stays. A new frame on every tick would flicker.
 const spinnerTicks = 4
@@ -345,17 +345,17 @@ func (progress *activity) subagentStatus() string {
 	return progress.preview(name) + ": " + child
 }
 
-// describe is the status line's text: how long the run has taken and a spinner. The time comes first because the completion line starts with it too, so the line keeps its shape when the run ends. The tool block above already names the running commands, so only work that no other line shows is added.
-func (progress *activity) describe(now time.Time) string {
-	text := Elapsed(now.Sub(progress.started)) + " " + spinnerFrames[progress.frame/spinnerTicks%len(spinnerFrames)]
+// describe is the status line's text, at most width cells wide: how long the run has taken and a spinner. The time comes first because the completion line starts with it too, so the line keeps its shape when the run ends. The tool block above already names the running commands, so only work that no other line shows is added. The spinner ends the line, and a long command is cut before it, so the spinner stays visible.
+func (progress *activity) describe(now time.Time, width int) string {
+	text := Elapsed(now.Sub(progress.started))
 	if progress.compacting {
-		return text + " compacting the history"
+		text += " compacting the history"
+	} else if subagent := progress.subagentStatus(); subagent != "" {
+		text += " " + Preview(subagent)
 	}
-	if subagent := progress.subagentStatus(); subagent != "" {
-		// Only the untrusted part becomes one printable line here, because Preview would collapse the padding of the spinner.
-		return text + " " + Preview(subagent)
-	}
-	return strings.TrimRight(text, " ")
+	// The room of the widest frame is always kept free, so the cut does not move with the spinner.
+	room := width - len(" ...")
+	return bounded(bounded(text, room)+" "+spinnerFrames[progress.frame/spinnerTicks%len(spinnerFrames)], width)
 }
 
 // drawLocked writes the status line, with an empty row above it that sets it apart from the output before it. It requires the activity lock.
@@ -369,7 +369,7 @@ func (presentation *Presentation) drawLocked() {
 		presentation.clearLocked()
 		return
 	}
-	text := bounded(progress.describe(time.Now()), int(size.Col)-1)
+	text := progress.describe(time.Now(), int(size.Col)-1)
 	start := eraseLine
 	if !progress.visible {
 		start += "\n"
