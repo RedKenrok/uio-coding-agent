@@ -105,7 +105,7 @@ func (capture *Capture) Text() string {
 	}
 	text := string(capture.head)
 	if capture.Total > int64(capture.Limit) {
-		text += fmt.Sprintf("\n[truncated %d bytes]\n", capture.Total-int64(capture.Limit))
+		text += "\n[truncated " + textutil.Size(capture.Total-int64(capture.Limit)) + "]\n"
 	}
 	return bound(textutil.Clean(finalFrames(text+string(tail))), capture.Limit)
 }
@@ -134,13 +134,13 @@ func finalFrames(text string) string {
 	}
 }
 
-// Truncate cuts output for the model to at most limit tokens of the tokenizer family, which is exact for o200k and an estimate for the others. Build and test failures usually report their cause at the end, so a quarter of the budget keeps the start, where the command echo and early errors appear, and the rest keeps the end. The marker states how many bytes and about how many tokens were left out, so the model can tell the excerpt from the whole output and judge whether rerunning a narrower command is worth it. The cut is deterministic, so replaying a stored result always produces the same bytes.
+// Truncate cuts output for the model to at most limit tokens of the tokenizer family, which is exact for o200k and an estimate for the others. Build and test failures usually report their cause at the end, so a quarter of the budget keeps the start, where the command echo and early errors appear, and the rest keeps the end. The marker states the size and about how many tokens were left out, so the model can tell the excerpt from the whole output and judge whether rerunning a narrower command is worth it. The cut is deterministic, so replaying a stored result always produces the same bytes.
 func Truncate(text string, limit int, family tokens.Family) string {
 	if tokens.Within(family, text, limit) {
 		return text
 	}
 	profile := tokens.Measure(family, text)
-	// Neither count in the marker can exceed the whole output's, so the marker for the whole output costs at least as many tokens as the one the cut produces.
+	// The marker for the whole output costs about as many tokens as the one the cut produces. The loop corrects the few tokens by which a shorter number, such as "10 MiB" for "9.8 MiB", can differ.
 	available := max(limit-tokens.Count(family, omitted(len(text), profile.Total())), 0)
 	for {
 		excerpt := cut(text, profile, available)
@@ -181,7 +181,7 @@ func cut(text string, profile tokens.Profile, available int) string {
 
 // omitted is the marker that replaces the part Truncate leaves out.
 func omitted(bytes, count int) string {
-	return fmt.Sprintf("\n[%d bytes omitted, about %d tokens]\n", bytes, count)
+	return fmt.Sprintf("\n[%s omitted, about %d tokens]\n", textutil.Size(int64(bytes)), count)
 }
 
 // bound enforces a byte ceiling on already cleaned text. Sanitizing invalid bytes can expand UTF-8, so the ceiling must be applied again after cleaning.

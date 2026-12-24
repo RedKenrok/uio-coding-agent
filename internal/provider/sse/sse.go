@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // Read splits a server-sent event stream into events and passes the data of each one to handle. The total size is bounded by limit, because a provider response is untrusted input; one line may take all of it, because the Responses API sends the whole output in the one line of its completed event. Only data lines are used; event names, ids and comments are ignored.
@@ -44,7 +46,7 @@ func Read(reader io.Reader, limit int64, handle func([]byte) error) error {
 		}
 		if err != nil {
 			if limited.N <= 0 {
-				return fmt.Errorf("provider response exceeds %d bytes", limit)
+				return fmt.Errorf("provider response exceeds %s", textutil.Size(int64(limit)))
 			}
 			if errors.Is(err, context.Canceled) {
 				return fmt.Errorf("interrupted while the answer was streaming: %w", err)

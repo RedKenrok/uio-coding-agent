@@ -161,7 +161,7 @@ The `TRUNCATE` checkpoint also empties the WAL file when no other connection rea
 
 ### Size bounds at write time
 
-- The aggregate instruction, piped stdin and `--file` attachments are limited to a fixed 1 MiB. Project instructions and skills have their own limits ([captured context](requests-and-replay.md)). Oversized `--file` attachments are refused before the model is contacted; FIFO and device paths passed to `--file` are refused. Piped stdin waits until EOF or cancellation and keeps its start and end in bounded head/tail buffers around a `[N bytes omitted]` marker when it exceeds the remaining text budget.
+- The aggregate instruction, piped stdin and `--file` attachments are limited to a fixed 1 MiB. Project instructions and skills have their own limits ([captured context](requests-and-replay.md)). Oversized `--file` attachments are refused before the model is contacted; FIFO and device paths passed to `--file` are refused. Piped stdin waits until EOF or cancellation and keeps its start and end in bounded head/tail buffers around a marker such as `[3.9 MiB omitted]` when it exceeds the remaining text budget.
 - Tool output capture retains at most a fixed 256 KiB per call. It uses bounded head/tail buffers while it drains the stream. It counts discarded bytes without spooling them to disk. A command stops after a fixed 16 MiB of total output. The model sees a smaller, deterministic truncation ([tool supervision](tools-and-supervision.md)).
 
 ## Event model

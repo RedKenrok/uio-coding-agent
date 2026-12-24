@@ -5,7 +5,6 @@ import (
 	"context"
 	byteorder "encoding/binary"
 	"errors"
-	"fmt"
 	"hash/crc32"
 	"image"
 	"image/png"
@@ -22,6 +21,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
 	"github.com/RedKenrok/uio-coding-agent/internal/mediafile"
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // paddedPNG returns one whole PNG of exactly size bytes. A text chunk holds the padding, so the image stays valid at any size.
@@ -166,7 +166,7 @@ func TestReadPipedTextOversizedAndBounded(t *testing.T) {
 	if !strings.HasPrefix(text, headLine) || !strings.HasSuffix(text, tailLine) {
 		t.Fatalf("expected head and tail preserved: prefix=%q suffix=%q", text[:min(40, len(text))], text[max(0, len(text)-40):])
 	}
-	marker := fmt.Sprintf("\n[%d bytes omitted]\n", omitted)
+	marker := "\n[" + textutil.Size(omitted) + " omitted]\n"
 	if !strings.Contains(text, marker) {
 		t.Fatalf("expected omission marker %q in output", marker)
 	}

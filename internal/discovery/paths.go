@@ -191,7 +191,7 @@ func smallFile(path string) (string, error) {
 		return "", err
 	}
 	if len(content) > 4096 {
-		return "", errors.New("git metadata exceeds 4096 bytes")
+		return "", errors.New("git metadata exceeds 4.0 KiB")
 	}
 	return string(content), nil
 }

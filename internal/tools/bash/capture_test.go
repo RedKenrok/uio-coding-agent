@@ -63,13 +63,11 @@ func numberedLines(count int) string {
 	return builder.String()
 }
 
-// parseMarker reads the counts of a marker, the text between "[" and "]".
-func parseMarker(t *testing.T, marker string) (omittedBytes, omittedTokens int) {
-	t.Helper()
-	if _, err := fmt.Sscanf(marker, "%d bytes omitted, about %d tokens", &omittedBytes, &omittedTokens); err != nil {
-		t.Fatal(marker, err)
-	}
-	return omittedBytes, omittedTokens
+// parseMarker reads the size, such as "12 KiB", and the token count of a marker, the text between "[" and "]".
+func parseMarker(marker string) (size string, omittedTokens int, err error) {
+	size, rest, _ := strings.Cut(marker, " omitted, ")
+	_, err = fmt.Sscanf(rest, "about %d tokens", &omittedTokens)
+	return size, omittedTokens, err
 }
 
 // TestTruncateAroundLimit protects the boundary: output that costs exactly the limit stays whole, and one token more is cut to within the limit and keeps its end.
@@ -81,7 +79,7 @@ func TestTruncateAroundLimit(t *testing.T) {
 			t.Fatal(family, "output at the limit must stay whole")
 		}
 		got := Truncate(text, limit-1, family)
-		if got == text || tokens.Count(family, got) > limit-1 || !strings.HasSuffix(got, "y") || !strings.Contains(got, " bytes omitted, about ") {
+		if got == text || tokens.Count(family, got) > limit-1 || !strings.HasSuffix(got, "y") || !strings.Contains(got, " omitted, about ") {
 			t.Fatal(family, tokens.Count(family, got), got)
 		}
 	}
@@ -97,10 +95,13 @@ func TestTruncateKeepsQuarterHeadAndTail(t *testing.T) {
 			t.Fatal(family, tokens.Count(family, got), got)
 		}
 		marker, rest, _ := strings.Cut(tail, "]\n")
-		omittedBytes, omittedTokens := parseMarker(t, marker)
-		// The marker must account for exactly the bytes between the kept head and tail, and for about their tokens.
-		if len(head)+omittedBytes+len(rest) != len(text) || !strings.HasSuffix(text, rest) {
-			t.Fatal(family, len(head), omittedBytes, len(rest), len(text))
+		size, omittedTokens, err := parseMarker(marker)
+		if err != nil {
+			t.Fatal(family, marker, err)
+		}
+		// The marker must give the size of exactly the part between the kept head and tail, and for about their tokens.
+		if size != textutil.Size(int64(len(text)-len(head)-len(rest))) || !strings.HasSuffix(text, rest) {
+			t.Fatal(family, len(head), size, len(rest), len(text))
 		}
 		if exact := tokens.Count(family, text[len(head):len(text)-len(rest)]); omittedTokens < exact-2 || omittedTokens > exact+2 {
 			t.Fatal(family, "omitted tokens", omittedTokens, exact)
@@ -139,7 +140,7 @@ func TestTruncateMultiByteCutPoints(t *testing.T) {
 				if tokens.Count(family, got) > limit || !utf8.ValidString(got) || strings.ContainsRune(got, utf8.RuneError) {
 					t.Fatal(family, offset, limit, tokens.Count(family, got), got)
 				}
-				if !strings.HasSuffix(got, "é") || !strings.Contains(got, " bytes omitted, about ") {
+				if !strings.HasSuffix(got, "é") || !strings.Contains(got, " omitted, about ") {
 					t.Fatal(family, offset, limit, got)
 				}
 			}
@@ -238,8 +239,8 @@ func FuzzTruncate(f *testing.F) {
 			return
 		}
 		marker, tail, ok := strings.Cut(rest, "]\n")
-		var omittedBytes, omittedTokens int
-		if _, err := fmt.Sscanf(marker, "%d bytes omitted, about %d tokens", &omittedBytes, &omittedTokens); !ok || err != nil {
+		size, _, err := parseMarker(marker)
+		if !ok || err != nil {
 			t.Fatalf("no marker in %q", got)
 		}
 		// A limit too small for the marker leaves little more than the marker; any other cut stays within the limit.
@@ -247,7 +248,9 @@ func FuzzTruncate(f *testing.F) {
 			t.Fatalf("Truncate(%q, %d) = %q costs %d", text, limit, got, tokens.Count(family, got))
 		}
 		head = strings.TrimSuffix(head, "\n")
-		if !strings.HasPrefix(text, head) || !strings.HasSuffix(text, tail) || len(head)+omittedBytes+len(tail) < len(text)-1 || len(head)+omittedBytes+len(tail) > len(text) {
+		// The newline before the marker can belong to the text, so the size may leave out one byte.
+		removed := int64(len(text) - len(head) - len(tail))
+		if !strings.HasPrefix(text, head) || !strings.HasSuffix(text, tail) || size != textutil.Size(removed) && size != textutil.Size(removed-1) {
 			t.Fatalf("marker does not account for the cut: %q from %q", got, text)
 		}
 	})

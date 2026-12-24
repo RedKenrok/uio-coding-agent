@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // The functions below work on the output of json.Compact. That text is valid JSON without insignificant whitespace, so a value can be found by scanning brackets and strings without decoding anything, and every key, number and string is copied byte for byte.
@@ -127,7 +129,7 @@ func shortenStrings(compact string, keep int) string {
 		} else {
 			cut := safeCut(compact, position+1, position+1+keep)
 			builder.WriteString(compact[position:cut])
-			fmt.Fprintf(&builder, `... [%d bytes omitted]"`, end-1-cut)
+			fmt.Fprintf(&builder, `... [%s omitted]"`, textutil.Size(int64(end-1-cut)))
 		}
 		position = end
 	}

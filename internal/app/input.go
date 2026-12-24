@@ -62,9 +62,9 @@ const (
 // inputTooLarge names the allowance a part did not fit: the text limit, and the room left for images and PDFs.
 func inputTooLarge(name string, textLimit, mediaAllowance int) error {
 	if mediaAllowance < mediafile.MaxOriginalBytes {
-		return fmt.Errorf("%s does not fit: input exceeds %d bytes of text, and images and PDFs together are limited to %d MiB", name, textLimit, maxMediaBytes>>20)
+		return fmt.Errorf("%s does not fit: input exceeds %s of text, and images and PDFs together are limited to %d MiB", name, textutil.Size(int64(textLimit)), maxMediaBytes>>20)
 	}
-	return fmt.Errorf("%s does not fit: input exceeds %d bytes of text, and an image or PDF is limited to %d MiB", name, textLimit, mediafile.MaxOriginalBytes>>20)
+	return fmt.Errorf("%s does not fit: input exceeds %s of text, and an image or PDF is limited to %d MiB", name, textutil.Size(int64(textLimit)), mediafile.MaxOriginalBytes>>20)
 }
 
 // stdinHoldsInput reports whether standard input is a pipe or a file that the prompt reads, rather than a terminal or a device.
@@ -180,7 +180,7 @@ func appendBounded(slice, data []byte, maxCapacity int) []byte {
 // readPipedText streams UTF-8 text from prefix followed by reader within a peak memory bound near budget. When the stream fits budget, every byte is returned unchanged; when it exceeds budget, the first quarter and last three quarters are kept around an omission marker snapped to line boundaries.
 func readPipedText(ctx context.Context, reader io.Reader, prefix []byte, budget int) ([]byte, int64, error) {
 	if budget <= 0 {
-		return nil, 0, fmt.Errorf("input exceeds %d bytes", budget)
+		return nil, 0, fmt.Errorf("input exceeds %s", textutil.Size(int64(budget)))
 	}
 	headCapacity := budget / 4
 	tailCapacity := budget - headCapacity
@@ -277,10 +277,10 @@ func readPipedText(ctx context.Context, reader io.Reader, prefix []byte, budget 
 	}
 
 	omitted := total - int64(len(head)) - int64(len(tail))
-	marker := fmt.Sprintf("\n[%d bytes omitted]\n", omitted)
+	marker := "\n[" + textutil.Size(omitted) + " omitted]\n"
 	for len(head)+len(marker)+len(tail) > budget {
 		if len(marker) > budget {
-			return nil, 0, fmt.Errorf("input exceeds %d bytes", budget)
+			return nil, 0, fmt.Errorf("input exceeds %s", textutil.Size(int64(budget)))
 		}
 		excess := len(head) + len(marker) + len(tail) - budget
 		if len(tail) > 0 {
@@ -290,10 +290,10 @@ func readPipedText(ctx context.Context, reader io.Reader, prefix []byte, budget 
 			cut := min(excess, len(head))
 			head = trimRightIncompleteUTF8(head[:len(head)-cut])
 		} else {
-			return nil, 0, fmt.Errorf("input exceeds %d bytes", budget)
+			return nil, 0, fmt.Errorf("input exceeds %s", textutil.Size(int64(budget)))
 		}
 		omitted = total - int64(len(head)) - int64(len(tail))
-		marker = fmt.Sprintf("\n[%d bytes omitted]\n", omitted)
+		marker = "\n[" + textutil.Size(omitted) + " omitted]\n"
 	}
 	result := make([]byte, 0, len(head)+len(marker)+len(tail))
 	result = append(result, head...)
@@ -383,7 +383,7 @@ func (state *inputState) readRegular(reader io.Reader, file fileReference, size 
 	}
 	state.used += len(data)
 	if state.used > state.textLimit {
-		return fmt.Errorf("input exceeds %d bytes", state.textLimit)
+		return fmt.Errorf("input exceeds %s", textutil.Size(int64(state.textLimit)))
 	}
 	if !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
 		return fmt.Errorf("%s is binary data; uio reads text, PNG, JPEG, GIF or WebP images and PDFs", name)
@@ -405,7 +405,7 @@ func readInput(ctx context.Context, options *cli.Options, settings config.Settin
 		return nil, errors.New("the prompt must be UTF-8 text without NUL bytes")
 	}
 	if len(options.Prompt) > limits.InputBytes {
-		return nil, fmt.Errorf("input exceeds %d bytes", limits.InputBytes)
+		return nil, fmt.Errorf("input exceeds %s", textutil.Size(int64(limits.InputBytes)))
 	}
 	if settings.Input.References && !delegatedInputs.active {
 		options.References = true
@@ -513,7 +513,7 @@ func readStdinAttachment(ctx context.Context, reader io.Reader, textLimit, textU
 	}
 	budget := textLimit - textUsed
 	if budget <= 0 {
-		return nil, fmt.Errorf("input exceeds %d bytes", textLimit)
+		return nil, fmt.Errorf("input exceeds %s", textutil.Size(int64(textLimit)))
 	}
 	data, omitted, textErr := readPipedText(ctx, reader, prefix, budget)
 	if errors.Is(textErr, errBinaryInput) {
@@ -521,12 +521,12 @@ func readStdinAttachment(ctx context.Context, reader io.Reader, textLimit, textU
 	}
 	if textErr != nil {
 		if strings.HasPrefix(textErr.Error(), "input exceeds ") {
-			return nil, fmt.Errorf("input exceeds %d bytes", textLimit)
+			return nil, fmt.Errorf("input exceeds %s", textutil.Size(int64(textLimit)))
 		}
 		return nil, textErr
 	}
 	if omitted > 0 {
-		_ = presentation.Line(output.Warning, fmt.Sprintf("uio: stdin truncated; %d bytes omitted", omitted))
+		_ = presentation.Line(output.Warning, fmt.Sprintf("uio: stdin truncated; %s omitted", textutil.Size(omitted)))
 	}
 	if len(data) == 0 {
 		return nil, nil

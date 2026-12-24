@@ -13,6 +13,7 @@ import (
 
 	"github.com/RedKenrok/uio-coding-agent/internal/baseurl"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // OIUProviderName is the built-in provider name populated from oiu's discovery file.
@@ -98,7 +99,7 @@ func DiscoverOIUAt(path string) OIUDiscovery {
 		return result
 	}
 	if len(content) > oiuDiscoveryMaxBytes {
-		result.Err = fmt.Errorf("oiu discovery file %s exceeds %d bytes", path, oiuDiscoveryMaxBytes)
+		result.Err = fmt.Errorf("oiu discovery file %s exceeds %s", path, textutil.Size(oiuDiscoveryMaxBytes))
 		return result
 	}
 	var document oiuEndpointDocument

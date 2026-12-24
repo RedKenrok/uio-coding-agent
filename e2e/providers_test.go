@@ -586,7 +586,7 @@ func TestBashFitsJSONUnderTheModelLimit(t *testing.T) {
 			continue
 		}
 		model := event.Payload.Result.ModelOutput
-		if !strings.Contains(event.Payload.Result.Output, pretty) || !strings.Contains(model, "minified: json, urls; ") || strings.Contains(model, "https://") || strings.Contains(model, "bytes omitted") {
+		if !strings.Contains(event.Payload.Result.Output, pretty) || !strings.Contains(model, "minified: json, urls; ") || strings.Contains(model, "https://") || strings.Contains(model, "bytes omitted") || strings.Contains(model, "iB omitted") {
 			t.Fatal(model)
 		}
 		if !strings.Contains(model, "[{\"id\":0},{\"id\":1},") || !strings.Contains(model, ",{\"id\":59}]\n") {

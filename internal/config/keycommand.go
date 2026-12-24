@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // apiKeyCommandTimeout bounds how long providers.NAME.api_key_command may run when the caller's context has no tighter deadline.
@@ -51,7 +53,7 @@ func ResolveAPIKey(ctx context.Context, provider string, endpoint Endpoint) (str
 		return "", fmt.Errorf("providers.%s.api_key_command could not start", provider)
 	}
 	if stdout.overflow {
-		return "", fmt.Errorf("providers.%s.api_key_command output exceeds %d bytes", provider, apiKeyCommandMaxBytes)
+		return "", fmt.Errorf("providers.%s.api_key_command output exceeds %s", provider, textutil.Size(apiKeyCommandMaxBytes))
 	}
 	key := strings.TrimSpace(stdout.buffer.String())
 	if key == "" {
@@ -98,7 +100,7 @@ func readAPIKeyFile(provider, path string) (string, error) {
 		return "", fmt.Errorf("providers.%s api_key_file %s cannot be read", provider, path)
 	}
 	if len(content) > apiKeyCommandMaxBytes {
-		return "", fmt.Errorf("providers.%s api_key_file %s exceeds %d bytes", provider, path, apiKeyCommandMaxBytes)
+		return "", fmt.Errorf("providers.%s api_key_file %s exceeds %s", provider, path, textutil.Size(apiKeyCommandMaxBytes))
 	}
 	key := strings.TrimSpace(string(content))
 	if key == "" {

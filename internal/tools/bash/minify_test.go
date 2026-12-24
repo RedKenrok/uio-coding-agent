@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -187,10 +188,10 @@ func TestMinifyFitsOnlyOverTheLimit(t *testing.T) {
 		t.Fatalf("strings shortened under the limit: %v", minification)
 	}
 	got, minification := Minify("gh api issues", data, within(3000))
-	if len(minification.Transforms) != 2 || minification.Transforms[1] != (core.AppliedTransform{Name: "strings", Version: 2}) || tokens.Count(tokens.O200k, got) > 3000 || !json.Valid([]byte(got)) {
+	if len(minification.Transforms) != 2 || minification.Transforms[1] != (core.AppliedTransform{Name: "strings", Version: 3}) || tokens.Count(tokens.O200k, got) > 3000 || !json.Valid([]byte(got)) {
 		t.Fatal(minification, tokens.Count(tokens.O200k, got))
 	}
-	if !strings.Contains(got, `"id":19,`) || !strings.Contains(got, "bytes omitted]\"") {
+	if !strings.Contains(got, `"id":19,`) || !omittedSize.MatchString(got) {
 		t.Fatalf("every record must stay, with shortened bodies: %q", got[:300])
 	}
 	// The longest step that fits is used, so values keep as much as the limit allows.
@@ -232,6 +233,9 @@ func TestLayoutJSON(t *testing.T) {
 	}
 }
 
+// omittedSize matches the note that replaces the end of a shortened string or the middle of a cut output, but not the one for a URL.
+var omittedSize = regexp.MustCompile(`(bytes?|[KMG]iB) omitted`)
+
 // TestShortenStrings protects that long values are cut with a note inside the quotes, keys stay whole, and a cut never splits an escape or a multi-byte character.
 func TestShortenStrings(t *testing.T) {
 	long := strings.Repeat("a", 100)
@@ -246,6 +250,7 @@ func TestShortenStrings(t *testing.T) {
 		{`["aaaaaaaaé` + long + `"]`, 10, `["aaaaaaaaé... [100 bytes omitted]"]`},
 		{`["aaaaaaaaa\"` + long + `"]`, 10, `["aaaaaaaaa... [102 bytes omitted]"]`},
 		{`["aaaaaaaaaé` + long + `"]`, 10, `["aaaaaaaaa... [102 bytes omitted]"]`},
+		{`["` + strings.Repeat("a", 3082) + `"]`, 10, `["aaaaaaaaaa... [3.0 KiB omitted]"]`},
 	} {
 		got := shortenStrings(testCase.input, testCase.keep)
 		if got != testCase.want || !json.Valid([]byte(got)) {
@@ -338,7 +343,7 @@ func TestLossyJSONKeepsWhatMatters(t *testing.T) {
 			`{"Action":"fail","Package":"example/p","Test":"TestBroken"}`)
 		data := strings.Join(lines, "\n") + "\n"
 		got, _ := Minify("go test -json ./...", data, within(tokens.Count(tokens.O200k, data)*9/10))
-		if !strings.Contains(got, failure) || !strings.Contains(got, "bytes omitted") {
+		if !strings.Contains(got, failure) || !omittedSize.MatchString(got) {
 			t.Fatalf("the failing output must stay whole while passing lines are shortened: %.300s", got[len(got)-600:])
 		}
 	})
@@ -355,7 +360,7 @@ func TestMinifyModeLosslessAndOff(t *testing.T) {
 
 	// Auto mode applies lossy transforms when over budget.
 	autoOut, autoInfo := MinifyMode("gh api issues", pretty, MinifyAuto, within(500))
-	if autoInfo == nil || !strings.Contains(autoOut, "bytes omitted") || strings.Contains(autoOut, `"html_url"`) {
+	if autoInfo == nil || !omittedSize.MatchString(autoOut) || strings.Contains(autoOut, `"html_url"`) {
 		t.Fatalf("expected auto mode to shorten strings and drop url fields: info=%v out=%.300s", autoInfo, autoOut)
 	}
 
@@ -364,7 +369,7 @@ func TestMinifyModeLosslessAndOff(t *testing.T) {
 	if losslessInfo == nil || len(losslessInfo.Transforms) != 1 || losslessInfo.Transforms[0].Name != "json" {
 		t.Fatalf("expected only lossless json transform, got %+v", losslessInfo)
 	}
-	if strings.Contains(losslessOut, "bytes omitted") || strings.Contains(losslessOut, "[URL omitted]") {
+	if omittedSize.MatchString(losslessOut) || strings.Contains(losslessOut, "[URL omitted]") {
 		t.Fatalf("lossless mode must never shorten strings or drop URLs: %.300s", losslessOut)
 	}
 	if strings.Count(losslessOut, longBody) != 30 || strings.Count(losslessOut, `"html_url":"https://example.com/item/`) != 30 {

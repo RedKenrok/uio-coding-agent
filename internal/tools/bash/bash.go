@@ -558,18 +558,18 @@ func (tool Tool) binaryOutput(capture *Capture) (text, summary string, pictures 
 		case !capture.Binary():
 			return capture.Text(), "", nil
 		case capture.Late() && (tool.Images || tool.PDFs):
-			return "", fmt.Sprintf("[binary output, %d bytes, not shown: images and PDFs reach you only when at most %d KiB of text comes before them. Print the files first, or without the other output.]", capture.Total, capture.Limit>>10), nil
+			return "", fmt.Sprintf("[binary output, %s, not shown: images and PDFs reach you only when at most %d KiB of text comes before them. Print the files first, or without the other output.]", textutil.Size(capture.Total), capture.Limit>>10), nil
 		case capture.TooLarge() && (tool.Images || tool.PDFs):
-			return "", fmt.Sprintf("[binary output, %d bytes, not shown: images and PDFs reach you only in output of at most %d MiB. Print fewer files, or make images smaller with: magick FILE -resize 2000x2000 png:- (ImageMagick)]", capture.Total, imageOutputLimit>>20), nil
+			return "", fmt.Sprintf("[binary output, %s, not shown: images and PDFs reach you only in output of at most %d MiB. Print fewer files, or make images smaller with: magick FILE -resize 2000x2000 png:- (ImageMagick)]", textutil.Size(capture.Total), imageOutputLimit>>20), nil
 		case tool.Images && tool.PDFs:
 			// The guidance does not list the formats, so the model learns them here, when a file it printed is not one of them.
-			return "", fmt.Sprintf("[binary output, %d bytes, not shown: only whole PNG, JPEG, GIF and WebP still images and PDFs reach you as files; convert other images with: magick 'FILE[0]' png:-]", capture.Total), nil
+			return "", fmt.Sprintf("[binary output, %s, not shown: only whole PNG, JPEG, GIF and WebP still images and PDFs reach you as files; convert other images with: magick 'FILE[0]' png:-]", textutil.Size(capture.Total)), nil
 		case tool.Images:
-			return "", fmt.Sprintf("[binary output, %d bytes, not shown: only whole PNG, JPEG, GIF and WebP still images reach you as images; convert others with: magick 'FILE[0]' png:-]", capture.Total), nil
+			return "", fmt.Sprintf("[binary output, %s, not shown: only whole PNG, JPEG, GIF and WebP still images reach you as images; convert others with: magick 'FILE[0]' png:-]", textutil.Size(capture.Total)), nil
 		case tool.PDFs:
-			return "", fmt.Sprintf("[binary output, %d bytes, not shown: only whole PDFs reach you as files]", capture.Total), nil
+			return "", fmt.Sprintf("[binary output, %s, not shown: only whole PDFs reach you as files]", textutil.Size(capture.Total)), nil
 		}
-		return "", fmt.Sprintf("[binary output, %d bytes, not shown]", capture.Total), nil
+		return "", fmt.Sprintf("[binary output, %s, not shown]", textutil.Size(capture.Total)), nil
 	}
 	raw := capture.Raw()
 	rebuilt := Capture{Limit: capture.Limit}
@@ -578,7 +578,7 @@ func (tool Tool) binaryOutput(capture *Capture) (text, summary string, pictures 
 		between := raw[position:item.Offset]
 		if bytes.IndexByte(between, 0) >= 0 {
 			// Binary bytes besides the files, such as a cut or animated image, cannot become text.
-			return "", fmt.Sprintf("[binary output, %d bytes, not shown: it holds whole files and other binary data. Print the images and PDFs without other binary output.]", capture.Total), nil
+			return "", fmt.Sprintf("[binary output, %s, not shown: it holds whole files and other binary data. Print the images and PDFs without other binary output.]", textutil.Size(capture.Total)), nil
 		}
 		_, _ = rebuilt.Write(between)
 		if len(between) > 0 && between[len(between)-1] != '\n' {
@@ -620,7 +620,7 @@ func (tool Tool) binaryOutput(capture *Capture) (text, summary string, pictures 
 	}
 	rest := raw[position:]
 	if bytes.IndexByte(rest, 0) >= 0 {
-		return "", fmt.Sprintf("[binary output, %d bytes, not shown: it holds whole files and other binary data. Print the images and PDFs without other binary output.]", capture.Total), nil
+		return "", fmt.Sprintf("[binary output, %s, not shown: it holds whole files and other binary data. Print the images and PDFs without other binary output.]", textutil.Size(capture.Total)), nil
 	}
 	_, _ = rebuilt.Write(rest)
 	return strings.TrimSuffix(rebuilt.Text(), "\n"), "", pictures
