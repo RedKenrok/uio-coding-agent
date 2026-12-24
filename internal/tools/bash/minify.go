@@ -352,7 +352,7 @@ type FitTransform struct {
 
 // FitTransforms lists the lossy rewrites in the order they are tried. Each applies to one kind of output and leaves the other unchanged. They are judged by how much of an output reaches the model under the limit rather than by tokens alone: tools/tokencount measures them at the default limit.
 var FitTransforms = []FitTransform{
-	{Name: "strings", Version: 2, Apply: fitStrings},
+	{Name: "strings", Version: 3, Apply: fitStrings},
 	{Name: "urls", Version: 2, Apply: fitURLs},
 	{Name: "repeats", Version: 1, Apply: fitRepeats},
 }

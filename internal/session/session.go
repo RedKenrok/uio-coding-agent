@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -93,7 +92,7 @@ func readText(path string, limit int) (string, string, int, bool, error) {
 	}
 	text := textutil.Clean(string(content))
 	if truncated {
-		text += fmt.Sprintf("\n[instructions truncated at %d bytes]", limit)
+		text += "\n[instructions truncated at " + textutil.Size(int64(limit)) + "]"
 	}
 	return text, digest, len(content), truncated, nil
 }
@@ -187,7 +186,7 @@ func DiscoverInstructions(paths discovery.Paths, folder string, instructionsLimi
 		}
 		if remaining <= 0 {
 			if !truncatedAny {
-				warnings = append(warnings, fmt.Sprintf("project instructions truncated at %d bytes", instructionsLimit))
+				warnings = append(warnings, "project instructions truncated at "+textutil.Size(int64(instructionsLimit)))
 				truncatedAny = true
 			}
 			continue
@@ -198,7 +197,7 @@ func DiscoverInstructions(paths discovery.Paths, folder string, instructionsLimi
 		}
 		remaining -= consumed
 		if truncated && !truncatedAny {
-			warnings = append(warnings, fmt.Sprintf("project instructions truncated at %d bytes", instructionsLimit))
+			warnings = append(warnings, "project instructions truncated at "+textutil.Size(int64(instructionsLimit)))
 			truncatedAny = true
 		}
 		files = append(files, InstructionFile{

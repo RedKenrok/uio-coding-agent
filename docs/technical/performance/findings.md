@@ -189,7 +189,7 @@ The [multi-tool task workload](workloads.md#multi-tool-task-workload) makes 10 r
 
 ### Tool output limit
 
-A cut tool output keeps a quarter of its budget from the start and three quarters from the end. A `[N bytes omitted]` marker joins the two parts, and the cuts move to line boundaries. In a live trial with a free model and four failing builds, this cut found the cause in 12 of 12 runs. Keeping only the start found it in 3 of 12. A budget of 16 KiB matched 32 KiB in every run at half the prompt tokens. A budget of 8 KiB lost a linker error whose cause sat 8.7 KB before the end. The [token limit](#tool-output-token-limit) is sized from that 16 KiB result.
+A cut tool output keeps a quarter of its budget from the start and three quarters from the end. A `[SIZE omitted, about T tokens]` marker joins the two parts, and the cuts move to line boundaries. In a live trial with a free model and four failing builds, this cut found the cause in 12 of 12 runs. Keeping only the start found it in 3 of 12. A budget of 16 KiB matched 32 KiB in every run at half the prompt tokens. A budget of 8 KiB lost a linker error whose cause sat 8.7 KB before the end. The [token limit](#tool-output-token-limit) is sized from that 16 KiB result.
 
 ### Tool output token limit
 

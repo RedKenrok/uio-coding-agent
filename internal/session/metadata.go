@@ -81,7 +81,7 @@ func frontmatter(source io.Reader) ([]byte, error) {
 		line, err := reader.ReadString('\n')
 		consumed += len(line)
 		if consumed > frontmatterBytes {
-			return nil, fmt.Errorf("frontmatter exceeds %d bytes", frontmatterBytes)
+			return nil, fmt.Errorf("frontmatter exceeds %s", textutil.Size(frontmatterBytes))
 		}
 		if err != nil && err != io.EOF {
 			return nil, errors.New("cannot read frontmatter")

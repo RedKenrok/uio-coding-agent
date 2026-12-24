@@ -335,7 +335,7 @@ func printPreview(dependencies Dependencies, report previewReport) {
 			if attachment.SizeBytes == nil {
 				parts = append(parts, attachment.Name+" (size unknown)")
 			} else {
-				parts = append(parts, fmt.Sprintf("%s (%d bytes)", attachment.Name, *attachment.SizeBytes))
+				parts = append(parts, fmt.Sprintf("%s (%s)", attachment.Name, textutil.Size(*attachment.SizeBytes)))
 			}
 		}
 		presentation.Println("Attachments: " + strings.Join(parts, ", "))

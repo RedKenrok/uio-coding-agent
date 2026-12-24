@@ -26,7 +26,7 @@ Line numbers start at 1 and include both ends. With `-f`, an existing filename w
 
 By default, `@path` tokens expand only with `--references` (including text from `--edit`), so a literal `@` stays plain text. Set `uio settings set input.references true` to expand `@path` on every prompt automatically (and pass `--set input.references=false` to turn it off for one prompt). Escape a literal `@` with `@@`, and wrap paths with spaces, colons or trailing punctuation in `{...}`. Relative paths resolve from your invoking shell's directory. Inline references must stay inside the project; use `-f` for files outside it. uio never expands globs, shell variables or URLs, and never follows references inside attachments or instructions.
 
-Files and piped stdin are separate attachments (at most 32 per prompt). `--file` refuses FIFOs and devices; stdin from a terminal or `/dev/null` is ignored. Text attachments and piped text share a 1 MiB limit; when piped stdin exceeds the remaining budget, uio keeps its start and end around a `[N bytes omitted]` marker and notes the omitted bytes on stderr. Waiting on an open stdin pipe prints a note naming `--no-stdin` after one second.
+Files and piped stdin are separate attachments (at most 32 per prompt). `--file` refuses FIFOs and devices; stdin from a terminal or `/dev/null` is ignored. Text attachments and piped text share a 1 MiB limit; when piped stdin exceeds the remaining budget, uio keeps its start and end around a marker such as `[3.9 MiB omitted]` and notes the omitted size on stderr. Waiting on an open stdin pipe prints a note naming `--no-stdin` after one second.
 
 ## Write the prompt in an editor
 

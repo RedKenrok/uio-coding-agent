@@ -143,11 +143,11 @@ Each image format states where an image ends. A PDF ends with its last `%%EOF` b
 | A PDF that is too large or encrypted | yes | `[pdf: 140 pages, 9.1 MiB, not shown: REASON]`, with a `pdftotext` or `qpdf` command |
 | Whole images | no | `[image: PNG 800x600, 120 KiB, not shown: this model does not read images]` |
 | Whole PDFs | no | `[pdf: 3 pages, 212 KiB, not shown: this model does not read PDFs; print the text with: pdftotext FILE -]` |
-| Files together with other binary data, such as a cut or animated image | either | `[binary output, N bytes, not shown: it holds whole files and other binary data. ...]` |
-| Files after more than 256 KiB of text | yes | `[binary output, N bytes, not shown: images and PDFs reach you only when at most 256 KiB of text comes before them. ...]` |
-| Binary output of more than 20 MiB | yes | `[binary output, N bytes, not shown: images and PDFs reach you only in output of at most 20 MiB. ...]` |
-| Other binary data | yes | `[binary output, N bytes, not shown: only whole PNG, JPEG, GIF and WebP still images reach you as images; convert others with: magick 'FILE[0]' png:-]`, with "and PDFs" for a model that reads both, or `only whole PDFs reach you as files` for a model that reads only PDFs |
-| Other binary data | no | `[binary output, N bytes, not shown]` |
+| Files together with other binary data, such as a cut or animated image | either | `[binary output, SIZE, not shown: it holds whole files and other binary data. ...]` |
+| Files after more than 256 KiB of text | yes | `[binary output, SIZE, not shown: images and PDFs reach you only when at most 256 KiB of text comes before them. ...]` |
+| Binary output of more than 20 MiB | yes | `[binary output, SIZE, not shown: images and PDFs reach you only in output of at most 20 MiB. ...]` |
+| Other binary data | yes | `[binary output, SIZE, not shown: only whole PNG, JPEG, GIF and WebP still images reach you as images; convert others with: magick 'FILE[0]' png:-]`, with "and PDFs" for a model that reads both, or `only whole PDFs reach you as files` for a model that reads only PDFs |
+| Other binary data | no | `[binary output, SIZE, not shown]` |
 
 #### Which models read files
 
@@ -203,7 +203,7 @@ These transforms apply in order. They apply only while the output still costs mo
 
 | Transform | Version | Applies to | Effect |
 | --- | --- | --- | --- |
-| `strings` | 2 | JSON | A string value (not a key) that is more than 32 bytes longer than 1024 keeps its first 1024 bytes. uio cuts between whole characters and escapes. The value ends with `... [N bytes omitted]` inside the quotes. While the output is still too long, uio repeats this with 256 bytes and then with 64 bytes. The JSON stays valid. In `go test -json` lines, uio first shortens only the lines of tests that did not fail. It shortens the lines of a failed test only when that is not enough. |
+| `strings` | 3 | JSON | A string value (not a key) that is more than 32 bytes longer than 1024 keeps its first 1024 bytes. uio cuts between whole characters and escapes. The value ends with `... [SIZE omitted]` inside the quotes, such as `... [3.0 KiB omitted]`. While the output is still too long, uio repeats this with 256 bytes and then with 64 bytes. The JSON stays valid. In `go test -json` lines, uio first shortens only the lines of tests that did not fail. It shortens the lines of a failed test only when that is not enough. |
 | `urls` | 2 | JSON | This step changes object members whose value is a string that starts with `http://` or `https://`. uio leaves out such a member when its key is `url` or ends in `_url`, as GitHub links do. Any other such member, such as `endpoint` or `redirect_uri`, keeps its key, and its value becomes `"[URL omitted]"`. Array elements stay. |
 | `repeats` | 1 | Other output | Three or more identical lines become the first line and `[repeated N more times]`. Six or more lines that differ only in numbers keep their first two and last two lines around `[N similar lines]`. uio never folds a line that contains `error`, `fail`, `panic`, `warning` or `fatal` into a family. |
 
@@ -219,7 +219,7 @@ Output stays unchanged, whatever its content, in three cases:
 
 A line that redraws itself with carriage returns keeps only its final frame, as a terminal shows it. This holds for every output.
 
-Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[N bytes omitted, about T tokens]` sits between the two parts. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
+Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[SIZE omitted, about T tokens]` sits between the two parts, with a size such as `12 KiB`. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
 
 #### Token counting
 

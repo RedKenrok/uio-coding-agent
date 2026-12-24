@@ -90,7 +90,7 @@ func TestLosslessMinifyOutputInRun(t *testing.T) {
 	if !strings.Contains(secondBody, "minified: json;") {
 		t.Fatalf("expected lossless json minification note in second request: %.400s", secondBody)
 	}
-	if strings.Contains(secondBody, "minified: json, strings") || strings.Contains(secondBody, "minified: json, urls") || strings.Contains(secondBody, "[URL omitted]") || strings.Contains(secondBody, `bytes omitted\"`) {
+	if strings.Contains(secondBody, "minified: json, strings") || strings.Contains(secondBody, "minified: json, urls") || strings.Contains(secondBody, "[URL omitted]") || strings.Contains(secondBody, ` omitted]\"`) {
 		t.Fatalf("lossless mode performed lossy shortening in second request: %.400s", secondBody)
 	}
 	if !strings.Contains(secondBody, "https://example.com/item/0") || !strings.Contains(secondBody, longText) {

@@ -799,7 +799,7 @@ func TestFileLimitsBeforeProvider(t *testing.T) {
 	fakeProvider.mutex.Lock()
 	last := string(fakeProvider.requests[len(fakeProvider.requests)-1])
 	fakeProvider.mutex.Unlock()
-	if !strings.Contains(last, "START-LINE") || !strings.Contains(last, "FINAL-LINE") || !strings.Contains(last, "bytes omitted") {
+	if !strings.Contains(last, "START-LINE") || !strings.Contains(last, "FINAL-LINE") || !strings.Contains(last, "bytes omitted]") {
 		t.Fatalf("expected head, marker and tail in provider request, got %s", last)
 	}
 }
@@ -1003,7 +1003,7 @@ func TestTerminalAndModelOutputBounds(t *testing.T) {
 	// The model excerpt keeps the start and the end, where failure causes usually appear, while the stored output keeps the larger capture for history.
 	_, model, _ := strings.Cut(result.Result.ModelOutput, "\n")
 	model = strings.TrimSuffix(model, "\n")
-	if tokens.Count(tokens.Generic, model) > 100 || !strings.HasPrefix(model, "HEAD") || !strings.HasSuffix(model, "TAIL\ncat:0:0") || !strings.Contains(model, " bytes omitted, about ") {
+	if tokens.Count(tokens.Generic, model) > 100 || !strings.HasPrefix(model, "HEAD") || !strings.HasSuffix(model, "TAIL\ncat:0:0") || !strings.Contains(model, " omitted, about ") {
 		t.Fatal(model)
 	}
 	fakeProvider.mutex.Lock()
