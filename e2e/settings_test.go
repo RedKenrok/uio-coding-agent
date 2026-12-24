@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -192,6 +193,9 @@ func TestSettingsAgentScopeAndWriteRefusal(t *testing.T) {
 	}
 }
 
+// liveStatus matches a drawn status line: the elapsed time and a spinner frame in either character set.
+var liveStatus = regexp.MustCompile(`[0-9]\.[0-9]s [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏|/\\-]`)
+
 // TestTerminalVerbosityKeepsCommentaryInHistory checks each verbosity level on a terminal. The answer is printed once, a live status line is drawn above it at every level but quiet and is replaced by the final answer, and commentary stays available in the history.
 func TestTerminalVerbosityKeepsCommentaryInHistory(t *testing.T) {
 	for _, level := range []string{"quiet", "tools", "verbose"} {
@@ -232,7 +236,7 @@ func TestTerminalVerbosityKeepsCommentaryInHistory(t *testing.T) {
 				if strings.Contains(text, "\x1b[2K") {
 					t.Fatal("unexpected cursor controls", text)
 				}
-			case strings.Count(text, "\x1b[2K") < 3 || !strings.Contains(text, "waiting for the model") || !strings.Contains(text, "running printf ok"):
+			case strings.Count(text, "\x1b[2K") < 3 || !liveStatus.MatchString(text):
 				t.Fatal("live status line missing", text)
 			case strings.LastIndex(text, "\x1b[2K") > strings.Index(text, "final <>&"):
 				t.Fatal("status line drawn after the answer", text)

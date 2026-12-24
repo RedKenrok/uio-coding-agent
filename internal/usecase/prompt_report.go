@@ -191,13 +191,14 @@ func reportRun(dependencies Dependencies, currentTurn turn, run core.Run, result
 			return exitcode.With(core.ExitFailure, err)
 		}
 		plan := currentTurn.prepared.plan
-		footer := output.Footer{Usage: usage, Cost: cost, Window: plan.Capability.Context, Last: last, Compactions: len(result.compactions),
+		footer := output.Footer{Model: plan.Model, Effort: catalog.Effort, Usage: usage, Cost: cost, Window: plan.Capability.Context, Last: last, Compactions: len(result.compactions),
 			Subscription: plan.Subscription}
 		if footer.Subscription {
-			footer.Equivalent = apiEquivalent(conversationStore, catalog, run, plan.Model)
-		}
-		if footer.Subscription {
 			footer.Plan = "ChatGPT plan"
+			// Only the verbose list shows the cost, so other runs do not read and price every request for it.
+			if catalog.Verbose() {
+				footer.Equivalent = apiEquivalent(conversationStore, catalog, run, plan.Model)
+			}
 		}
 		// The usage line is progress on stderr; a failed write must not lose the result that follows on stdout.
 		_ = dependencies.Presentation.Summary(catalog.Output.Verbosity, completed, time.Since(result.started), footer, endingLabel(result.ending))

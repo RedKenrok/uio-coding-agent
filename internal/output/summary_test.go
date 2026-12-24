@@ -35,7 +35,7 @@ func TestFillIcon(t *testing.T) {
 	}
 }
 
-// TestFooterLine protects the one-line footer in its unicode and ASCII forms: unknown values are omitted, an unknown cost reads "cost ?", subscriptions show only an API-equivalent estimate, and the context segment needs both a window and a last request.
+// TestFooterLine protects the one-line footer in its unicode and ASCII forms: unknown values are omitted, no cost is shown, and the context segment needs both a window and a last request.
 func TestFooterLine(t *testing.T) {
 	int64Pointer := func(value int64) *int64 { return &value }
 	floatPointer := func(value float64) *float64 { return &value }
@@ -46,31 +46,41 @@ func TestFooterLine(t *testing.T) {
 		footer        Footer
 		unicode, want string
 	}{
-		{"full", Footer{Usage: full, Cost: floatPointer(0.8104), Window: 272_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% $0.810 ◔32.1%/272k", "in 178k out 15k cache 3.0M/94.0% $0.810 ctx 32.1%/272k"},
-		{"unknown cost on a priced profile", Footer{Usage: full, Window: 272_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% cost ? ◔32.1%/272k", "in 178k out 15k cache 3.0M/94.0% cost ? ctx 32.1%/272k"},
-		{"subscription without an API price", Footer{Usage: full, Subscription: true, Window: 272_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% ◔32.1%/272k", "in 178k out 15k cache 3.0M/94.0% ctx 32.1%/272k"},
-		// A stored cost never shows for a subscription, only the API-equivalent estimate.
-		{"subscription API equivalent", Footer{Usage: full, Cost: floatPointer(5), Subscription: true, Equivalent: floatPointer(0.8104), Window: 272_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% ~$0.810 ◔32.1%/272k", "in 178k out 15k cache 3.0M/94.0% ~$0.810 ctx 32.1%/272k"},
-		{"tiny API equivalent", Footer{Usage: full, Subscription: true, Equivalent: floatPointer(0.0004)}, "↑178k ↓15k ↻3.0M/94.0% ~<$0.001", "in 178k out 15k cache 3.0M/94.0% ~<$0.001"},
-		// The plan that pays is named before the estimate, and also when no estimate is known.
-		{"ChatGPT plan", Footer{Usage: full, Subscription: true, Plan: "ChatGPT plan", Equivalent: floatPointer(0.8104), Window: 272_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% ChatGPT plan ~$0.810 ◔32.1%/272k", "in 178k out 15k cache 3.0M/94.0% ChatGPT plan ~$0.810 ctx 32.1%/272k"},
-		{"ChatGPT plan without a price", Footer{Usage: full, Subscription: true, Plan: "ChatGPT plan"}, "↑178k ↓15k ↻3.0M/94.0% ChatGPT plan", "in 178k out 15k cache 3.0M/94.0% ChatGPT plan"},
-		{"zero cost", Footer{Usage: full, Cost: floatPointer(0)}, "↑178k ↓15k ↻3.0M/94.0% $0.000", "in 178k out 15k cache 3.0M/94.0% $0.000"},
-		{"tiny cost", Footer{Usage: full, Cost: floatPointer(0.0004)}, "↑178k ↓15k ↻3.0M/94.0% <$0.001", "in 178k out 15k cache 3.0M/94.0% <$0.001"},
+		{"full", Footer{Usage: full, Cost: floatPointer(0.8104), Window: 272_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% ◔32.1%/272k", "in 178k out 15k cache 3.0M/94.0% ctx 32.1%/272k"},
+		{"subscription", Footer{Usage: full, Subscription: true, Plan: "ChatGPT plan", Equivalent: floatPointer(0.8104), Window: 272_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% ◔32.1%/272k", "in 178k out 15k cache 3.0M/94.0% ctx 32.1%/272k"},
 		// Without cache counters the total input is the best known uncached figure.
-		{"unknown cache", Footer{Usage: core.Usage{Input: 950, Output: 12}, Cost: floatPointer(0.002), Window: 1000, Last: &core.Usage{Input: 950, Output: 12}}, "↑950 ↓12 $0.002 ●96.2%/1.0k", "in 950 out 12 $0.002 ctx 96.2%/1.0k"},
-		{"derived uncached", Footer{Usage: core.Usage{Input: 1000, Output: 5, Cached: int64Pointer(600), CacheWrite: int64Pointer(100)}, Cost: floatPointer(1)}, "↑300 ↓5 ↻600/60.0% $1.000", "in 300 out 5 cache 600/60.0% $1.000"},
-		{"zero input", Footer{Usage: core.Usage{Cached: int64Pointer(0), CacheWrite: int64Pointer(0), Uncached: int64Pointer(0)}, Cost: floatPointer(0), Window: 272_000}, "↑0 ↓0 ↻0 $0.000", "in 0 out 0 cache 0 $0.000"},
-		{"unknown counters", Footer{Usage: core.Usage{InputUnknown: true, OutputUnknown: true}, Window: 272_000, Last: &core.Usage{InputUnknown: true}}, "cost ?", "cost ?"},
-		{"missing window", Footer{Usage: full, Cost: floatPointer(1), Last: last}, "↑178k ↓15k ↻3.0M/94.0% $1.000", "in 178k out 15k cache 3.0M/94.0% $1.000"},
-		{"over the window", Footer{Usage: full, Cost: floatPointer(1), Window: 50_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% $1.000 ●174.6%/50k", "in 178k out 15k cache 3.0M/94.0% $1.000 ctx 174.6%/50k"},
-		{"empty window", Footer{Usage: full, Cost: floatPointer(1), Window: 272_000, Last: &core.Usage{}}, "↑178k ↓15k ↻3.0M/94.0% $1.000 ○0.0%/272k", "in 178k out 15k cache 3.0M/94.0% $1.000 ctx 0.0%/272k"},
+		{"unknown cache", Footer{Usage: core.Usage{Input: 950, Output: 12}, Cost: floatPointer(0.002), Window: 1000, Last: &core.Usage{Input: 950, Output: 12}}, "↑950 ↓12 ●96.2%/1.0k", "in 950 out 12 ctx 96.2%/1.0k"},
+		{"derived uncached", Footer{Usage: core.Usage{Input: 1000, Output: 5, Cached: int64Pointer(600), CacheWrite: int64Pointer(100)}, Cost: floatPointer(1)}, "↑300 ↓5 ↻600/60.0%", "in 300 out 5 cache 600/60.0%"},
+		{"zero input", Footer{Usage: core.Usage{Cached: int64Pointer(0), CacheWrite: int64Pointer(0), Uncached: int64Pointer(0)}, Cost: floatPointer(0), Window: 272_000}, "↑0 ↓0 ↻0", "in 0 out 0 cache 0"},
+		{"unknown counters", Footer{Usage: core.Usage{InputUnknown: true, OutputUnknown: true}, Window: 272_000, Last: &core.Usage{InputUnknown: true}}, "", ""},
+		{"missing window", Footer{Usage: full, Cost: floatPointer(1), Last: last}, "↑178k ↓15k ↻3.0M/94.0%", "in 178k out 15k cache 3.0M/94.0%"},
+		{"over the window", Footer{Usage: full, Cost: floatPointer(1), Window: 50_000, Last: last}, "↑178k ↓15k ↻3.0M/94.0% ●174.6%/50k", "in 178k out 15k cache 3.0M/94.0% ctx 174.6%/50k"},
+		{"empty window", Footer{Usage: full, Cost: floatPointer(1), Window: 272_000, Last: &core.Usage{}}, "↑178k ↓15k ↻3.0M/94.0% ○0.0%/272k", "in 178k out 15k cache 3.0M/94.0% ctx 0.0%/272k"},
 	} {
 		if got := testCase.footer.Line(true); got != testCase.unicode {
 			t.Errorf("%s: %q, want %q", testCase.name, got, testCase.unicode)
 		}
 		if got := testCase.footer.Line(false); got != testCase.want {
 			t.Errorf("%s ascii: %q, want %q", testCase.name, got, testCase.want)
+		}
+	}
+}
+
+// TestModelLabel protects the short model name of the completion line: the vendor's prefix goes and the family name comes first only behind the vendor's own provider, a release date is not taken for a version, and an effort left to the provider is not shown.
+func TestModelLabel(t *testing.T) {
+	for _, testCase := range []struct{ model, effort, want string }{
+		{"chatgpt/gpt-6.3-astra", "medium", "chatgpt/astra-6.3/medium"},
+		{"openai/gpt-6-sol", "", "openai/sol-6"},
+		{"openai/gpt-6", "low", "openai/gpt-6/low"},
+		{"anthropic/claude-opus-5-6", "high", "anthropic/opus-5.6/high"},
+		{"anthropic/claude-opus-5", "high", "anthropic/opus-5/high"},
+		{"anthropic/claude-opus-5-20260101", "high", "anthropic/claude-opus-5-20260101/high"},
+		{"gemini/gemini-4-carbon", "low", "gemini/gemini-4-carbon/low"},
+		{"openrouter/openai/gpt-6-sol", "high", "openrouter/openai/gpt-6-sol/high"},
+		{"local/gpt-6-sol", "", "local/gpt-6-sol"},
+	} {
+		if got := modelLabel(testCase.model, testCase.effort); got != testCase.want {
+			t.Errorf("%s %s: %q, want %q", testCase.model, testCase.effort, got, testCase.want)
 		}
 	}
 }
@@ -120,13 +130,13 @@ func TestUTF8Locale(t *testing.T) {
 	}
 }
 
-// TestFooterCellsMatchTheLine protects the table view: cells show exactly what Line printed for the same run, with "unknown" in place of the segments Line leaves out.
+// TestFooterCellsMatchTheLine protects the table view: cells show exactly what Line printed for the same run and its cost, with "unknown" in place of the values that are missing.
 func TestFooterCellsMatchTheLine(t *testing.T) {
 	cached, written := int64(3_000_000), int64(40_000)
 	cost := 0.81
 	footer := Footer{Usage: core.Usage{Input: 3_218_000, Output: 15_000, Cached: &cached, CacheWrite: &written}, Cost: &cost}
 	cells := footer.Cells()
-	if line := footer.Line(true); line != "↑178k ↓15k ↻3.0M/93.2% $0.810" {
+	if line := footer.Line(true); line != "↑178k ↓15k ↻3.0M/93.2%" {
 		t.Fatal(line)
 	}
 	if cells != (FooterCells{Input: "178k", Output: "15k", Cache: "3.0M/93.2%", Cost: "$0.810"}) {
@@ -138,7 +148,7 @@ func TestFooterCellsMatchTheLine(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	if got := (Footer{Usage: core.Usage{Input: 10, Output: 2}}).Cells(); got.Cost != "unknown" || got.Input != "10" || got.Cache != "unknown" {
-		t.Fatalf("an unknown cost reads unknown, not cost ?: %+v", got)
+		t.Fatalf("an unknown cost reads unknown: %+v", got)
 	}
 	if Elapsed(4440*time.Millisecond) != "4.4s" {
 		t.Fatal(Elapsed(4440 * time.Millisecond))

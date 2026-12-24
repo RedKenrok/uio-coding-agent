@@ -108,7 +108,10 @@ func (presentation *Presentation) beginTextLocked() {
 			_, presentation.writeError = io.WriteString(presentation.stderr, tintedRow(tint, "", "", terminalWidth(presentation.stderr)))
 		}
 	}
-	if presentation.spaced() && presentation.last != wroteNothing && presentation.last != wroteText {
+	// The first text of a run gets a blank line too, so it takes the row where the status line stood instead of moving up against the shell prompt. Other commands, and an answer that leaves the terminal, start without one.
+	level := presentation.activity.level
+	first := presentation.last == wroteNothing && presentation.stdoutSupport.supported && (level == "tools" || level == "verbose")
+	if presentation.spaced() && (first || presentation.last != wroteNothing && presentation.last != wroteText) {
 		presentation.blankLocked()
 	}
 	presentation.last = wroteText

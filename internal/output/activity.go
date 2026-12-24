@@ -23,11 +23,10 @@ var (
 	asciiSpinner   = []string{"|", "/", "-", "\\"}
 )
 
-// Model phases the status line can describe. An empty phase means the model is not working, so the line describes running commands instead.
+// eraseLine empties the cursor's row and returns the cursor to its start. eraseStatus also moves up to the empty row above the status line, where the next output continues. Without that step every redraw between two lines of output would leave an extra empty row behind.
 const (
-	phaseWaiting    = "waiting for the model"
-	phaseResponding = "receiving the response"
-	phaseCompacting = "compacting the history"
+	eraseLine   = "\r\x1b[2K"
+	eraseStatus = eraseLine + "\x1b[1A"
 )
 
 // Preview turns an untrusted command into one redacted, printable line for progress logs.
@@ -230,7 +229,7 @@ type SubagentCommand struct {
 	Command      string
 }
 
-// activity is the live progress of one run: tool blocks at the tools and verbose levels, plus a status line on the terminal's last row that is redrawn in place. It is part of the Presentation, which writes everything it shows, so progress and diagnostics never interleave mid-line.
+// activity is the live progress of one run: tool blocks at the tools and verbose levels, plus a status line that is redrawn in place on the terminal's last row, below an empty row. It is part of the Presentation, which writes everything it shows, so progress and diagnostics never interleave mid-line.
 type activity struct {
 	mutex   sync.Mutex
 	secrets []string
@@ -240,9 +239,11 @@ type activity struct {
 	replace bool
 	visible bool
 	// streaming is true while model text goes straight to the terminal. The text may end mid-line, and redrawing the status line would erase it.
-	streaming      bool
-	phase          string
-	since          time.Time
+	streaming bool
+	// started is when the run began. The status line counts from there, so its time only grows and the completion line continues it.
+	started time.Time
+	// compacting is true while the history is summarized, which no other line shows until it is done.
+	compacting     bool
 	running        []runningCommand
 	subagents      []SubagentCommand
 	subagentLookup func() []SubagentCommand
@@ -252,10 +253,9 @@ type activity struct {
 
 // runningCommand is a started command whose result has not been shown yet.
 type runningCommand struct {
-	call    string
-	index   int
-	text    string
-	started time.Time
+	call  string
+	index int
+	text  string
 }
 
 // StartActivity selects how the run's progress is shown. credentialEnvNames name variables whose values are hidden in shown commands and output.
@@ -265,7 +265,7 @@ func (presentation *Presentation) StartActivity(level string, eligible bool, cre
 	defer progress.mutex.Unlock()
 	progress.level = level
 	progress.unicode = presentation.unicode
-	progress.since = time.Now()
+	progress.started = time.Now()
 	for _, name := range credentialEnvNames {
 		if value := os.Getenv(name); value != "" {
 			progress.secrets = append(progress.secrets, value)
@@ -309,12 +309,15 @@ func bounded(text string, width int) string {
 	return builder.String()
 }
 
-// commandStatusText returns the status-line label for running, replacing a parent uio subagent command with "<name>: <child command>" while a child subagent is running a command.
-func (progress *activity) commandStatusText(running runningCommand) string {
+// subagentStatus describes the command that a subagent of a running command works on, as "<name>: <child command>", or returns "" when there is none. The tool block above the status line shows only the uio command that started the subagent.
+func (progress *activity) subagentStatus() string {
 	var matched *SubagentCommand
-	for index := range progress.subagents {
-		candidate := &progress.subagents[index]
-		if candidate.ParentCallID == running.call {
+	for _, running := range progress.running {
+		for index := range progress.subagents {
+			candidate := &progress.subagents[index]
+			if candidate.ParentCallID != running.call {
+				continue
+			}
 			if candidate.Name != "" && strings.Contains(running.text, candidate.Name) {
 				matched = candidate
 				break
@@ -323,12 +326,15 @@ func (progress *activity) commandStatusText(running runningCommand) string {
 				matched = candidate
 			}
 		}
+		if matched != nil {
+			break
+		}
 	}
-	if matched == nil && len(progress.running) == 1 && len(progress.subagents) > 0 && strings.Contains(running.text, "uio") {
+	if matched == nil && len(progress.running) == 1 && len(progress.subagents) > 0 && strings.Contains(progress.running[0].text, "uio") {
 		matched = &progress.subagents[0]
 	}
 	if matched == nil {
-		return running.text
+		return ""
 	}
 	child := CommandPreview(matched.Command, progress.secrets...)
 	if matched.CallName != "" && matched.CallName != "bash" && !bashcall.IsPatchTool(matched.CallName) {
@@ -341,34 +347,23 @@ func (progress *activity) commandStatusText(running runningCommand) string {
 	return progress.preview(name) + ": " + child
 }
 
-// describe is the status line's text: a spinner, how long the current step has taken and what it is. Elapsed time comes first so a long command cannot push it off the line.
+// describe is the status line's text: how long the run has taken and a spinner. The time comes first because the completion line starts with it too, so the line keeps its shape when the run ends. The tool block above already names the running commands, so only work that no other line shows is added.
 func (progress *activity) describe(now time.Time) string {
 	frames := asciiSpinner
 	if progress.unicode {
 		frames = unicodeSpinner
 	}
-	spinner := frames[progress.frame%len(frames)]
-	switch {
-	case progress.phase != "":
-		text := progress.phase
-		if count := len(progress.running); count == 1 {
-			text += " · 1 command running"
-		} else if count > 1 {
-			text += fmt.Sprintf(" · %d commands running", count)
-		}
-		return spinner + " " + Elapsed(now.Sub(progress.since)) + " " + text
-	case len(progress.running) == 1:
-		oldest := progress.running[0]
-		return spinner + " " + Elapsed(now.Sub(oldest.started)) + " running " + progress.commandStatusText(oldest)
-	case len(progress.running) > 1:
-		// The oldest command is named because it is the one most likely holding the run up.
-		oldest := progress.running[0]
-		return spinner + " " + Elapsed(now.Sub(oldest.started)) + fmt.Sprintf(" running %d commands: ", len(progress.running)) + progress.commandStatusText(oldest)
+	text := Elapsed(now.Sub(progress.started)) + " " + frames[progress.frame%len(frames)]
+	if progress.compacting {
+		return text + " compacting the history"
 	}
-	return spinner + " " + Elapsed(now.Sub(progress.since)) + " working"
+	if subagent := progress.subagentStatus(); subagent != "" {
+		return text + " " + subagent
+	}
+	return text
 }
 
-// drawLocked writes the status line. It requires the activity lock.
+// drawLocked writes the status line, with an empty row above it that sets it apart from the output before it. It requires the activity lock.
 func (presentation *Presentation) drawLocked() {
 	progress := &presentation.activity
 	if progress.closed || !progress.replace || progress.streaming {
@@ -380,8 +375,12 @@ func (presentation *Presentation) drawLocked() {
 		return
 	}
 	text := bounded(Preview(progress.describe(time.Now())), int(size.Col)-1)
+	start := eraseLine
+	if !progress.visible {
+		start += "\n"
+	}
 	// Only the renderer emits cursor controls. The write bypasses the untrusted text filter here.
-	presentation.activityWrite("\r\x1b[2K" + presentation.decorate(Metadata, text))
+	presentation.activityWrite(start + presentation.decorate(Metadata, text))
 	progress.visible = true
 }
 
@@ -392,32 +391,22 @@ func (presentation *Presentation) showActivity() {
 	presentation.drawLocked()
 }
 
-// setPhase records what the model is doing and shows it. Steps that keep the same phase keep its start time, so the elapsed time covers the whole request.
-func (presentation *Presentation) setPhase(phase string) {
-	progress := &presentation.activity
-	progress.mutex.Lock()
-	defer progress.mutex.Unlock()
-	if progress.phase != phase {
-		progress.phase, progress.since = phase, time.Now()
-	}
+// modelWorking records whether the model is summarizing the history or answering, and shows the status line.
+func (presentation *Presentation) modelWorking(compacting bool) {
+	presentation.activity.mutex.Lock()
+	defer presentation.activity.mutex.Unlock()
+	presentation.activity.compacting = compacting
 	presentation.drawLocked()
 }
 
 // Waiting shows that a model request was sent.
-func (presentation *Presentation) Waiting() { presentation.setPhase(phaseWaiting) }
+func (presentation *Presentation) Waiting() { presentation.modelWorking(false) }
 
 // Responding shows that the model's response is arriving but is not shown yet, because a rendered turn is written only once it is complete.
-func (presentation *Presentation) Responding() {
-	progress := &presentation.activity
-	progress.mutex.Lock()
-	defer progress.mutex.Unlock()
-	// The start time stays the request's, so the elapsed time covers the whole request.
-	progress.phase = phaseResponding
-	presentation.drawLocked()
-}
+func (presentation *Presentation) Responding() { presentation.modelWorking(false) }
 
 // Compacting shows that the history is being summarized, a model request of its own.
-func (presentation *Presentation) Compacting() { presentation.setPhase(phaseCompacting) }
+func (presentation *Presentation) Compacting() { presentation.modelWorking(true) }
 
 // StreamingText hides the status line while model text is written straight to stdout.
 func (presentation *Presentation) StreamingText() {
@@ -432,8 +421,7 @@ func (presentation *Presentation) ModelFinished() {
 	progress := &presentation.activity
 	progress.mutex.Lock()
 	defer progress.mutex.Unlock()
-	progress.streaming = false
-	progress.phase, progress.since = "", time.Now()
+	progress.streaming, progress.compacting = false, false
 }
 
 // TickActivity advances the spinner and redraws the elapsed time. A line that other output removed stays removed until the run's state changes, so the tick never draws between a writer clearing the line and writing its own text.
@@ -463,10 +451,10 @@ func (presentation *Presentation) ClearActivity() {
 	presentation.clearLocked()
 }
 
-// clearLocked removes the status line. It requires the activity lock.
+// clearLocked removes the status line and the empty row above it. It requires the activity lock.
 func (presentation *Presentation) clearLocked() {
 	if presentation.activity.visible {
-		presentation.activityWrite("\r\x1b[2K")
+		presentation.activityWrite(eraseStatus)
 		presentation.activity.visible = false
 	}
 }
@@ -490,7 +478,7 @@ func (presentation *Presentation) ToolStarted(started core.Command) {
 	progress := &presentation.activity
 	progress.mutex.Lock()
 	defer progress.mutex.Unlock()
-	progress.running = append(progress.running, runningCommand{call: started.Call.ID, index: started.Index, text: command, started: time.Now()})
+	progress.running = append(progress.running, runningCommand{call: started.Call.ID, index: started.Index, text: command})
 	presentation.drawLocked()
 }
 
@@ -503,9 +491,6 @@ func (presentation *Presentation) ToolFinished(finished core.Finished, err error
 			presentation.activity.running = append(presentation.activity.running[:position], presentation.activity.running[position+1:]...)
 			break
 		}
-	}
-	if len(presentation.activity.running) == 0 && presentation.activity.phase == "" {
-		presentation.activity.since = time.Now()
 	}
 	presentation.activity.mutex.Unlock()
 	if level := presentation.activity.level; level == "tools" || level == "verbose" {

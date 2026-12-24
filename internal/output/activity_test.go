@@ -3,9 +3,11 @@ package output
 import (
 	"io"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/creack/pty"
@@ -34,7 +36,7 @@ func TestActivityCompactTerminal(t *testing.T) {
 		for {
 			count, readError := master.Read(buffer)
 			result.Write(buffer[:count])
-			if strings.Count(result.String(), "\x1b[2K") >= 5 || readError != nil {
+			if strings.Count(result.String(), "\x1b[2K") >= 5 && strings.HasSuffix(result.String(), eraseStatus) || readError != nil {
 				done <- []byte(result.String())
 				return
 			}
@@ -54,7 +56,7 @@ func TestActivityCompactTerminal(t *testing.T) {
 	if strings.Count(text, "\x1b[2K") < 4 || !strings.Contains(text, "important warning") || strings.Contains(text, "31m") {
 		t.Fatal(text)
 	}
-	if !strings.HasSuffix(text, "\x1b[2K") {
+	if !strings.HasSuffix(text, eraseStatus) {
 		t.Fatal("residual activity", text)
 	}
 }
@@ -124,36 +126,120 @@ func TestToolsLevelShowsLiveStatusLine(t *testing.T) {
 		_, _ = slave.WriteString("END_SAMPLE")
 	})
 	block := strings.Index(got, "> go test ./...")
-	status := strings.Index(got, "running go test ./...")
-	if block < 0 || status < block || !strings.Contains(got, "waiting for the model") || !strings.Contains(got, "< exit 0") {
+	status := strings.LastIndex(got, eraseLine+"\n")
+	if block < 0 || status < block || !strings.Contains(got, "< exit 0") {
 		t.Fatal(got)
 	}
-	if !strings.HasSuffix(got, "\r\x1b[2KEND_SAMPLE") {
+	if !strings.HasSuffix(got, eraseStatus+"END_SAMPLE") {
 		t.Fatal("status line left behind", got)
 	}
 }
 
-// TestActivityDescription protects the status line text for each state: idle, waiting on the model with a command running, one command, and several commands where the oldest is named.
+// TestActivityDescription protects the status line text: the time of the whole run and a spinner, followed only by work that no other line shows, which is a compaction or the command of a subagent.
 func TestActivityDescription(t *testing.T) {
 	now := time.Now()
-	progress := &activity{since: now.Add(-1500 * time.Millisecond)}
-	if got := progress.describe(now); got != "| 1.5s working" {
+	progress := &activity{started: now.Add(-1500 * time.Millisecond)}
+	if got := progress.describe(now); got != "1.5s |" {
 		t.Fatal(got)
 	}
-	progress.phase = phaseWaiting
-	progress.running = []runningCommand{{text: "sleep 5", started: now.Add(-3 * time.Second)}}
-	if got := progress.describe(now); got != "| 1.5s waiting for the model · 1 command running" {
+	progress.compacting = true
+	if got := progress.describe(now); got != "1.5s | compacting the history" {
 		t.Fatal(got)
 	}
-	progress.phase = ""
+	progress.compacting = false
+	progress.running = []runningCommand{{call: "1", text: "sleep 5"}, {call: "2", text: "uio --name helper task"}}
 	progress.frame, progress.unicode = 1, true
-	if got := progress.describe(now); got != "⠙ 3.0s running sleep 5" {
+	if got := progress.describe(now); got != "1.5s ⠙" {
 		t.Fatal(got)
 	}
-	progress.running = append(progress.running, runningCommand{text: "make", started: now})
-	if got := progress.describe(now); got != "⠙ 3.0s running 2 commands: sleep 5" {
+	progress.subagents = []SubagentCommand{{Name: "helper", ParentCallID: "2", CallName: "bash", Command: "make"}}
+	if got := progress.describe(now); got != "1.5s ⠙ helper: make" {
 		t.Fatal(got)
 	}
+}
+
+// screenRows replays terminal output on an endless screen and returns its rows without trailing empty ones. It knows only the controls the renderer emits: carriage return, newline, erase line, cursor up and colors.
+func screenRows(t *testing.T, output string) []string {
+	t.Helper()
+	rows, row, column := [][]rune{nil}, 0, 0
+	for len(output) > 0 {
+		if strings.HasPrefix(output, "\x1b[") {
+			end := strings.IndexAny(output, "mKA")
+			switch sequence := output[2 : end+1]; {
+			case sequence == "2K":
+				rows[row] = nil
+			case sequence == "1A":
+				row = max(0, row-1)
+			case !strings.HasSuffix(sequence, "m"):
+				t.Fatalf("unexpected control %q", sequence)
+			}
+			output = output[end+1:]
+			continue
+		}
+		character, size := utf8.DecodeRuneInString(output)
+		output = output[size:]
+		switch character {
+		case '\r':
+			column = 0
+		case '\n':
+			// The terminal writes a newline as carriage return and line feed, which terminalRead shortens.
+			column = 0
+			if row++; row == len(rows) {
+				rows = append(rows, nil)
+			}
+		default:
+			for len(rows[row]) <= column {
+				rows[row] = append(rows[row], ' ')
+			}
+			rows[row][column] = character
+			column++
+		}
+	}
+	var lines []string
+	for _, line := range rows {
+		lines = append(lines, string(line))
+	}
+	return strings.Split(strings.TrimRight(strings.Join(lines, "\n"), "\n"), "\n")
+}
+
+// TestStatusLineKeepsItsPlace protects the layout of a run on a terminal. An empty row always sets the status line apart from the output above it, the result of a command lands directly below its call, and redraws leave no extra rows behind.
+func TestStatusLineKeepsItsPlace(t *testing.T) {
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("LC_ALL", "C")
+	master, slave := terminalPair(t)
+	presentation := NewPresentation("terminal", slave, slave, true)
+	presentation.StartActivity("tools", true)
+	command := core.Command{Call: core.Call{ID: "1", Name: "bash"}, Count: 1, Text: "sleep 60"}
+	elapsed := regexp.MustCompile(`[0-9]+\.[0-9]s [|/\\-]`)
+	var output string
+	check := func(name string, step func(), want ...string) {
+		t.Helper()
+		output += strings.TrimSuffix(terminalRead(t, master, func() {
+			step()
+			_, _ = slave.WriteString("END_SAMPLE")
+		}), "END_SAMPLE")
+		got := elapsed.ReplaceAllString(strings.Join(screenRows(t, output), "\n"), "TIME")
+		if got != strings.Join(want, "\n") {
+			t.Fatalf("%s:\n%s", name, got)
+		}
+	}
+	check("waiting", func() { presentation.Waiting(); presentation.TickActivity() }, "", "TIME")
+	check("commentary", func() {
+		presentation.ModelFinished()
+		_ = presentation.Answer("Starting a pause.\n")
+		presentation.showActivity()
+	}, "", "Starting a pause.", "", "TIME")
+	check("running", func() { presentation.ToolStarted(command); presentation.TickActivity() }, "", "Starting a pause.", "", "> sleep 60", "", "TIME")
+	check("finished", func() {
+		presentation.ToolFinished(core.Finished{Command: command, Result: core.Result{Status: core.ToolCompleted, DurationMS: 60100}}, nil)
+		presentation.Waiting()
+	}, "", "Starting a pause.", "", "> sleep 60", "< exit 0 (no output, 60.1s)", "", "TIME")
+	check("done", func() {
+		presentation.CloseActivity()
+		_ = presentation.Answer("Done!\n")
+		_ = presentation.Summary("tools", 2, 67900*time.Millisecond, Footer{Model: "chatgpt/gpt-6.3-astra", Effort: "medium", Usage: core.Usage{Input: 1400, Output: 66}}, "completed")
+	}, "", "Starting a pause.", "", "> sleep 60", "< exit 0 (no output, 60.1s)", "", "Done!", "", "67.9s chatgpt/astra-6.3/medium turns 2 in 1.4k out 66")
 }
 
 // TestActivityTickAndStreamingKeepLineHidden protects streamed model text: while it streams, neither a tick nor a phase change may redraw the status line, because the text can end mid-line and the redraw would erase it.
@@ -172,7 +258,7 @@ func TestActivityTickAndStreamingKeepLineHidden(t *testing.T) {
 		presentation.TickActivity()
 		_, _ = slave.WriteString("END_SAMPLE")
 	})
-	if !strings.HasSuffix(got, "\r\x1b[2KpartialEND_SAMPLE") {
+	if !strings.HasSuffix(got, eraseStatus+"partialEND_SAMPLE") {
 		t.Fatal(got)
 	}
 }

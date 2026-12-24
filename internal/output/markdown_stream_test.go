@@ -84,7 +84,8 @@ func TestLiveMarkdownStreamingMatchesWholeRenderAndKeepsPartialOnCancel(t *testi
 		_ = reader.Close()
 		_ = firstStreamed
 		got := strings.TrimRight(string(gotBytes), "\n") + "\n"
-		want := strings.TrimRight(whole, "\n") + "\n"
+		// The first text of a run starts below an empty row.
+		want := "\n" + strings.TrimRight(whole, "\n") + "\n"
 		if got != want {
 			t.Fatalf("chunkSize %d mismatch:\ngot:\n%q\nwant:\n%q", chunkSize, got, want)
 		}

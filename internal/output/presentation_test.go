@@ -161,7 +161,7 @@ func TestMarkdownDescriptorFallback(t *testing.T) {
 	}
 }
 
-// TestCompletionSummary protects the closing line of a run for every verbosity: nothing when quiet, one compact line with an unknown cost shown as "cost ?", and a labeled list when verbose.
+// TestCompletionSummary protects the closing line of a run for every verbosity: nothing when quiet, one compact line without a cost, and a labeled list with the full model name when verbose.
 func TestCompletionSummary(t *testing.T) {
 	t.Setenv("LC_ALL", "en_US.UTF-8")
 	cost := 0.000420
@@ -169,7 +169,7 @@ func TestCompletionSummary(t *testing.T) {
 	usage := core.Usage{Input: 500, Output: 80, Cached: &cached}
 	last := core.Usage{Input: 300, Output: 40}
 	footer := func(cost *float64) Footer {
-		return Footer{Usage: usage, Cost: cost, Window: 272_000, Last: &last}
+		return Footer{Model: "anthropic/claude-opus-5-6", Effort: "high", Usage: usage, Cost: cost, Window: 272_000, Last: &last}
 	}
 	for _, testCase := range []struct {
 		level, status string
@@ -178,10 +178,10 @@ func TestCompletionSummary(t *testing.T) {
 		want          string
 	}{
 		{"quiet", "completed", 3, &cost, ""},
-		{"compact", "completed", 3, &cost, "0.9s ↹3 ↑500 ↓80 ↻400/80.0% <$0.001 ○0.1%/272k\n"},
-		{"tools", "failed", 1, nil, "failed 0.9s ↹1 ↑500 ↓80 ↻400/80.0% cost ? ○0.1%/272k\n"},
-		{"tools", "cancelled", 0, nil, "cancelled 0.9s ↹0 ↑500 ↓80 ↻400/80.0% cost ? ○0.1%/272k\n"},
-		{"verbose", "completed", 3, &cost, "Time: 0.9s\nTurns: 3\nInput tokens: 500\nOutput tokens: 80\nCached tokens: 400\nCache hit rate: 80.0%\nCache write tokens: unknown\nBilled tokens: 180\nEstimated cost: <$0.001\nContext: 0.1% of 272k\n"},
+		{"compact", "completed", 3, &cost, "0.9s anthropic/opus-5.6/high ↹3 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"tools", "failed", 1, nil, "failed 0.9s anthropic/opus-5.6/high ↹1 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"tools", "cancelled", 0, nil, "cancelled 0.9s anthropic/opus-5.6/high ↹0 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"verbose", "completed", 3, &cost, "Time: 0.9s\nModel: anthropic/claude-opus-5-6\nEffort: high\nTurns: 3\nInput tokens: 500\nOutput tokens: 80\nCached tokens: 400\nCache hit rate: 80.0%\nCache write tokens: unknown\nBilled tokens: 180\nEstimated cost: <$0.001\nContext: 0.1% of 272k\n"},
 	} {
 		reader, writer, err := os.Pipe()
 		if err != nil {
@@ -219,7 +219,7 @@ func TestCompactPresentationCleanup(t *testing.T) {
 				_, _ = slave.WriteString("END_SAMPLE")
 			})
 			// A blank line separates the warning from the answer, after the activity line is cleared.
-			if !strings.Contains(got, "\x1b[2K\nAnswer") || strings.Contains(got, "\x1b[2KEND_SAMPLE") {
+			if !strings.Contains(got, eraseStatus+"\nAnswer") || strings.Contains(got, "\x1b[2KEND_SAMPLE") {
 				t.Fatal(got)
 			}
 			if strings.Count(got, "\x1b[38;") != strings.Count(got, "\x1b[0m") {
@@ -252,7 +252,7 @@ func TestTranscriptSamples(t *testing.T) {
 			t.Fatal(err)
 		}
 		cost := 0.000420
-		_ = presentation.Summary("tools", 3, 920*time.Millisecond, Footer{Usage: core.Usage{Input: 500, Output: 80}, Cost: &cost, Window: 272_000, Last: &core.Usage{Input: 300, Output: 40}}, "completed")
+		_ = presentation.Summary("tools", 3, 920*time.Millisecond, Footer{Model: "chatgpt/gpt-6.3-astra", Effort: "medium", Usage: core.Usage{Input: 500, Output: 80}, Cost: &cost, Window: 272_000, Last: &core.Usage{Input: 300, Output: 40}}, "completed")
 		_ = presentation.Summary("tools", 1, 920*time.Millisecond, Footer{Usage: core.Usage{Input: 500, Output: 80}}, "failed")
 		_ = presentation.Line(Error, "uio: provider connection failed")
 		_ = writer.Close()
