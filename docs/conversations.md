@@ -64,6 +64,32 @@ Five ways to change course:
 - `uio undo`: restore files changed by a run without changing history.
 - `uio rewind`: restore files and fork before that run in one step, keeping the parent branch intact.
 
+## Check the status
+
+```sh
+uio status
+```
+
+```text
+Conversation: (unnamed) (jnhpb4)
+Directory: /Users/me/project
+Model: chatgpt/gpt-6.3-astra, effort: provider default
+Context: ~16,769 of 272,000 tokens (6.2%)
+Tokens: 208,725 input, 5,583 output
+Last run: 33,298 input, 66 output
+API-equivalent cost: ~$0.2769 (+ 6 unpriced)
+Undo: run 402ptbsmrygc, 1 file
+Instructions: AGENTS.md (unchanged)
+Sandbox: on, network off
+Cleanup: from 2027-01-23 19:37 (kept: attached to a running shell)
+```
+
+- **Context** estimates the input of the next request against the active window. uio [compacts](compaction.md) before the window is full.
+- **Tokens** and the cost cover the whole conversation. `unpriced` counts the requests without a known price. The API-equivalent cost is what a subscription's requests would cost at the public API prices.
+- **Undo** names the run that [`uio undo`](data-and-recovery.md#undo-the-file-changes-of-a-run) restores next. `needs --run and --force` means that its snapshots can include other work; `uio undo --dry-run` shows why.
+- **Sandbox** gives the state and the network mode. `uio doctor` also lists the hidden and protected files.
+- **Cleanup** is the first moment that automatic cleanup may remove the conversation, and what keeps it now. A new prompt moves the date ([data and recovery](data-and-recovery.md)).
+
 ## Check context usage
 
 ```sh

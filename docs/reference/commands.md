@@ -859,7 +859,7 @@ uio status [-c REF] --requests [--json]
 
 Without a conversation attached (and without `-c REF`), it prints `No conversation attached. Use uio "PROMPT".` and exits 0.
 
-The context estimate in `status` is the one the run loop uses for the next request: the input the provider reported for the last completed request of the epoch, plus the bytes added since, at the density of the model's tokenizer. Without a report, it counts every byte and adds the request overhead. The window, the reserved output and the tokenizer come from the settings of the latest prompt. A changed setting or model applies at the next prompt, and a note says so when the model choice changed.
+The context estimate in `status` is the one the run loop uses for the next request: the input the provider reported for the last completed request of the epoch, plus the bytes added since, at the density of the model's tokenizer. Without a report, it counts every byte and adds the request overhead. The window, the reserved output and the tokenizer come from the settings of the latest prompt. The reserved output is the part of the window kept free for the next step. So `available_tokens` in the JSON output, and `available` in the full breakdown, is the window minus the estimated input and the reserved output. A changed setting or model applies at the next prompt, and a note says so when the model choice changed.
 
 Adding `--files` or `--instructions` expands the full context breakdown by source (harness and tools, project context, conversation text, command results, attachments, summaries, notices, request overhead, and rounding and provider report) and adds the requested detail list:
 
