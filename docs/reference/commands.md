@@ -769,7 +769,7 @@ See [settings](settings.md) and [settings JSON](settings-json.md).
 
 `models` and `doctor` behave as follows:
 
-- `models [PROVIDER]` refreshes the enabled selected providers before it lists them. It can fall back successfully. When a named provider, or any custom provider, has no saved list after a failed refresh, stderr names the reason and says to run `uio models refresh PROVIDER`. Other failures share one warning.
+- `models [PROVIDER]` refreshes the enabled selected providers before it lists them. It can fall back successfully. When a named provider, or any custom provider, has no saved list after a failed refresh, stderr names the reason and says to run `uio models refresh PROVIDER`. Without a named provider, a server whose socket has no listener only gets `PROVIDER is offline`, and a provider without a key or sign-in gets no message. Other failures share one line that names the providers.
 - The `SOURCE` column reads `built-in`, `provider list`, `configured` or `listed by provider` (an ID without limits). It adds `context configured` or `context provider list` when the window came from somewhere else than the rest of the record.
 - Models of the `gemini` and `chatgpt` providers add `preview`. The listing then ends with a note: those providers work, but their behaviour may still change between releases, so it is not part of the stability promise yet.
 - When a listed model has an unknown context, the listing ends with the `uio settings set` command that sets it.

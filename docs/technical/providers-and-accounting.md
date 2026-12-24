@@ -300,7 +300,7 @@ Explicit zero prices and empty effort lists override earlier values. New models 
 
 ### Refresh and storage
 
-`uio models [PROVIDER]` refreshes the enabled selected providers before it lists. A failed refresh keeps the embedded and configured records and the prior valid saved lists. It shows a bounded warning. Listings stay usable offline. They exit successfully when the fallback succeeds.
+`uio models [PROVIDER]` refreshes the enabled selected providers before it lists. A failed refresh keeps the embedded and configured records and the prior valid saved lists. It shows a bounded warning (`warnUnlisted`): `baseurl.ErrOffline` shortens a socket without a listener to `PROVIDER is offline`, and `errNoCredentials` is silent unless the command names the provider. Listings stay usable offline. They exit successfully when the fallback succeeds.
 
 `uio models refresh [PROVIDER] [--json]` loads global settings only. It refreshes all enabled providers, or only `PROVIDER`. It creates no conversation database. [JSON](../reference/json.md#models) describes its output.
 

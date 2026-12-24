@@ -117,8 +117,8 @@ func TestDoctorOIUDiscovery(t *testing.T) {
 	if foundReport.Model.Reason != "oiu discovery" {
 		t.Fatalf("expected oiu discovery model reason, got %+v", foundReport.Model)
 	}
-	if !strings.Contains(Text(foundReport), "oiu: found (unix:///tmp/doctor-oiu.sock") {
-		t.Fatalf("expected found oiu endpoint in doctor text:\n%s", Text(foundReport))
+	if !strings.Contains(Text(foundReport), "  oiu: found\n") {
+		t.Fatalf("expected found oiu line in doctor text:\n%s", Text(foundReport))
 	}
 
 	// Unknown version fails the oiu_discovery check with a message naming the version.

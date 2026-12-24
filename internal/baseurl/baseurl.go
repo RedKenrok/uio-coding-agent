@@ -15,6 +15,21 @@ import (
 	"syscall"
 )
 
+// ErrOffline matches, with errors.Is, a connection that failed because no server listens on the socket. A caller that asks many providers can then say that this one is offline instead of showing the whole message.
+var ErrOffline = errors.New("the server is offline")
+
+// connectError is a failure to connect to a socket. offline is true when no server listens on it, unlike a socket that this user may not open.
+type connectError struct {
+	message string
+	offline bool
+}
+
+// Error names the socket and the reason.
+func (failure *connectError) Error() string { return failure.message }
+
+// Is matches ErrOffline when no server listens on the socket.
+func (failure *connectError) Is(target error) bool { return target == ErrOffline && failure.offline }
+
 // DefaultRoot is the API root inside a server on a socket when its URL names none. Every server uio supports serves its API below /v1.
 const DefaultRoot = "/v1"
 
@@ -125,20 +140,20 @@ func socketTransport(socket string) *http.Transport {
 	return actual.(*http.Transport)
 }
 
-// Explain turns a failure to connect to the socket into one message that names the socket and asks whether the server runs. A missing file, a socket nobody listens on and a refused connection all mean that, so they share it. Other errors pass unchanged.
+// Explain turns a failure to connect to the socket into one message that names the socket and asks whether the server runs. A missing file, a socket nobody listens on and a refused connection all mean that, so they share it. A missing server also matches ErrOffline. Other errors pass unchanged.
 func (address Address) Explain(err error) error {
 	var operation *net.OpError
 	if address.Socket == "" || !errors.As(err, &operation) || operation.Op != "dial" {
 		return err
 	}
-	reason := "the connection failed"
+	reason, offline := "the connection failed", false
 	switch {
 	case errors.Is(err, syscall.ENOENT):
-		reason = "no such file"
+		reason, offline = "no such file", true
 	case errors.Is(err, syscall.ECONNREFUSED):
-		reason = "nothing listens on it"
+		reason, offline = "nothing listens on it", true
 	case errors.Is(err, syscall.EACCES):
 		reason = "permission denied"
 	}
-	return fmt.Errorf("cannot connect to the socket %s: %s; is the server running?", address.Socket, reason)
+	return &connectError{message: fmt.Sprintf("cannot connect to the socket %s: %s; is the server running?", address.Socket, reason), offline: offline}
 }

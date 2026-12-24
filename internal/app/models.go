@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/baseurl"
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/exitcode"
@@ -144,27 +146,43 @@ func positive(value int64) *int64 {
 	return &value
 }
 
-// warnUnlisted reports the providers whose model list could not be refreshed. A provider without any saved list, which is how a newly added endpoint starts, gets its own line with the reason and the command to retry, so the empty listing does not look like a server without models. Built-in providers fall back to their embedded records, so a missing key for one of them only adds to the general warning unless the user named it.
+// warnUnlisted reports the providers whose model list could not be refreshed. When the user named the provider, or a custom provider has no saved list, which is how a newly added endpoint starts, the line gives the reason and the command to retry, so the empty listing does not look like a server without models. A listing of every provider stays short: a local server that does not run is only called offline, and a provider without a key or sign-in is left out, because most people use only some of the providers.
 func warnUnlisted(presentation *output.Presentation, catalog models.Catalog, providers []string, failures map[string]error, named bool) error {
-	general := false
+	providers = slices.Sorted(slices.Values(providers))
+	var kept []string
 	for _, provider := range providers {
 		err := failures[provider]
 		if err == nil {
 			continue
 		}
 		_, saved := catalog.ListingObservation(provider)
-		if saved || !named && config.ProfileKind(provider, catalog.Providers[provider]) != "custom" {
-			general = true
+		line := ""
+		switch {
+		case named && !saved:
+			line = unlistedLine(provider, err)
+		case !named && errors.Is(err, errNoCredentials):
+			continue
+		case errors.Is(err, baseurl.ErrOffline):
+			line = "uio: " + provider + " is offline"
+		case !saved && config.ProfileKind(provider, catalog.Providers[provider]) == "custom":
+			line = unlistedLine(provider, err)
+		default:
+			kept = append(kept, provider)
 			continue
 		}
-		if err := presentation.Line(output.Warning, fmt.Sprintf("uio: %s has no saved model list: %v. Fix that, then run \"uio models refresh %s\".", provider, err, provider)); err != nil {
+		if err := presentation.Line(output.Warning, line); err != nil {
 			return err
 		}
 	}
-	if general {
-		return presentation.Line(output.Warning, "uio: unavailable model lists; showing capability records for those providers")
+	if len(kept) > 0 {
+		return presentation.Line(output.Warning, "uio: could not refresh the model list of "+strings.Join(kept, ", ")+"; showing the saved or built-in models")
 	}
 	return nil
+}
+
+// unlistedLine says why a provider has no model list and how to try again.
+func unlistedLine(provider string, err error) string {
+	return fmt.Sprintf("uio: %s has no saved model list: %v. Fix that, then run \"uio models refresh %s\".", provider, err, provider)
 }
 
 // unknownProvider refuses a provider name that is not configured, naming the nearest configured one.
@@ -183,14 +201,26 @@ func unknownProvider(loaded config.Loaded, name string) error {
 	return fmt.Errorf("unknown provider %s; configured providers: %s", name, strings.Join(names, ", "))
 }
 
+// errNoCredentials marks a failure of a provider that has no key or sign-in at all, unlike one whose credentials do not work.
+var errNoCredentials = errors.New("no credentials")
+
+// missingCredentials is errNoCredentials with the message for one kind of provider.
+type missingCredentials string
+
+// Error is the message for people.
+func (message missingCredentials) Error() string { return string(message) }
+
+// Is matches errNoCredentials.
+func (missingCredentials) Is(target error) bool { return target == errNoCredentials }
+
 // modelMetadata downloads one provider's model list. The subscription provider needs a stored sign-in, so it needs the open store; the others read their key from api_key_command or api_key_env.
 func modelMetadata(ctx context.Context, settings config.Settings, provider, directory string, conversationStore *store.Store) (listing.Generation, error) {
 	endpoint := settings.Providers[provider]
 	var key string
 	var err error
 	if endpoint.Auth == config.AuthChatGPT {
-		if conversationStore == nil {
-			return listing.Generation{}, &refreshError{refreshCredentials, errors.New("subscription model credentials unavailable")}
+		if conversationStore == nil || !openaiauth.HasCredentials(directory) {
+			return listing.Generation{}, &refreshError{refreshCredentials, missingCredentials("subscription model credentials unavailable")}
 		}
 		manager := openaiauth.Manager{Dir: directory, Store: conversationStore}
 		key, err = manager.Access(ctx)
@@ -203,7 +233,7 @@ func modelMetadata(ctx context.Context, settings config.Settings, provider, dire
 			return listing.Generation{}, &refreshError{refreshCredentials, err}
 		}
 		if key == "" && endpoint.KeyEnv != "" {
-			return listing.Generation{}, &refreshError{refreshCredentials, errors.New("model list credentials unavailable")}
+			return listing.Generation{}, &refreshError{refreshCredentials, missingCredentials("model list credentials unavailable")}
 		}
 	}
 	generation, err := listing.Fetch(ctx, models.ProviderSource(provider, endpoint), key, nil)
