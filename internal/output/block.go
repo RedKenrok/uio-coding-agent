@@ -9,11 +9,12 @@ import (
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
+	"github.com/RedKenrok/uio-coding-agent/internal/tokens"
 	"github.com/rivo/uniseg"
 	"golang.org/x/sys/unix"
 )
 
-// Tool calls render as a block: "> command" and "< result" lines on a tinted background, with one tinted blank line above and below so the block reads as a unit between model text. Consecutive calls share their padding line. Without color support the prefixes alone mark the lines and the padding is left out, which keeps redirected logs compact.
+// Tool calls render as a block: "> command" and "< result" lines on a tinted background, with one tinted blank line above and below so the block reads as a unit between model text. An empty line sets the first block apart from whatever stands above it, such as the shell prompt. Consecutive calls share their padding line. Without color support the prefixes alone mark the lines and the padding is left out, which keeps redirected logs compact.
 
 // background returns the tint for blocks. Basic 16-color terminals and the "terminal" theme get no tint, so they follow the user's color scheme without background bands.
 func (presentation *Presentation) background(stream support) string {
@@ -26,7 +27,7 @@ func (presentation *Presentation) background(stream support) string {
 	return "\x1b[48;5;254m"
 }
 
-// written records what a terminal last received, so spacing can be decided between pieces: model text gets a blank line before and after it, a tool block gets one tinted line above and below, and back-to-back blocks share a single tinted line.
+// written records what a terminal last received, so spacing can be decided between pieces: model text gets a blank line before and after it, a tool block gets a blank line before it and one tinted line above and below, and back-to-back blocks share a single tinted line.
 type written int
 
 const (
@@ -60,12 +61,12 @@ func (presentation *Presentation) blockLine(role Role, text string) {
 	width := terminalWidth(presentation.stderr)
 	var builder strings.Builder
 	if presentation.last != wroteBlock && presentation.spaced() {
-		if presentation.last == wroteText {
-			builder.WriteString("\n")
-		}
 		// A block that follows another directly reuses the previous closing tinted line.
-		if tint != "" && presentation.last != wroteBlockEnd {
-			builder.WriteString(tintedRow(tint, "", "", width))
+		if presentation.last != wroteBlockEnd {
+			builder.WriteString("\n")
+			if tint != "" {
+				builder.WriteString(tintedRow(tint, "", "", width))
+			}
 		}
 	}
 	presentation.last = wroteBlock
@@ -127,7 +128,7 @@ func (presentation *Presentation) beforeLineLocked() {
 	presentation.last = wroteLine
 }
 
-// resultSummary describes a finished tool call in one line, such as "exit 0 · 3 lines · 12 ms".
+// resultSummary describes a finished tool call in one line, such as "exit 0 (~340 tokens, 1.2 s)".
 func resultSummary(result core.Result, err error) string {
 	state := fmt.Sprintf("exit %d", result.ExitCode)
 	switch {
@@ -144,9 +145,9 @@ func resultSummary(result core.Result, err error) string {
 	case result.Status == core.ToolOutputLimit:
 		state = "output limit"
 	case result.Signal != "":
-		state += " (" + result.Signal + ")"
+		state += ", " + result.Signal
 	}
-	return state + " · " + outputSize(result) + " · " + textutil.Duration(time.Duration(result.DurationMS)*time.Millisecond)
+	return fmt.Sprintf("%s (%s, %s)", state, outputSize(result), textutil.Duration(time.Duration(result.DurationMS)*time.Millisecond))
 }
 
 // failed reports whether a result should be highlighted as an error: the command could not be run, its outcome is unknown, or it exited non-zero.
@@ -154,19 +155,31 @@ func failed(result core.Result, err error) bool {
 	return err != nil || result.ExitCode != 0 || result.Status == core.ToolNotRun || result.Status == core.ToolUnknown || result.Status == core.ToolDeadline
 }
 
-// outputSize counts lines when the whole output was kept. Larger output is stored truncated, so its line count would be wrong and the byte total is shown instead.
+// outputSize estimates the tokens of what the model reads, because that is what a call costs. The run's own tokenizer is not known here, so the estimate is the generic one for every model. A stored command keeps only its byte total, which is shown instead.
 func outputSize(result core.Result) string {
 	if result.Bytes == 0 && result.Output == "" {
 		return "no output"
 	}
-	if result.Bytes > int64(len(result.Output)) {
+	excerpt := result.ModelOutput
+	if excerpt == "" && result.Bytes <= int64(len(result.Output)) {
+		excerpt = result.Output
+	}
+	if excerpt == "" {
 		return textutil.Size(result.Bytes)
 	}
-	lineCount := strings.Count(strings.TrimSuffix(result.Output, "\n"), "\n") + 1
-	if lineCount == 1 {
-		return "1 line"
+	count := int64(tokens.Count(tokens.Generic, excerpt))
+	for _, media := range result.Media {
+		count += media.EstimatedTokens()
 	}
-	return fmt.Sprintf("%d lines", lineCount)
+	return EstimatedTokens(count)
+}
+
+// EstimatedTokens writes an estimated token count, such as "~1.2k tokens". The tilde marks it as an estimate, unlike the counts a provider reports.
+func EstimatedTokens(count int64) string {
+	if count == 1 {
+		return "~1 token"
+	}
+	return "~" + compactTokens(count) + " tokens"
 }
 
 // outputHead returns up to limit leading lines of tool output for verbose display.
@@ -253,6 +266,17 @@ func (presentation *Presentation) Panel(terminal *os.File, lines []string) strin
 	}
 	builder.WriteString(tintedRow(tint, "", "", width))
 	return builder.String()
+}
+
+// PanelRow cuts text to one row of a Panel on terminal and marks the cut with an ellipsis. Without a known width the text stays whole.
+func PanelRow(terminal *os.File, text string) string {
+	text = textutil.Clean(text)
+	// A tinted row starts with a space, which takes one column.
+	width := terminalWidth(terminal) - 1
+	if width <= 1 || uniseg.StringWidth(text) <= width {
+		return text
+	}
+	return bounded(text, width-1) + "…"
 }
 
 // tintedRow paints one block row. Every cell up to the terminal width is written as a space on the tint, rather than left to erase-to-end-of-line: terminals differ in how they color erased cells, and the text and padding rows must show exactly the same background. A wrapped line is filled to the end of its last row. Without a known width, erasing is the fallback.

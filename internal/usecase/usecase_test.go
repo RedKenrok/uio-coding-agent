@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/models"
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
 	"github.com/RedKenrok/uio-coding-agent/internal/procinfo"
@@ -58,17 +59,20 @@ func testStoreOptions() store.Options {
 
 // TestTrustQuestionNamesLoosenedSandbox protects the trust question of a project whose settings file loosens the sandbox: a cloned repository can ship that file, so the question names each loosened setting, and it says whether Bash runs in the sandbox.
 func TestTrustQuestionNamesLoosenedSandbox(t *testing.T) {
-	question := strings.Join(trustDetails(trustRequest{Directory: "/repo", Loosened: []string{"lets commands use the network (sandbox.network = true)"}, Sandboxed: true}), "\n")
+	question := strings.Join(trustDetails(trustRequest{Directory: "/repo", Loosened: []string{"lets commands use the network (sandbox.network = true)"}, Sandboxed: true}, wholeRow), "\n")
 	if !strings.Contains(question, "The project settings file lets commands use the network (sandbox.network = true).") || !strings.Contains(question, "in the shell sandbox") {
 		t.Fatal(question)
 	}
-	if question = strings.Join(trustDetails(trustRequest{Directory: "/repo"}), "\n"); strings.Contains(question, "project settings file") || !strings.Contains(question, "with your permissions") {
+	if question = strings.Join(trustDetails(trustRequest{Directory: "/repo"}, wholeRow), "\n"); strings.Contains(question, "project settings file") || !strings.Contains(question, "with your permissions") {
 		t.Fatal(question)
 	}
 }
 
-// TestTrustDetailsWarnsNonProjectAndPreviewsAgents protects Plan 2 items 2 and 3: trusting a parent folder holding multiple Git repos warns with the count (while a Git root does not), and project AGENTS.md shows its byte size and redacted first lines (while a repo without AGENTS.md shows none).
-func TestTrustDetailsWarnsNonProjectAndPreviewsAgents(t *testing.T) {
+// wholeRow leaves a line of the trust question as it is, for tests without a terminal to cut it to.
+func wholeRow(text string) string { return text }
+
+// TestTrustDetailsWarnsNonProjectAndListsFiles protects what the trust question names: trusting a parent folder holding multiple Git repos warns with the count (while a Git root does not), AGENTS.md shows its size but none of its text, and every skill shows its path, size and redacted description on one line.
+func TestTrustDetailsWarnsNonProjectAndListsFiles(t *testing.T) {
 	parent := t.TempDir()
 	repoOne := filepath.Join(parent, "repo-one")
 	repoTwo := filepath.Join(parent, "repo-two")
@@ -77,7 +81,7 @@ func TestTrustDetailsWarnsNonProjectAndPreviewsAgents(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	parentDetails := strings.Join(trustDetails(trustRequest{Directory: parent, Discovery: &session.Context{}, Sandboxed: true}), "\n")
+	parentDetails := strings.Join(trustDetails(trustRequest{Directory: parent, Discovery: &session.Context{}, Sandboxed: true}, wholeRow), "\n")
 	if !strings.Contains(parentDetails, "not a Git repository root; contains 2 Git repositories") {
 		t.Fatalf("expected nested repo warning for parent folder:\n%s", parentDetails)
 	}
@@ -85,28 +89,42 @@ func TestTrustDetailsWarnsNonProjectAndPreviewsAgents(t *testing.T) {
 		t.Fatalf("expected Instructions none without AGENTS.md:\n%s", parentDetails)
 	}
 
-	// A repository root with AGENTS.md shows no non-project warning and previews AGENTS.md size and redacted first lines.
+	// A repository root with AGENTS.md and a skill shows no non-project warning.
 	agentsPath := filepath.Join(repoOne, "AGENTS.md")
 	agentsBody := "# Repo rules\nRun make test.\nAuthorization: Bearer supersecretvalue123\n"
 	if err := os.WriteFile(agentsPath, []byte(agentsBody), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	skillsPath := filepath.Join(repoOne, ".agents", "skills")
+	skillPath := filepath.Join(skillsPath, "deploy", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(skillPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(skillPath, []byte("Deploy with make deploy.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var rows []string
 	repoDetails := strings.Join(trustDetails(trustRequest{
 		Directory: repoOne,
 		Discovery: &session.Context{
 			Git:              true,
 			AgentsPath:       agentsPath,
 			InstructionFiles: []session.InstructionFile{{Path: agentsPath, Scope: "project"}},
+			SkillsPath:       skillsPath,
+			Skills:           []core.Skill{{Name: "deploy", Scope: "project", Path: skillPath, Description: "Deploy the site.\nAuthorization: Bearer supersecretvalue123"}},
 		},
 		Sandboxed: true,
-	}), "\n")
+	}, func(text string) string { rows = append(rows, text); return text }), "\n")
 	if strings.Contains(repoDetails, "not a Git repository root") {
 		t.Fatalf("Git root must not show non-project warning:\n%s", repoDetails)
 	}
-	if !strings.Contains(repoDetails, "AGENTS.md (") || !strings.Contains(repoDetails, "# Repo rules") || !strings.Contains(repoDetails, "Run make test.") {
-		t.Fatalf("expected AGENTS.md size and first lines:\n%s", repoDetails)
+	if !strings.Contains(repoDetails, "AGENTS.md (~") || strings.Contains(repoDetails, "Repo rules") {
+		t.Fatalf("expected the size of AGENTS.md without its text:\n%s", repoDetails)
+	}
+	if !strings.Contains(repoDetails, "  Skills         1 in .agents/skills\n") || len(rows) != 1 || !strings.HasPrefix(rows[0], "    .agents/skills/deploy/SKILL.md (~") || !strings.Contains(rows[0], " tokens): Deploy the site. ") {
+		t.Fatalf("expected one row for the skill:\n%s", repoDetails)
 	}
 	if strings.Contains(repoDetails, "supersecretvalue123") || !strings.Contains(repoDetails, "[redacted]") {
-		t.Fatalf("expected secret token redacted in AGENTS.md preview:\n%s", repoDetails)
+		t.Fatalf("expected the secret in the description redacted:\n%s", repoDetails)
 	}
 }

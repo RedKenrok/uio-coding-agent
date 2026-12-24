@@ -1,9 +1,10 @@
+
 [48;5;236m[K[0m
 [48;5;236m[38;5;250m > rg -n Parse internal/[K[0m
-[48;5;236m[38;5;250m < exit 0 · 12 lines · 40 ms[K[0m
+[48;5;236m[38;5;250m < exit 0 (~340 tokens, 0.4 s)[K[0m
 [48;5;236m[K[0m
 [48;5;236m[38;5;250m > go test ./...[K[0m
-[48;5;236m[38;5;250m < exit 0 · 12 lines · 40 ms[K[0m
+[48;5;236m[38;5;250m < exit 0 (~340 tokens, 0.4 s)[K[0m
 [48;5;236m[K[0m
 [38;5;214minstructions truncated; review the omitted files[0m
 

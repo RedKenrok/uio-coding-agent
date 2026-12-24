@@ -16,8 +16,8 @@ One Bash call can run up to `tools.max_parallel_commands` independent commands (
 ```text
 > [1/2] go test ./...
 > [2/2] golangci-lint run ./...
-< [2/2] exit 0 · no output · 3.1 s
-< [1/2] exit 1 · 48 lines · 9.4 s
+< [2/2] exit 0 (no output, 3.1 s)
+< [1/2] exit 1 (~610 tokens, 9.4 s)
 ```
 
 To save tokens across turns, `tools.minify_output` (default `auto`) compacts JSON, XML/HTML and whitespace on outputs of at least 1 KiB, and shortens strings, URLs and repeated log lines when output would otherwise be cut. File viewers (`cat`, `sed`, `grep`, `git diff`) and `verbatim: true` calls are never rewritten, and `uio history` always keeps full stored output ([details](reference/bash-tool.md#minified-output)):

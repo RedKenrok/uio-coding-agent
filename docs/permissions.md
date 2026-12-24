@@ -8,7 +8,7 @@ uio trust remove /absolute/path/to/project
 uio --no-tools "explain this code"
 ```
 
-The first prompt with tools in an untrusted directory asks on `/dev/tty` to trust the directory and its descendants. If the folder is not a Git root, the prompt warns how many nested Git repositories sit below it and previews the byte size and redacted first lines of `AGENTS.md` (or `none`). Any `.agents/uio.toml` file requires its own confirmation, even with `--no-tools`, and asks again whenever its content changes. Declining or having no terminal exits 6; pass `--trust` in scripts when you choose to trust upfront. Trust uses resolved paths; `uio trust remove DIR` also revokes project settings trust below `DIR`.
+The first prompt with tools in an untrusted directory asks on `/dev/tty` to trust the directory and its descendants. If the folder is not a Git root, the prompt warns how many nested Git repositories sit below it. The prompt lists each instruction file with its estimated tokens (or `none`), and each skill on one line with its path, estimated tokens and description. Any `.agents/uio.toml` file requires its own confirmation, even with `--no-tools`, and asks again whenever its content changes. Declining or having no terminal exits 6; pass `--trust` in scripts when you choose to trust upfront. Trust uses resolved paths; `uio trust remove DIR` also revokes project settings trust below `DIR`.
 
 With `sandbox.enabled = false`, the first tool-enabled run prints a one-time warning on stderr and commands run with your OS permissions. An agent can never grant trust; see [invocation constraints](reference/commands.md#invocation-constraints) and [undo](data-and-recovery.md#undo-the-file-changes-of-a-run).
 

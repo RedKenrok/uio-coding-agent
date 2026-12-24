@@ -244,7 +244,7 @@ func TestTranscriptSamples(t *testing.T) {
 		presentation := &Presentation{Theme: theme, unicode: true, stdout: writer, stderr: writer, stdoutSupport: support{supported: theme != "plain", color: theme != "plain", extended: true}, stderrSupport: support{supported: true, color: theme != "plain", extended: true}}
 		for _, command := range []string{"rg -n Parse internal/", "go test ./..."} {
 			presentation.blockLine(Metadata, "> "+command)
-			presentation.blockLine(Metadata, "< exit 0 · 12 lines · 40 ms")
+			presentation.blockLine(Metadata, "< exit 0 (~340 tokens, 0.4 s)")
 			presentation.closeBlock()
 		}
 		_ = presentation.Line(Warning, "uio: instructions truncated; review the omitted files")

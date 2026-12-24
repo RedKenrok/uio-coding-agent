@@ -12,11 +12,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
 	"github.com/RedKenrok/uio-coding-agent/internal/sandbox"
 	"github.com/RedKenrok/uio-coding-agent/internal/session"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
+	"github.com/RedKenrok/uio-coding-agent/internal/tokens"
 )
 
 // trustPrompt is the question below the trust details, on a line of its own so the answer is typed right after it. settingsPrompt replaces it when only the project settings file needs a confirmation.
@@ -85,7 +87,8 @@ func ask(ctx context.Context, presentation *output.Presentation, request trustRe
 	// The operation's result is already determined; closing this handle is cleanup only.
 	defer func() { _ = terminal.Close() }()
 	// Panel already removed control sequences from the details, and output.Write would strip the tint as well.
-	details, question := trustDetails(request), trustPrompt
+	row := func(text string) string { return output.PanelRow(terminal, text) }
+	details, question := trustDetails(request, row), trustPrompt
 	if !directory {
 		details, question = settingsDetails(request), settingsPrompt
 	}
@@ -125,8 +128,8 @@ func settingsDetails(request trustRequest) []string {
 	return lines
 }
 
-// trustDetails lists what the agent reads in the request's directory, warns when the folder is not a Git repository root, shows the size and first lines of project instructions through textutil.Redact, and names how project settings loosen the shell sandbox.
-func trustDetails(request trustRequest) []string {
+// trustDetails lists what the agent reads in the request's directory, warns when the folder is not a Git repository root, shows the size of every instruction file and skill, and names how project settings loosen the shell sandbox. row cuts a line that may be long to one row of the terminal.
+func trustDetails(request trustRequest, row func(string) string) []string {
 	directory, discovery := request.Directory, request.Discovery
 	lines := []string{"Bash access in " + directory}
 	if !isGitRoot(directory) {
@@ -151,41 +154,25 @@ func trustDetails(request trustRequest) []string {
 				} else {
 					projectInstructions++
 				}
-				size, preview := previewInstructionsFile(file.Path)
-				if size >= 0 {
-					lines = append(lines, fmt.Sprintf("%s%s (%d bytes)", label, shortPath(directory, file.Path), size))
-					lines = append(lines, preview...)
-				} else {
-					lines = append(lines, label+shortPath(directory, file.Path))
-				}
+				lines = append(lines, label+sizedPath(directory, file.Path))
 			}
 		} else if discovery.AgentsPath != "" {
 			projectInstructions++
-			size, preview := previewInstructionsFile(discovery.AgentsPath)
-			if size >= 0 {
-				lines = append(lines, fmt.Sprintf("  Instructions   %s (%d bytes)", shortPath(directory, discovery.AgentsPath), size))
-				lines = append(lines, preview...)
-			} else {
-				lines = append(lines, "  Instructions   "+shortPath(directory, discovery.AgentsPath))
-			}
+			lines = append(lines, "  Instructions   "+sizedPath(directory, discovery.AgentsPath))
 		}
 		if projectInstructions == 0 {
 			lines = append(lines, "  Instructions   none")
 		}
-		projectCount, globalCount := 0, 0
+		var projectSkills, globalSkills []core.Skill
 		for _, skill := range discovery.Skills {
 			if skill.Scope == "global" {
-				globalCount++
+				globalSkills = append(globalSkills, skill)
 			} else {
-				projectCount++
+				projectSkills = append(projectSkills, skill)
 			}
 		}
-		if projectCount > 0 {
-			lines = append(lines, fmt.Sprintf("  Skills         %d in %s", projectCount, shortPath(directory, discovery.SkillsPath)))
-		}
-		if globalCount > 0 {
-			lines = append(lines, fmt.Sprintf("  Global skills  %d in %s", globalCount, shortPath(directory, discovery.GlobalSkillsPath)))
-		}
+		lines = append(lines, skillLines(directory, "  Skills         ", discovery.SkillsPath, projectSkills, row)...)
+		lines = append(lines, skillLines(directory, "  Global skills  ", discovery.GlobalSkillsPath, globalSkills, row)...)
 		if !discovery.Git {
 			lines = append(lines, "  Not a git repository: uio undo still restores the files a run changes, except files over 10 MiB and folders such as node_modules.")
 		}
@@ -246,39 +233,45 @@ func countNestedGitRepositories(directory string) int {
 	return count
 }
 
-// previewInstructionsFile returns the byte size of path and up to five redacted preview lines from the start of the file, or -1 when path cannot be read.
-func previewInstructionsFile(path string) (int64, []string) {
+// maximumMeasuredFile is the largest file whose tokens are counted for the trust question. A larger one shows its size, so an oversized file cannot delay the question.
+const maximumMeasuredFile = 1 << 20
+
+// fileSize describes how much of the context the file at path costs once the model reads it, as an estimated token count, or is empty when the file cannot be read.
+func fileSize(path string) string {
 	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
-		return -1, nil
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
 	}
-	file, err := os.Open(path)
+	if info.Size() > maximumMeasuredFile {
+		return textutil.Size(info.Size())
+	}
+	content, err := os.ReadFile(path)
 	if err != nil {
-		return -1, nil
+		return ""
 	}
-	defer func() { _ = file.Close() }()
-	const maxRead = 4096
-	const maxPreviewLines = 5
-	const maxLineWidth = 100
-	data, err := io.ReadAll(io.LimitReader(file, maxRead))
-	if err != nil {
-		return info.Size(), nil
+	return output.EstimatedTokens(int64(tokens.Count(tokens.Generic, string(content))))
+}
+
+// sizedPath names a file relative to directory with its size, such as "AGENTS.md (~3.1k tokens)".
+func sizedPath(directory, path string) string {
+	name := shortPath(directory, path)
+	if size := fileSize(path); size != "" {
+		name += " (" + size + ")"
 	}
-	var preview []string
-	for _, rawLine := range strings.Split(string(data), "\n") {
-		cleaned := strings.TrimSpace(textutil.Redact(textutil.Clean(rawLine)))
-		if cleaned == "" {
-			continue
-		}
-		if runes := []rune(cleaned); len(runes) > maxLineWidth {
-			cleaned = string(runes[:maxLineWidth-3]) + "..."
-		}
-		preview = append(preview, "    | "+cleaned)
-		if len(preview) >= maxPreviewLines {
-			break
-		}
+	return name
+}
+
+// skillLines lists the skills of one scope under their heading, each on one row with its path, size and description. The description comes from the repository, so it is redacted and joined into one line, and row cuts the result to the terminal.
+func skillLines(directory, label, folder string, skills []core.Skill, row func(string) string) []string {
+	if len(skills) == 0 {
+		return nil
 	}
-	return info.Size(), preview
+	lines := []string{fmt.Sprintf("%s%d in %s", label, len(skills), shortPath(directory, folder))}
+	for _, skill := range skills {
+		description := strings.Join(strings.Fields(textutil.Redact(textutil.Clean(skill.Description))), " ")
+		lines = append(lines, row("    "+sizedPath(directory, skill.Path)+": "+description))
+	}
+	return lines
 }
 
 // shortPath writes path relative to directory when it lies inside it, and with ~ for the home folder otherwise, so the details stay on one line in most terminals.

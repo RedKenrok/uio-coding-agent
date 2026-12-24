@@ -1,7 +1,8 @@
+
 > rg -n Parse internal/
-< exit 0 · 12 lines · 40 ms
+< exit 0 (~340 tokens, 0.4 s)
 > go test ./...
-< exit 0 · 12 lines · 40 ms
+< exit 0 (~340 tokens, 0.4 s)
 instructions truncated; review the omitted files
 
 # Updated the parser
