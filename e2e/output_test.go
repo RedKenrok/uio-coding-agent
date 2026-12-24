@@ -100,13 +100,13 @@ func TestThemeVerbosityCompletedMarkdown(t *testing.T) {
 				}
 				// Two recorded requests of 100 input tokens, 60 of them cached, and 10 output tokens each, on an unpriced model.
 				summary := textutil.Clean(text)
-				if strings.Contains(summary, " ↑80 ↓20 ↻120/60.0% cost ? ○0.0%/272k\n") != (level == "tools") {
+				if strings.Contains(summary, " ↑80 ↓20 ↻120/60.0% ○0.0%/272k\n") != (level == "tools") {
 					t.Fatal(text)
 				}
-				if strings.Contains(summary, "s\nTurns: 2\nInput tokens: 80\nOutput tokens: 20\nCached tokens: 120\n") != (level == "verbose") || strings.Contains(summary, "Cache hit rate: 60.0%\nCache write tokens: unknown\nBilled tokens: 100\nEstimated cost: unknown\nContext: 0.0% of 272k") != (level == "verbose") {
+				if strings.Contains(summary, "\nTurns: 2\nInput tokens: 80\nOutput tokens: 20\nCached tokens: 120\n") != (level == "verbose") || strings.Contains(summary, "Cache hit rate: 60.0%\nCache write tokens: unknown\nBilled tokens: 100\nEstimated cost: unknown\nContext: 0.0% of 272k") != (level == "verbose") {
 					t.Fatal(text)
 				}
-				if level == "quiet" && (strings.Contains(text, "call:") || strings.Contains(text, "cost ?") || strings.Contains(text, "duration")) {
+				if level == "quiet" && (strings.Contains(text, "call:") || strings.Contains(text, "↹") || strings.Contains(text, "duration")) {
 					t.Fatal(text)
 				}
 				if level == "verbose" && (!strings.Contains(text, "connection setup") || !strings.Contains(text, "exit 0")) {
@@ -124,12 +124,12 @@ func TestThemeVerbosityCompletedMarkdown(t *testing.T) {
 	}
 }
 
-// The footer has no "uio: " prefix, also on redirected stderr, and falls back to words when the locale cannot show its icons. fake/echo reports zero tokens, no cache counters and no price.
+// The footer has no "uio: " prefix, also on redirected stderr, and falls back to words when the locale cannot show its icons. fake/echo reports zero tokens and no cache counters.
 func TestFooterRedirectedAndASCII(t *testing.T) {
 	for _, testCase := range []struct{ locale, level, want string }{
-		{"en_US.UTF-8", "tools", "Ts ↹1 ↑0 ↓0 cost ? ○0.0%/272k\n"},
-		{"C", "tools", "Ts turns 1 in 0 out 0 cost ? ctx 0.0%/272k\n"},
-		{"en_US.UTF-8", "verbose", "Time: Ts\nTurns: 1\nInput tokens: 0\nOutput tokens: 0\nCached tokens: unknown\nCache hit rate: unknown\nCache write tokens: unknown\nBilled tokens: 0\nEstimated cost: unknown\nContext: 0.0% of 272k\n"},
+		{"en_US.UTF-8", "tools", "Ts fake/echo ↹1 ↑0 ↓0 ○0.0%/272k\n"},
+		{"C", "tools", "Ts fake/echo turns 1 in 0 out 0 ctx 0.0%/272k\n"},
+		{"en_US.UTF-8", "verbose", "Time: Ts\nModel: fake/echo\nEffort: provider default\nTurns: 1\nInput tokens: 0\nOutput tokens: 0\nCached tokens: unknown\nCache hit rate: unknown\nCache write tokens: unknown\nBilled tokens: 0\nEstimated cost: unknown\nContext: 0.0% of 272k\n"},
 		{"en_US.UTF-8", "quiet", ""},
 	} {
 		t.Run(testCase.locale+"/"+testCase.level, func(t *testing.T) {

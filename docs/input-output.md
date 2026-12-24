@@ -66,17 +66,19 @@ When stdout is redirected, stdout receives only the final answer once the run su
 - `output.theme` (`terminal`, `light`, `dark` or `plain`): `terminal` (default) uses dim, bold and the 16 base ANSI colours with no background fills. Non-empty `NO_COLOR` disables colour; `plain` keeps literal Markdown.
 - `output.verbosity` (`quiet`, `tools` or `verbose`; `-q` or `-v` per prompt): `tools` (default) shows `> command` and `< exit ...` blocks (with heredoc line counts and `apply_patch` file lists); `verbose` adds full commands, call IDs and the first 10 lines of output (add `UIO_TRACE_TRANSPORT=1` for HTTP traces).
 - `uio history` pipes through `$PAGER` on a terminal when `--json` is not set.
-- While a run works on a terminal, the bottom status line shows a spinner, elapsed time and the current phase or command (including a child subagent's current command after its name). It hides in `quiet` mode, redirected output, `--json` and subagent runs.
+- While a run works on a terminal, the bottom status line shows the elapsed time of the run and a spinner, below an empty line. While uio compacts the history or a subagent runs a command, it names that work too. It hides in `quiet` mode, redirected output, `--json` and subagent runs.
 
 ## Usage and estimated cost
 
 At `tools` verbosity, each run ends with one completion line on stderr:
 
 ```text
-41.2s ↹3 ↑178k ↓15k ↻3.0M/94.0% $0.810 ◔32.1%/272k
+41.2s chatgpt/astra-6.3/medium ↹3 ↑178k ↓15k ↻3.0M/94.0% ◔32.1%/272k
 ```
 
-The segments show elapsed time, completed turns (`↹`), uncached input (`↑`), output including reasoning (`↓`), cache reads and share (`↻`), estimated cost (`$`, `<$0.001`, `cost ?` when unknown, or `~$` API-equivalent on subscription profiles such as `ChatGPT plan`) and context fill (`◔` against the active window). Non-UTF-8 locales replace icons with ASCII words; `-v` prints one labelled row per counter; `-q` prints none.
+The segments show elapsed time, the model, completed turns (`↹`), uncached input (`↑`), output including reasoning (`↓`), cache reads and share (`↻`) and context fill (`◔` against the active window). Non-UTF-8 locales replace icons with ASCII words; `-v` prints one labelled row per value, with the full model name and the estimated cost; `-q` prints none.
+
+The model reads `PROVIDER/MODEL/EFFORT`. The effort is left out when the provider chooses it. OpenAI and Anthropic models have a short form: `chatgpt/gpt-6.3-astra` shows as `chatgpt/astra-6.3`, and `anthropic/claude-opus-5-6` as `anthropic/opus-5.6`. Settings and `--model` need the full name. `uio status` shows the estimated cost of the whole conversation.
 
 ```sh
 uio usage

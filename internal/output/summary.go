@@ -2,6 +2,7 @@ package output
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -11,13 +12,15 @@ import (
 
 // Footer is what the completion summary reports about one run: the token counters and cost of the run answering the latest message, and how full the context window is after it. It is pure data so the formatting rules can be tested without a store or terminal.
 type Footer struct {
+	// Model is the full PROVIDER/MODEL name, and Effort the chosen effort, empty for the provider's default.
+	Model, Effort string
 	// Usage and Cost cover the run's primary conversation only; subagents keep their own.
 	Usage core.Usage
 	Cost  *float64
-	// Subscription profiles are not billed per token, so Cost is never shown for them, not even as unknown. Equivalent is what the same usage would cost at the public API prices of the same model. It takes Cost's place with a "~" so it is not mistaken for a bill, and the segment is left out when it is nil.
+	// Subscription profiles are not billed per token, so Cost is never shown for them, not even as unknown. Equivalent is what the same usage would cost at the public API prices of the same model. It takes Cost's place with a "~" so it is not mistaken for a bill, and is left out when it is nil.
 	Subscription bool
 	Equivalent   *float64
-	// Plan names the plan that pays for a subscription run, such as "ChatGPT plan". OpenAI asks apps to show when requests use the user's plan, so the line names it even when no API-equivalent estimate is known.
+	// Plan names the plan that pays for a subscription run, such as "ChatGPT plan". OpenAI asks apps to show when requests use the user's plan, so the verbose list names it even when no API-equivalent estimate is known. The one-line form shows the chatgpt provider instead.
 	Plan string
 	// Window is the model's context window in tokens; zero means unknown.
 	Window int64
@@ -27,7 +30,7 @@ type Footer struct {
 	Compactions int
 }
 
-// Line is the one-line form: "↑178k ↓15k ↻3.0M/94.4% $0.810 ○32.1%/272k". Segments whose value is unknown are left out, so every segment shown is a real number. Without unicode, the icons become short words for terminals whose locale cannot show them.
+// Line is the one-line form: "↑178k ↓15k ↻3.0M/94.4% ○32.1%/272k". It leaves out the cost, which is an estimate that uio status totals for the whole conversation. Segments whose value is unknown are left out, so every segment shown is a real number. Without unicode, the icons become short words for terminals whose locale cannot show them.
 func (footer Footer) Line(unicode bool) string {
 	inputIcon, outputIcon, cacheIcon, contextIcon := "↑", "↓", "↻", ""
 	if !unicode {
@@ -47,13 +50,6 @@ func (footer Footer) Line(unicode bool) string {
 		}
 		parts = append(parts, segment)
 	}
-	if footer.Plan != "" {
-		parts = append(parts, footer.Plan)
-	}
-	if cost, ok := footer.cost(); ok {
-		parts = append(parts, cost)
-	}
-	// Subscription limits belong between cost and context, so the money and quota segments read together and context fill stays last.
 	if fill, ok := footer.fill(); ok {
 		icon := contextIcon
 		if unicode {
@@ -102,7 +98,7 @@ func (footer Footer) List() []string {
 		if footer.Subscription {
 			label = "API-equivalent cost: "
 		}
-		lines = append(lines, label+strings.Replace(cost, "cost ?", "unknown", 1))
+		lines = append(lines, label+cost)
 	}
 	context := "unknown"
 	if fill, ok := footer.fill(); ok {
@@ -133,7 +129,7 @@ func (footer Footer) hitRate() (string, bool) {
 	return percent(float64(*footer.Usage.Cached) / float64(footer.Usage.Input)), true
 }
 
-// cost formats the money segment. An unknown cost reads "cost ?", because leaving it out would look like the run was free and "$?" reads like a shell exit status. A subscription run has no per-token bill that could be mistaken for free, so without an API-equivalent estimate its segment is left out.
+// cost formats the money value. An unknown cost reads "unknown", because leaving it out would look like the run was free. A subscription run has no per-token bill that could be mistaken for free, so without an API-equivalent estimate it has no value.
 func (footer Footer) cost() (string, bool) {
 	if footer.Subscription {
 		if footer.Equivalent == nil {
@@ -142,7 +138,7 @@ func (footer Footer) cost() (string, bool) {
 		return "~" + dollars(*footer.Equivalent), true
 	}
 	if footer.Cost == nil {
-		return "cost ?", true
+		return "unknown", true
 	}
 	return dollars(*footer.Cost), true
 }
@@ -200,7 +196,35 @@ func compactTokens(count int64) string {
 	return fmt.Sprintf("%dM", round(1_000_000))
 }
 
-// Summary closes a run with one line: elapsed time, turns (model requests) and the footer's segments, such as "4.4s ↹1 ↑481 ↓5 ...". A run that did not complete starts with its status, so an interrupted or failed run is not read as a normal one. The verbose level prints the same values as one labeled line each.
+// openAIModel and claudeModel match the vendor's model names that hold a family name, such as gpt-6.3-astra and claude-opus-5-6. A version part has at most two digits, so a release date is never read as one.
+var (
+	openAIModel = regexp.MustCompile(`^gpt-(\d{1,2}(?:\.\d{1,2})?)-([a-z]+)$`)
+	claudeModel = regexp.MustCompile(`^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?$`)
+)
+
+// modelLabel is the short PROVIDER/MODEL/EFFORT form of the completion line, such as "chatgpt/astra-6.3/medium" and "anthropic/opus-5.6/high". Behind the vendor's own provider the "gpt-" or "claude-" prefix says nothing new, so the family name comes first. Any other model keeps its name, and an effort left to the provider is left out.
+func modelLabel(model, effort string) string {
+	provider, name, _ := strings.Cut(model, "/")
+	switch provider {
+	case "chatgpt", "openai":
+		if parts := openAIModel.FindStringSubmatch(name); parts != nil {
+			model = provider + "/" + parts[2] + "-" + parts[1]
+		}
+	case "anthropic":
+		if parts := claudeModel.FindStringSubmatch(name); parts != nil {
+			model = provider + "/" + parts[1] + "-" + parts[2]
+			if parts[3] != "" {
+				model += "." + parts[3]
+			}
+		}
+	}
+	if effort != "" {
+		model += "/" + effort
+	}
+	return model
+}
+
+// Summary closes a run with one line: elapsed time, model, turns (model requests) and the footer's segments, such as "4.4s chatgpt/astra-6.3/medium ↹1 ↑481 ↓5 ...". The parts that change least come first. A run that did not complete starts with its status, so an interrupted or failed run is not read as a normal one. The verbose level prints the same values as one labeled line each.
 func (presentation *Presentation) Summary(level string, steps int, duration time.Duration, footer Footer, status string) error {
 	if level == "quiet" {
 		return nil
@@ -211,7 +235,15 @@ func (presentation *Presentation) Summary(level string, steps int, duration time
 		if status != "completed" {
 			lines = append(lines, "Status: "+status)
 		}
-		lines = append(lines, "Time: "+elapsed, fmt.Sprintf("Turns: %d", steps))
+		lines = append(lines, "Time: "+elapsed)
+		if footer.Model != "" {
+			effort := footer.Effort
+			if effort == "" {
+				effort = "provider default"
+			}
+			lines = append(lines, "Model: "+footer.Model, "Effort: "+effort)
+		}
+		lines = append(lines, fmt.Sprintf("Turns: %d", steps))
 		if footer.Compactions > 0 {
 			lines = append(lines, fmt.Sprintf("Compactions: %d", footer.Compactions))
 		}
@@ -225,7 +257,11 @@ func (presentation *Presentation) Summary(level string, steps int, duration time
 	if status != "completed" {
 		parts = append(parts, status)
 	}
-	parts = append(parts, elapsed, fmt.Sprintf("%s%d", turns, steps))
+	parts = append(parts, elapsed)
+	if footer.Model != "" {
+		parts = append(parts, modelLabel(footer.Model, footer.Effort))
+	}
+	parts = append(parts, fmt.Sprintf("%s%d", turns, steps))
 	if line := footer.Line(presentation.unicode); line != "" {
 		parts = append(parts, line)
 	}
@@ -273,7 +309,7 @@ func (footer Footer) Cells() FooterCells {
 			cells.Cache += "/" + rate
 		}
 	}
-	if cost, ok := footer.cost(); ok && cost != "cost ?" {
+	if cost, ok := footer.cost(); ok {
 		cells.Cost = cost
 	}
 	return cells

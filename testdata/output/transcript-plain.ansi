@@ -13,6 +13,6 @@ All tests pass. **Ready to review.**
 return nil
 ```
 
-0.9s ↹3 ↑500 ↓80 <$0.001 ○0.1%/272k
-failed 0.9s ↹1 ↑500 ↓80 cost ?
+0.9s chatgpt/astra-6.3/medium ↹3 ↑500 ↓80 ○0.1%/272k
+failed 0.9s ↹1 ↑500 ↓80
 error: provider connection failed
