@@ -88,9 +88,10 @@ There is no CI: every check runs on the Mac that makes the release. `tools/publi
 3. It builds the release binary with the version and the full commit ID, checks that the binary reports both, and runs `make smoke` and `make package`.
 4. It runs `brew audit --strict` on the formula. It then installs and tests a copy of the formula that points to the local archive. The copy is called `uio-release-check`, is not linked, and is removed again, so an installed uio stays as it is.
 5. It writes the notes with `tools/release-notes.sh`, and creates the tag and the GitHub release together. The release holds the archive, `SHA256SUMS` and `uio.rb`.
-6. For a final version, `tools/publish-tap.sh` commits the formula to `RedKenrok/homebrew-tap`. `tools/upgrade-fixture.sh` then writes the version's database to `testdata/upgrades`. Commit that file.
+6. `tools/publish-tap.sh` commits the formula to `RedKenrok/homebrew-tap`. A final version updates `uio` and `uio-rc`. A prerelease updates only `uio-rc`, which people install by choice. `uio-rc` never moves to an older version, so a patch release leaves testers of a later candidate alone.
+7. For a final version, `tools/upgrade-fixture.sh` writes the version's database to `testdata/upgrades`. Commit that file.
 
-After a failure in steps 1 to 5, fix the cause and run the same command again. If only the tap update failed, run `make publish-tap VERSION=X.Y.Z`, and then `sh tools/upgrade-fixture.sh vX.Y.Z vX.Y.Z`. Never delete or move a published final tag. Publish corrections in a new patch release.
+After a failure in steps 1 to 5, fix the cause and run the same command again. If only the tap update failed, run `make publish-tap VERSION=X.Y.Z`. For a final version, then run `sh tools/upgrade-fixture.sh vX.Y.Z vX.Y.Z`. Never delete or move a published final tag. Publish corrections in a new patch release.
 
 The notes list the commit subjects since the previous final tag (since the previous tag of any kind for a prerelease). When `buildinfo.Schema` changed, they start with an upgrade notice that says whether the previous release still opens the database, from `store.MinimumReader` through `tools/schemainfo`. The first release, without an earlier tag, gets a fixed introduction and the warning about alpha databases instead.
 

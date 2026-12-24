@@ -84,7 +84,7 @@ hooks:
 publish:
 	@sh tools/publish.sh '$(VERSION)'
 
-# Repeats only the tap update of a published final release.
+# Repeats only the tap update of a published release.
 publish-tap:
 	@sh tools/publish-tap.sh '$(VERSION)'
 
