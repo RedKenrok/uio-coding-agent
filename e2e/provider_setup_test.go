@@ -225,7 +225,7 @@ func TestOIUDiscoveryEndToEnd(t *testing.T) {
 	}
 
 	modelsOut, _ := runWithHome(fixture, home, nil, 0, "models")
-	if !strings.Contains(modelsOut, "oiu/qwen-local") || !strings.Contains(modelsOut, "66K") {
+	if !strings.Contains(modelsOut, "oiu/qwen-local") || !strings.Contains(modelsOut, "66k") {
 		t.Fatalf("uio models did not list oiu/qwen-local with context window:\n%s", modelsOut)
 	}
 

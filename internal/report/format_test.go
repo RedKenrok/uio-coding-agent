@@ -7,7 +7,7 @@ import (
 
 // TestCompactCountAndDigits protects the number formats of the tables: compact counts for context windows and grouped digits for token totals.
 func TestCompactCountAndDigits(t *testing.T) {
-	for count, want := range map[int64]string{999: "999", 262144: "262K", 1000000: "1M", 1050000: "1.05M", 1500000: "1.5M"} {
+	for count, want := range map[int64]string{999: "999", 262144: "262k", 1000000: "1M", 1050000: "1.05M", 1500000: "1.5M"} {
 		if got := CompactCount(count); got != want {
 			t.Errorf("%d: %s", count, got)
 		}
@@ -31,7 +31,7 @@ func TestShortIDsStayUnambiguous(t *testing.T) {
 // TestAgo protects the wording of relative times in listings.
 func TestAgo(t *testing.T) {
 	now := time.UnixMilli(10_000_000_000)
-	for offset, want := range map[time.Duration]string{10 * time.Second: "just now", 5 * time.Minute: "5m ago", 3 * time.Hour: "3h ago", 30 * time.Hour: "yesterday", 72 * time.Hour: "3 days ago"} {
+	for offset, want := range map[time.Duration]string{10 * time.Second: "just now", 5 * time.Minute: "5m ago", 3 * time.Hour: "3h ago", 30 * time.Hour: "yesterday", 72 * time.Hour: "3d ago"} {
 		if got := Ago(now.Add(-offset).UnixMilli(), now); got != want {
 			t.Errorf("%v: %s", offset, got)
 		}

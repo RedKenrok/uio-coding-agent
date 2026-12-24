@@ -244,7 +244,7 @@ func checkSpace(ctx context.Context, connection *sql.Conn, directory string, fro
 	}
 	needed, free := uint64(upgradeSpace(from, pages*pageSize)), uint64(disk.Bavail)*uint64(disk.Bsize)
 	if free < needed {
-		return fmt.Errorf("the database needs an upgrade, which needs %d MB free for a copy of the database and its changes, but %s has %d MB free", (needed>>20)+1, directory, free>>20)
+		return fmt.Errorf("the database needs an upgrade, which needs %d MiB free for a copy of the database and its changes, but %s has %d MiB free", (needed>>20)+1, directory, free>>20)
 	}
 	return nil
 }
