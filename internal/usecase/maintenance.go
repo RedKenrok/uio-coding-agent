@@ -239,8 +239,10 @@ func retentionPolicy(settings config.Settings, automatic bool) retention.Policy 
 // Cleanup applies the retention policy now. It first takes every stale lease, which finalizes runs that died holding one, so their conversations become eligible. dryRun reports what would be purged and changes nothing. olderThanHours, when set, replaces both the inactivity period and the restore window of deleted conversations for this pass, because a user who needs space wants deleted conversations gone first; that pass also vacuums the whole free list, so the size it reports holds no free pages. usage also removes the request records that purged conversations left behind: all of them, or with olderThanHours those of requests that started that long ago.
 func Cleanup(ctx context.Context, dependencies Dependencies, dryRun bool, olderThanHours *int, usage bool) error {
 	conversationStore, catalog := dependencies.Store, dependencies.Catalog
+	var blocked error
 	if !dryRun {
-		if err := recoverStaleLeases(ctx, dependencies); err != nil {
+		var err error
+		if blocked, err = recoverStaleLeases(ctx, dependencies); err != nil {
 			return exitcode.With(core.ExitFailure, err)
 		}
 	}
@@ -271,7 +273,10 @@ func Cleanup(ctx context.Context, dependencies Dependencies, dryRun bool, olderT
 	}
 	upgradeCopy := conversationStore.ExpireUpgradeCopies(time.Now(), dryRun)
 	prompts := conversationStore.ExpireSavedPrompts(time.Now(), time.Duration(policy.InactiveHours)*time.Hour, dryRun)
-	return reportCleanup(dependencies, result, folders, snapshotBytes, upgradeCopy, prompts, dryRun, usage)
+	if err = reportCleanup(dependencies, result, folders, snapshotBytes, upgradeCopy, prompts, dryRun, usage); err == nil && blocked != nil {
+		return exitcode.With(core.ExitFailure, blocked)
+	}
+	return err
 }
 
 // sandboxLeftovers removes the sandbox folders that nothing uses any more, after the retention pass so the private homes of purged conversations go too, and returns them. A dry run only lists them.
@@ -480,20 +485,23 @@ func printCleanup(presentation *output.Presentation, result retention.Report, dr
 	presentation.Println(sentence)
 }
 
-// recoverStaleLeases takes every lease whose owner process has stopped, which finalizes the run that died holding it, the way the next prompt in that conversation would. Until then the lease protects the conversation, so cleanup could never remove a conversation whose process was killed. A lease another process holds right now is not stale after all, so that conversation is skipped.
-func recoverStaleLeases(ctx context.Context, dependencies Dependencies) error {
+// recoverStaleLeases takes every lease whose owner process has stopped, which finalizes the run that died holding it, the way the next prompt in that conversation would. Until then the lease protects the conversation, so cleanup could never remove a conversation whose process was killed. A lease another process holds right now is not stale after all, so that conversation is skipped. A conversation that cannot be recovered keeps its lease, which protects it, and does not stop the others: blocked names each of them, and err reports a failure of the whole step.
+func recoverStaleLeases(ctx context.Context, dependencies Dependencies) (blocked, err error) {
 	ids, err := staleLeases(ctx, dependencies.Store, procinfo.Alive)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, id := range ids {
 		err = withLease(ctx, dependencies, id, false, func(*lease) error { return nil })
 		var busy *store.BusyError
+		if ctx.Err() != nil {
+			return blocked, ctx.Err()
+		}
 		if err != nil && !errors.As(err, &busy) {
-			return err
+			blocked = errors.Join(blocked, fmt.Errorf("conversation %s was skipped, because it cannot be recovered: %w", id, err))
 		}
 	}
-	return nil
+	return blocked, nil
 }
 
 // automaticCleanup runs a bounded retention pass after a primary run when the last automatic pass is old enough. It never fails the run: errors only end the pass early. settings are the run's, which can differ from the catalog the dependencies carry.
@@ -514,7 +522,7 @@ func automaticCleanup(dependencies Dependencies, settings config.Settings) {
 	if err = hold(ctx, "after_automatic_cleanup_claim"); err != nil {
 		return
 	}
-	if err = recoverStaleLeases(ctx, dependencies); err != nil {
+	if _, err = recoverStaleLeases(ctx, dependencies); err != nil {
 		return
 	}
 	policy := retentionPolicy(settings, true)

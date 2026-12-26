@@ -88,7 +88,7 @@ When a command with `--json` fails before writing a result (such as an unknown f
 {"schema_version":1,"run_started":false,"exit_code":3,"cause":"conversation.busy","message":"conversation busy (conversation abc, run def, owner PID 123); use a separate --name","conversation_id":"abc","run_id":"def"}
 ```
 
-Stable pre-run `cause` values include `usage`, `input.missing`, `input.empty`, `conversation.busy`, `conversation.project_mismatch`, `trust.required`, `retry.unexpected_run`, `agent.refused`, `conflict`, `interrupted` and `local.failure`. `conversation_id` and `run_id` are populated when a busy conversation error identifies the active run, and `null` otherwise. A plain `--schema` run without `--json` still leaves stdout empty on failure. After admission, stdout carries the prompt result envelope even for a nonzero exit. A second interrupt may end the process before any envelope.
+Stable pre-run `cause` values include `usage`, `input.missing`, `input.empty`, `conversation.busy`, `conversation.project_mismatch`, `trust.required`, `retry.unexpected_run`, `agent.refused`, `conflict`, `interrupted` and `local.failure`. `conversation_id` and `run_id` are populated when a busy conversation error identifies the active run, and `null` otherwise. A plain `--schema` run without `--json` still leaves stdout empty on failure. After admission, stdout carries the prompt result envelope even for a nonzero exit. This also holds with `--output FILE`: the file is only written on exit 0, and the envelope of a failed run goes to stdout. A second interrupt may end the process before any envelope.
 
 ## JSON stream
 
@@ -146,7 +146,7 @@ A stream ends with exactly one `run.finished` or `error` line, as long as stdout
 {"schema_version":1,"conversation_id":"conversation","run_id":"run","response":"{ \"answer\": true }","output":{"answer":true}}
 ```
 
-A warning about a newer unsuccessful or unfinished prompt goes to stderr, not into the object. If no answer qualifies, stdout is empty and the command exits 2.
+A warning about a newer unsuccessful or unfinished prompt goes to stderr, not into the object. If no answer qualifies, stdout holds the general error object with the cause `usage`, and the command exits 2. Without `--json`, stdout is empty.
 
 ## Context
 

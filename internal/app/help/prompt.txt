@@ -28,7 +28,8 @@ is also a command word needs --, for example: uio -- status
                         bound this run
   --wait, --wait=SECONDS
                         wait up to SECONDS (default 60) for a busy conversation
-  --output FILE         write the final answer atomically to FILE on exit 0
+  --output FILE         write the final answer atomically to FILE on exit 0;
+                        with --json, a failed run prints its result to stdout
   --dry-run             preview conversation, model, sources, attachments,
                         sandbox, hooks, limits and trust without sending anything
   --no-tools            disable Bash for this run

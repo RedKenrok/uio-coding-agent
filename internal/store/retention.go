@@ -172,6 +172,10 @@ func sweep(ctx context.Context, connection *sql.Conn) (int, error) {
 	if _, err := connection.ExecContext(ctx, `DELETE FROM settings_snapshots WHERE NOT EXISTS(SELECT 1 FROM events WHERE settings_digest=settings_snapshots.digest)`); err != nil {
 		return 0, err
 	}
+	// uio 0.1.0 left queued instruction refreshes behind when it purged a conversation.
+	if _, err := connection.ExecContext(ctx, `DELETE FROM meta WHERE key LIKE 'instructions_refresh:%' AND NOT EXISTS(SELECT 1 FROM conversations c WHERE meta.key='instructions_refresh:'||c.id)`); err != nil {
+		return 0, err
+	}
 	result, err := connection.ExecContext(ctx, `DELETE FROM prompts WHERE NOT EXISTS(SELECT 1 FROM conversations c WHERE c.prompt_hash=prompts.hash)`)
 	if err != nil {
 		return 0, err
@@ -530,12 +534,13 @@ func deleteGroup(ctx context.Context, connection *sql.Conn, group []string) (int
 		for _, statement := range []string{
 			`DELETE FROM request_segments WHERE epoch_id IN (SELECT id FROM projection_epochs WHERE conversation_id=?)`,
 			`DELETE FROM projection_epochs WHERE conversation_id=?`,
+			// A restore links to the user message that told the model about it, so it goes before the events.
+			`DELETE FROM file_restores WHERE conversation_id=?`,
 			`DELETE FROM tool_processes WHERE conversation_id=?`,
 			`DELETE FROM events WHERE conversation_id=? AND kind IN ('tool_started','tool_result')`,
 			`DELETE FROM tool_calls WHERE conversation_id=?`,
 			`DELETE FROM events WHERE conversation_id=?`,
 			`DELETE FROM leases WHERE conversation_id=?`,
-			`DELETE FROM file_restores WHERE conversation_id=?`,
 			`DELETE FROM file_changes WHERE conversation_id=?`,
 			`DELETE FROM conversation_media WHERE conversation_id=?`,
 			`DELETE FROM runs WHERE conversation_id=?`,
@@ -544,6 +549,10 @@ func deleteGroup(ctx context.Context, connection *sql.Conn, group []string) (int
 			if _, err := connection.ExecContext(ctx, statement, id); err != nil {
 				return 0, err
 			}
+		}
+		// A queued refresh holds the text of instruction files that no prompt has used yet.
+		if _, err := connection.ExecContext(ctx, `DELETE FROM meta WHERE key=?`, instructionsRefreshKey(id)); err != nil {
+			return 0, err
 		}
 	}
 	// A file stays while any remaining conversation refers to it; secure_delete zeroes the freed pages of the others.
