@@ -9,6 +9,16 @@ uio --max-steps 10 --max-tokens 20000 --timeout 120 "investigate this failure"
 
 Defaults: 50 steps, 30-minute run timeout, 60-second tool timeout and 8192 tokens of model-visible output per command (`tools.output_tokens`, keeping the first quarter and last three quarters around an omission marker). Stored capture is 256 KiB and hard command output cap is 16 MiB. Hitting a step, token, time or context limit stops cleanly with exit 4.
 
+## Which Bash runs
+
+Commands run in the first `bash` on your `PATH`, whatever shell you use yourself. They do not load your shell profile, so your aliases and shell functions do not exist there. macOS comes with Bash 3.2, which lacks newer features such as associative arrays (`declare -A`) and `mapfile`. To give the model a newer version, install one and put its folder before `/bin` on your `PATH`. The standard setup of Homebrew does this for you:
+
+```sh
+brew install bash
+```
+
+With the sandbox on, commands must be able to read the folder of that `bash`. Homebrew's folder is readable. Add another folder to [`sandbox.read_paths`](permissions.md#loosening-sandbox-settings) if needed.
+
 ## Parallel commands and output minification
 
 One Bash call can run up to `tools.max_parallel_commands` independent commands (default 8) at once; dependent steps stay chained with `&&`. Failing commands do not stop siblings, and results arrive early as each command finishes:
