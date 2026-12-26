@@ -17,9 +17,11 @@ import (
 // Limits holds the numeric bounds of a run. Some are public settings, and some are fixed safety bounds that no file can change.
 type Limits struct {
 	// Safety bounds that protect memory and storage are fixed rather than public settings, because no workflow needs to tune them and a wrong value only causes confusing failures. See applyInternalLimits.
-	InputBytes    int   `toml:"-"`
-	ToolStore     int   `toml:"-"`
-	ToolTotal     int64 `toml:"-"`
+	InputBytes int   `toml:"-"`
+	ToolStore  int   `toml:"-"`
+	ToolTotal  int64 `toml:"-"`
+	// OutputFiles bounds the whole outputs that one run keeps on disk for the model, all together.
+	OutputFiles   int64 `toml:"-"`
 	Instructions  int   `toml:"-"`
 	ResponseBytes int64 `toml:"-"`
 	Skills        int   `toml:"-"`
@@ -729,6 +731,6 @@ func (settings *Settings) applyInternalDefaults() {
 
 // applyInternalLimits sets the fixed safety bounds. A build with the uio_test tag lets the tests lower them; see lowerTestLimits.
 func (limits *Limits) applyInternalLimits() {
-	limits.InputBytes, limits.ToolStore, limits.ToolTotal, limits.Instructions, limits.ResponseBytes, limits.Skills = 1<<20, 256<<10, 16<<20, 64<<10, 8<<20, 100
+	limits.InputBytes, limits.ToolStore, limits.ToolTotal, limits.OutputFiles, limits.Instructions, limits.ResponseBytes, limits.Skills = 1<<20, 256<<10, 16<<20, 256<<20, 64<<10, 8<<20, 100
 	lowerTestLimits(limits)
 }
