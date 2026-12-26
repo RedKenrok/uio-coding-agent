@@ -52,6 +52,7 @@ func newRecorder(t *testing.T, command string) *recorder {
 	fakeProvider := &recorder{command: command}
 	fakeProvider.server = httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		content, _ := io.ReadAll(request.Body)
+		crossProcessBoundary()
 		fakeProvider.mutex.Lock()
 		fakeProvider.requests = append(fakeProvider.requests, content)
 		count := len(fakeProvider.requests)
@@ -318,6 +319,7 @@ func (fixture *testFixture) runRealEnvironment(code int, environment []string, a
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 	err := command.Run()
+	crossProcessBoundary()
 	got := 0
 	if err != nil {
 		var exitError *exec.ExitError
