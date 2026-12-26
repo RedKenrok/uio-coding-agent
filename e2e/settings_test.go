@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -313,7 +314,8 @@ func TestForkRetainsProjectAndCapturedHintSnapshot(t *testing.T) {
 	projectConfig(t, fixture.workingDirectory, "[limits]\nmax_steps = 20\n[tools]\nexecutable_hints = ['bash']\n")
 	fixture.runReal(0, "fork", "branch")
 	fork := fixture.status().ID
-	for _, id := range []string{root, fork} {
+	requireParentSnapshot := func(id string) {
+		t.Helper()
 		output, _ := fixture.runReal(0, "settings", "--conversation", id, "--json")
 		var view struct {
 			Project struct {
@@ -324,16 +326,15 @@ func TestForkRetainsProjectAndCapturedHintSnapshot(t *testing.T) {
 		if err := json.Unmarshal([]byte(output), &view); err != nil {
 			t.Fatal(err)
 		}
-		// The added command follows the built-in ones. The later project file adds only bash, a built-in command, so a fork that rediscovered hints would not end in git.
-		if commands := view.Snapshot.Captured.Commands; view.Project.Path != path || len(commands) == 0 || commands[len(commands)-1] != "git" {
+		// The later project file adds only bash, a built-in command, so a fork that rediscovered hints would not have git.
+		if commands := view.Snapshot.Captured.Commands; view.Project.Path != path || !slices.Contains(commands, "git") {
 			t.Fatal(output)
 		}
 	}
+	requireParentSnapshot(root)
+	requireParentSnapshot(fork)
 	fixture.runReal(0, "--trust", "--no-tools", "fork continuation")
-	output, _ := fixture.runReal(0, "settings", "--conversation", fork, "--json")
-	if !strings.Contains(output, `,"git"]`) {
-		t.Fatal("snapshot replaced on continuation", output)
-	}
+	requireParentSnapshot(fork)
 }
 
 // TestMissingAndUnadmittedConversationSettings protects settings queries. A missing conversation is refused with exit code 2 without creating storage. A conversation with no admitted prompt does not take the caller's project file, and writing its project settings is refused. A nested call with unverified ancestry is refused with exit code 5.

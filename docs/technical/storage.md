@@ -397,7 +397,7 @@ The record holds the original size and the tokens. The marker line and the refer
 
 The schema lives in [`internal/store/schema.sql`](../../internal/store/schema.sql), which the binary embeds. Its comments explain each table. `buildinfo.Schema` is its version. Event payload shapes, completed-turn declarations and signed replay compatibility additionally require store and provider validation.
 
-Executable hints are the built-in commands followed by `tools.executable_hints`, in order and without duplicates. Names are unique ASCII executable names, at most 64 names of 64 characters. First-message discovery probes PATH without executing candidates. It retains the captured names across continuations and forks. Settings inspection does not probe PATH.
+Executable hints are the built-in commands and `tools.executable_hints`, in alphabetical order and without duplicates. Names are unique ASCII executable names, at most 64 names of 64 characters. First-message discovery probes PATH without executing candidates. It retains the captured names across continuations and forks. Settings inspection does not probe PATH.
 
 ### Shared snapshots, summary content and request accounting
 

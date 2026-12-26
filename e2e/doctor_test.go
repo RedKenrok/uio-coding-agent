@@ -254,7 +254,7 @@ func TestDoctorBashCommandsAndProjectHints(t *testing.T) {
 	if err := json.Unmarshal([]byte(settings), &view); err != nil {
 		t.Fatal(err)
 	}
-	if commands := view.Snapshot.Captured.Commands; len(commands) == 0 || commands[len(commands)-1] != "just" || slices.Contains(commands, "gh") {
+	if commands := view.Snapshot.Captured.Commands; !slices.IsSorted(commands) || !slices.Contains(commands, "just") || slices.Contains(commands, "gh") {
 		t.Fatal(commands)
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {

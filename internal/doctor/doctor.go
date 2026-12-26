@@ -661,7 +661,7 @@ func collectCommands(result *Report, loaded config.Loaded) {
 	}
 	check := Check{ID: "bash_commands", Status: "ok", Reason: "found"}
 	for _, hint := range loaded.Hints() {
-		// A run links the provided commands, uio and apply_patch, to this binary itself, so they are available wherever uio runs and there is nothing to check.
+		// A run links the provided commands, uio, bash_session and apply_patch, to this binary itself, so they are available wherever uio runs and there is nothing to check.
 		if hint.Source == config.HintProvided {
 			continue
 		}
