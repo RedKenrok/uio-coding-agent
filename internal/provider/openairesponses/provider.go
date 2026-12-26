@@ -94,7 +94,9 @@ func (provider *Provider) dialect(cacheKey string) transport.Dialect {
 				header.Set("session_id", session)
 			}
 		}
-		dialect.Reject = openaiauth.PlanFailure
+		dialect.Reject = func(status int, code, requestID, message string) error {
+			return openaiauth.PlanFailure(status, code, requestID, message, provider.Key)
+		}
 	// Only OpenAI's own API is also reachable with a ChatGPT sign-in, so only its key error names that way.
 	case provider.URL == "https://api.openai.com/v1" && provider.KeyEnv != "":
 		dialect.MissingKey = fmt.Errorf("%s credentials unavailable; set %s; to use ChatGPT sign-in, select --model chatgpt/MODEL_ID (login alone does not select the provider)", provider.ProviderName, provider.KeyEnv)
@@ -208,7 +210,7 @@ func (provider *Provider) Stream(body io.Reader, delta func(string)) (core.Turn,
 			}
 			// A plan usage limit can also end a stream that already started, and then needs the same handling as the HTTP error.
 			if provider.Subscription {
-				if planErr := openaiauth.PlanFailure(0, code, "", message); planErr != nil {
+				if planErr := openaiauth.PlanFailure(0, code, "", message, provider.Key); planErr != nil {
 					return planErr
 				}
 			}

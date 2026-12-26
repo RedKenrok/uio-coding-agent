@@ -23,6 +23,9 @@ func TestPlanFailure(t *testing.T) {
 		}
 	}
 	err := PlanFailure(400, "subscription_sharing_unsupported_capability", "bad id\n", "Remove unsupported\n input items.")
+	if redacted := PlanFailure(400, "subscription_sharing_unsupported_capability", "", "Refused sk-proj-abcdefghijklmnopqrstuvwxyz0123456789 and current-access-token", "current-access-token"); strings.Contains(redacted.Error(), "abcdefghij") || strings.Contains(redacted.Error(), "current-access-token") {
+		t.Fatal("the message repeats a credential:", redacted)
+	}
 	if err == nil || !strings.Contains(err.Error(), "Remove unsupported input items.") || strings.Contains(err.Error(), "bad id") {
 		t.Fatal(err)
 	}

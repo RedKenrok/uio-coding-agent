@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // NetworkMode is whether commands may use the network.
@@ -759,8 +761,11 @@ func matchesAnyGlob(patterns []string, name string) bool {
 	return false
 }
 
-// isCredentialLikeEnv reports whether an environment variable name looks like a secret or credential, so globs and project files cannot forward it by accident.
+// isCredentialLikeEnv reports whether an environment variable name looks like a secret or credential, so globs and project files cannot forward it by accident. It also holds for every name whose value is removed from output, such as GITHUB_PAT.
 func isCredentialLikeEnv(name string) bool {
+	if textutil.CredentialName(name) {
+		return true
+	}
 	upper := strings.ToUpper(name)
 	for _, token := range []string{"KEY", "SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH", "PRIVATE"} {
 		if strings.Contains(upper, token) {
