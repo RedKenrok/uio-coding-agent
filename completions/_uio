@@ -51,7 +51,7 @@ _uio() {
     'login:sign in to a subscription provider'
     'logout:remove a stored provider sign-in'
     'init:print shell integration script for zsh, bash or fish'
-    'apply_patch:edit files with a patch; Bash runs also find it as apply_patch'
+    'apply_patch:edit files with a patch; Bash runs also find it when tools.apply_patch is true'
     'help:show the overview or explain one command or topic'
   )
   if (( CURRENT > 2 )) && [[ $words[2] == (undo|redo|diff) ]] && (( ${words[(i)--]} < CURRENT )); then

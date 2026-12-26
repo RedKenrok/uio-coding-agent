@@ -66,7 +66,7 @@ var commandTable = []command{
 	{Spec: cli.Spec{Name: "login", Summary: "sign in to a subscription provider", Flags: cli.With("--port", "--no-browser", "--json"), Words: []string{"chatgpt"}, Args: cli.Required(cli.SetProvider), Help: embeddedHelpText("login")}, prepare: openStorage, run: handleAuthentication},
 	{Spec: cli.Spec{Name: "logout", Summary: "remove a stored provider sign-in", Flags: cli.With("--json"), Words: []string{"chatgpt"}, Args: cli.Required(cli.SetProvider), Help: embeddedHelpText("logout")}, prepare: openStorage, run: handleAuthentication},
 	{Spec: cli.Spec{Name: "init", Summary: "print shell integration script for zsh, bash or fish", Words: []string{"zsh", "bash", "fish"}, Args: cli.InitArgs, Help: embeddedHelpText("init")}, run: handleInit},
-	{Spec: cli.Spec{Name: "apply_patch", Summary: "edit files with a patch; Bash runs also find it as apply_patch", Args: applyPatchArguments,
+	{Spec: cli.Spec{Name: "apply_patch", Summary: "edit files with a patch; Bash runs also find it when tools.apply_patch is true", Args: applyPatchArguments,
 		Help: applyPatchHelp}, agent: agentAllowed, agentHelp: applyPatchHelp, run: handleApplyPatch},
 	{Spec: cli.Spec{Name: "help", Summary: "show the overview or explain one command or topic", Args: cli.HelpArgs, Help: embeddedHelpText("help")}, agent: agentAllowed, agentHelp: embeddedHelpText("help.agent"), run: handleHelp},
 	{Spec: cli.Spec{Name: "version", Implicit: true, Summary: "print the version", Flags: cli.With("--version", "--json"), Args: cli.NoArgs, Help: embeddedHelpText("version")}, agent: agentAllowed, agentHelp: embeddedHelpText("version.agent"), run: handleVersion},

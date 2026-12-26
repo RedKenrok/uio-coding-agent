@@ -90,7 +90,7 @@ func TestApplyPatchFromBash(t *testing.T) {
 	parent := "echo \"format=$UIO_EDIT_FORMAT\"; command -v apply_patch uio; apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: a.txt\n-one\n+two\n*** End Patch\nEOF\nuio --name worker 'edit b'"
 	fakeProvider := delegateRecorder(t, parent)
 	fakeProvider.childCommand = "echo \"format=$UIO_EDIT_FORMAT\"; apply_patch <<'EOF'\nb.txt\n<<<<<<< SEARCH\nalpha\n=======\nbeta\n>>>>>>> REPLACE\nEOF"
-	fakeProvider.configure(fixture, "")
+	fakeProvider.configure(fixture, "[tools]\napply_patch = true\n")
 	path := filepath.Join(filepath.Dir(fixture.dataDirectory), "config", "uio", "config.toml")
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -132,13 +132,20 @@ func TestApplyPatchFromBash(t *testing.T) {
 	}
 }
 
-// TestApplyPatchOff protects tools.apply_patch = false: the parent and its subagent find uio but not apply_patch on PATH, and no request names the command.
-func TestApplyPatchOff(t *testing.T) {
+// TestApplyPatchOffByDefault protects the default settings: the parent and its subagent find uio but not apply_patch on PATH, the first request does not name the command, and git apply works in the sandbox in the form the guidance explains.
+func TestApplyPatchOffByDefault(t *testing.T) {
 	fixture := setup(t)
-	fakeProvider := delegateRecorder(t, "command -v uio; command -v apply_patch applypatch || echo parent-without; uio --name worker 'look'")
+	path := filepath.Join(fixture.workingDirectory, "a.txt")
+	if err := os.WriteFile(path, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fakeProvider := delegateRecorder(t, "command -v uio; command -v apply_patch applypatch || echo parent-without; git apply --recount <<'EOF'\n--- a/a.txt\n+++ b/a.txt\n@@ -1,9 +1,9 @@\n one\n-two\n+TWO\n three\nEOF\nuio --name worker 'look'")
 	fakeProvider.childCommand = "command -v apply_patch applypatch || echo child-without"
-	fakeProvider.configure(fixture, "[tools]\napply_patch = false\n")
+	fakeProvider.configure(fixture, "")
 	fixture.runReal(0, "--trust", "look around")
+	if content, err := os.ReadFile(path); err != nil || string(content) != "one\nTWO\nthree\n" {
+		t.Fatal(string(content), err)
+	}
 	output := toolOutput(fixture)
 	if !regexp.MustCompile(regexp.QuoteMeta(filepath.Join(fixture.dataDirectory, "bin")) + `/[0-9a-f]+-uio/uio\\n`).MatchString(output) {
 		t.Fatal("uio must come from the run's links:", output)

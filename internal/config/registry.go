@@ -344,10 +344,10 @@ var scalars = []Entry{
 	{Key: "subagents.model", Summary: "Model subagents start with.", Type: "string", Scope: "run", Details: "Starting model for new subagents; the agent may choose another per child. Unset inherits the primary model.", value: func(settings *Settings) any { return settings.Subagents.Model }},
 	{
 		Key:     "tools.apply_patch",
-		Summary: "Gives the model the apply_patch command to edit files; false leaves editing to other commands.",
+		Summary: "Gives the model the apply_patch command to edit files; false leaves editing to git apply, sed and other commands.",
 		Type:    "boolean",
 		Scope:   "run",
-		Details: "When false, the prompt does not describe or name apply_patch, commands do not find it on PATH, and a call to a tool with that name is refused. uio apply_patch still works.",
+		Details: "When false, the prompt explains git apply and sed instead, commands do not find apply_patch on PATH, and a call to a tool with that name is refused. uio apply_patch still works.",
 		value:   func(settings *Settings) any { return settings.Tools.ApplyPatch },
 	},
 	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --no-tools.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},

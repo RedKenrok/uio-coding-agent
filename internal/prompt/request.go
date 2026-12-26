@@ -172,7 +172,7 @@ func toolChangeNotices(previous, current store.ContextSettings, admission core.A
 }
 
 // PatchRemovedNotice tells the model that apply_patch is gone, because the frozen system prompt may still ask for it.
-const PatchRemovedNotice = "The apply_patch command is no longer available. Edit files with other Bash commands."
+const PatchRemovedNotice = "The apply_patch command is no longer available. " + ShellEditGuidance
 
 // editFormatNotice announces a change of the edit format between two messages, or is empty when the model has nothing to learn from it.
 func editFormatNotice(previous, current string) string {

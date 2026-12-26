@@ -33,9 +33,9 @@ When a command prints whole PNG, JPEG, GIF, WebP or PDF files (for example `cat 
 
 ## Editing files
 
-Every tool-enabled run puts `apply_patch` on `PATH` (also available as `uio apply_patch`). It accepts Codex patches, SEARCH/REPLACE blocks and unified diffs, applying changes only when every hunk matches uniquely so a failed patch never leaves a half-edited file. Claude models see SEARCH/REPLACE first and other models see Codex format first; override per model with `models."PROVIDER/MODEL".edit_format` ([apply_patch reference](reference/apply-patch.md)).
+The model edits files with ordinary commands. The prompt explains two of them: `git apply` for several lines, which writes nothing unless every change fits, and `sed` for short replacements.
 
-To leave `apply_patch` out, run `uio settings set tools.apply_patch false`, or add `--set tools.apply_patch=false` to one prompt. The model then edits with other commands, such as `sed` and `patch`. These do not check that every change fits before they write. The setting does not limit what commands can change; see [permissions](permissions.md) for that.
+uio also has its own patch command, `apply_patch`, which is off by default. Turn it on with `uio settings set tools.apply_patch true`, or for one prompt with `--set tools.apply_patch=true`. The model then finds `apply_patch` on `PATH`, and the prompt explains it instead of `git apply` and `sed`. It accepts Codex patches, SEARCH/REPLACE blocks and unified diffs, applying changes only when every hunk matches uniquely so a failed patch never leaves a half-edited file. Claude models see SEARCH/REPLACE first and other models see Codex format first; override per model with `models."PROVIDER/MODEL".edit_format` ([apply_patch reference](reference/apply-patch.md)). It also makes parallel edits to one file safe, which `git apply` and `sed` do not. The setting does not limit what commands can change; see [permissions](permissions.md) for that. You can always run `uio apply_patch` yourself.
 
 ## Check commands after the model finishes
 

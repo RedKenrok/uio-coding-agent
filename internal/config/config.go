@@ -218,7 +218,7 @@ type Settings struct {
 	} `toml:"subagents"`
 	Tools struct {
 		Enabled bool `toml:"enabled"`
-		// ApplyPatch gives the model the apply_patch command: its guidance, its place in the command list and its links on PATH.
+		// ApplyPatch gives the model the apply_patch command, which is off by default: its guidance, its place in the command list and its links on PATH.
 		ApplyPatch bool `toml:"apply_patch"`
 		// ExecutableHints adds commands to the built-in hint list.
 		ExecutableHints []string `toml:"executable_hints"`
@@ -303,7 +303,7 @@ func Defaults() Settings {
 	settings := Settings{Model: "openai/gpt-6-sol", Limits: Limits{MaxSteps: 50, RunTimeout: 1800, MaxOutput: 32768, MaxContext: 272000}}
 	settings.Subagents.MaxTokens, settings.Subagents.MaxCount = 2000000, 4
 	settings.Tools.OutputTokens, settings.Tools.TimeoutSeconds, settings.Tools.MaxParallel = 8192, 60, 8
-	settings.Tools.Enabled, settings.Tools.ApplyPatch = true, true
+	settings.Tools.Enabled = true
 	settings.Sandbox.Enabled = true
 	settings.Sandbox.Network = "off"
 	settings.Tools.MinifyOutput = "auto"

@@ -222,7 +222,7 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 
 **Invalid calls.** A problem with the call itself comes back as `core.ArgumentError`. These problems count: arguments that do not decode into the schema's types, an unknown field, an empty list or command, an invalid timeout, or a tool name other than `bash`. `runCall` answers the error through `notRun`, with a `not_run` result that carries the error's message. This is the same path as a refused list. So the stored call gets its `tool_result`, replay pairs it with the provider call ID on every protocol, and the loop sends the next request.
 
-**Patch calls.** The names `apply_patch` and `applypatch` (`bashcall.IsPatchTool`) are the exception. `bashcall.Patch` reads a JSON string, or an object with one string field and no `commands`, as a patch. `bashcall.PatchCommand` turns it into `apply_patch` with a quoted heredoc whose delimiter no line of the patch equals. The heredoc keeps the patch byte for byte, without the size limit of one argument. `bashcall.Commands` returns the same command, so displays and recovery agree with execution. Other arguments under those names decode as a Bash call.
+**Patch calls.** The names `apply_patch` and `applypatch` (`bashcall.IsPatchTool`) are the exception when `tools.apply_patch` is `true`. `bashcall.Patch` reads a JSON string, or an object with one string field and no `commands`, as a patch. `bashcall.PatchCommand` turns it into `apply_patch` with a quoted heredoc whose delimiter no line of the patch equals. The heredoc keeps the patch byte for byte, without the size limit of one argument. `bashcall.Commands` returns the same command, so displays and recovery agree with execution. Other arguments under those names decode as a Bash call.
 
 **Reading `commands`.** The field decodes through `bashcall.List`. It accepts these forms:
 - a plain string, which is one command;
@@ -265,9 +265,9 @@ Delivery events are rendered once. So a rebuilt epoch replays them in the same r
 
 ## Editing with apply_patch
 
-The model edits files with [`apply_patch`](../reference/apply-patch.md). This is a shell command, so uio keeps its single Bash tool.
+When `tools.apply_patch` is `true`, the model edits files with [`apply_patch`](../reference/apply-patch.md). This is a shell command, so uio keeps its single Bash tool. The setting is `false` by default. The rest of this section describes a run with the setting on, unless it says otherwise.
 
-`applypatch.Link` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
+`applypatch.Link` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable. Without the setting, it only makes `uio`. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
 - A directory per executable means that an installed uio and a development build never repoint each other's links. No per-session directories or cleanup are needed.
 - Each link is created under a temporary name and renamed into place. So a concurrent run sees the old or the new link.
 - When `tools.apply_patch` is `false`, only `uio` is linked, in `bin/<digest>-uio`. A separate directory keeps the links of runs with other settings in place.
@@ -298,7 +298,7 @@ The model record's `edit_format` decides which format `apply_patch --help` expla
 
 The first message names `apply_patch` in its list of available commands (`config.ProvidedHints`). After the list, `prompt.EditGuidance` adds one line in the record's format. The turn settings keep `edit_format`, so a later message whose model has another format announces the change. Claude used the command for multi-line edits only with that line ([findings](performance/findings.md#editing-with-apply_patch-live-runs)). The command never needs the model, because it detects the format from the first line.
 
-`usecase.runEditFormat` records the format `none` when `tools.apply_patch` is `false`. The system prompt then has no edit guidance, `config.Loaded.Hints` leaves out the name, and `bash.Tool.Commands` refuses the tool name. A change to or from `none` is announced like a change of format. An empty format means that an older conversation recorded none, so it still selects `apply_patch`.
+`usecase.runEditFormat` records the format `none` when `tools.apply_patch` is `false`. The system prompt then holds `prompt.ShellEditGuidance`, `config.Loaded.Hints` leaves out the name, and `bash.Tool.Commands` refuses the tool name. A change to or from `none` is announced like a change of format. An empty format means that an older conversation recorded none, so it still selects `apply_patch`.
 
 `applypatch.Main` holds an exclusive `flock` (a file lock from the operating system) on the project root around its working directory (`sandbox.ProjectRoot`). It holds the lock from planning to writing. The reason is that commands started in different folders of one project can edit the same file through relative paths. The model can send several `apply_patch` commands in one step, and the Bash tool runs them in parallel. Without the lock, each command would plan against the same original, and the last write would undo the others while all report success.
 

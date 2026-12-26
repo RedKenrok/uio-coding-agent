@@ -47,7 +47,7 @@ Generated from the command table; `uio help COMMAND` prints the same forms with 
 | `uio login PROVIDER [--port N] [--no-browser] [--json]` | Sign in to a subscription provider. |
 | `uio logout PROVIDER [--json]` | Remove a stored provider sign-in. |
 | `uio init zsh\|bash\|fish` | Print shell integration script for zsh, bash or fish. |
-| `uio apply_patch [--check] [--allow-outside] [PATCH]`<br>`apply_patch [--check] [--allow-outside] [PATCH]` | Edit files with a patch; Bash runs also find it as apply_patch. |
+| `uio apply_patch [--check] [--allow-outside] [PATCH]`<br>`apply_patch [--check] [--allow-outside] [PATCH]` | Edit files with a patch; Bash runs also find it when tools.apply_patch is true. |
 | `uio help [COMMAND \| TOPIC]`<br>`uio help json COMMAND` | Show the overview or explain one command or topic. |
 | `uio --version [--verbose] [--json]` | Print the version. |
 

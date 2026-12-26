@@ -76,7 +76,7 @@ func TestSystemPromptLengths(t *testing.T) {
 	if !strings.Contains(delegationInstructions(4), "uio in Bash") || !strings.Contains(delegationInstructions(4), "Parallel: uio --name anne '...' & uio --name bea '...' & wait.") {
 		t.Fatal(delegationInstructions(4))
 	}
-	for _, required := range []string{SharedGuidance, BashProcessGuidance, EditGuidance("apply_patch")} {
+	for _, required := range []string{SharedGuidance, BashProcessGuidance, ShellEditGuidance} {
 		if !strings.Contains(System, required) {
 			t.Fatalf("system prompt missing %q:\n%s", required, System)
 		}

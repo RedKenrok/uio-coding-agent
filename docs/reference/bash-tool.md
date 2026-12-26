@@ -8,7 +8,7 @@ The model has one tool, `bash`. A conversation freezes the declaration of this t
 
 This is tool schema version 3. A conversation that was frozen with another schema is refused. The error asks you to start a new conversation (`uio clear`).
 
-Commands find [`apply_patch`](apply-patch.md) on `PATH`. This is a patch command built into uio. `UIO_EDIT_FORMAT` names the edit format of the model of the run. The first message names the format in the list of available commands. It also explains the edit format of the model in one line.
+When `tools.apply_patch` is `true`, commands find [`apply_patch`](apply-patch.md) on `PATH`. This is a patch command built into uio. `UIO_EDIT_FORMAT` names the edit format of the model of the run. The first message names the format in the list of available commands. It also explains the edit format of the model in one line. By default the setting is `false`, and the system prompt explains `git apply` and `sed` instead.
 
 ## Arguments
 
@@ -39,14 +39,14 @@ A call whose arguments do not match the schema runs nothing. The run continues w
 - an empty list
 - an empty command
 - a `timeout_seconds` that is not positive
-- a call to a tool other than `bash` or `apply_patch`
+- a call to a tool other than `bash`, or `apply_patch` when `tools.apply_patch` is `true`
 
 The result has status `not_run`, exit code 0 and a text. The text names the problem and repeats the expected shape. For example: `Invalid bash arguments: commands holds a JSON number, but it must be an array of non-empty strings. Nothing ran. Send a JSON object such as {"commands":["first command","second command"],"timeout_seconds":null,"verbatim":null}.`
 
 Other cases have their own results:
 
 - A call to another tool gets `Unknown tool "NAME". Nothing ran. The only tool is bash.`
-- A call to a tool named `apply_patch` or `applypatch` runs as Bash instead. Models that were trained with such a tool call it even when it is not declared. When `tools.apply_patch` is `false`, it is refused like any other tool.
+- When `tools.apply_patch` is `true`, a call to a tool named `apply_patch` or `applypatch` runs as Bash instead. Models that were trained with such a tool call it even when it is not declared. By default it is refused like any other tool.
   - Arguments with `commands` run as a Bash call.
   - A patch given as a JSON string, or as a string field of an object (such as `{"patch": "..."}` or `{"command": "..."}`), runs as `apply_patch` with the patch on stdin. Next to the patch, the object may only hold `timeout_seconds` and `verbatim`.
   - `timeout_seconds` and `verbatim` may be text, such as `"30"` or `"false"`. The tool is not declared, so a model server does not know their types.
