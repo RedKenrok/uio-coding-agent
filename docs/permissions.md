@@ -70,6 +70,8 @@ A project can add to `sandbox.protected_paths`, but it cannot remove what you pr
 
 Commands can write the state of a rebase, because they cannot rebase otherwise. uio warns you when a run leaves a rebase, cherry-pick or bisect open. Check its remaining steps before you continue it, because a step can run a command.
 
+uio also warns you before the first command when Git cannot read its configuration, for example after a typing error in `.git/config`. uio then does not know the folder that `core.hooksPath` names, so commands could change the hooks in it.
+
 ### What the sandbox cannot protect
 
 - **Ordinary project files.** Commands can change every ordinary project file, such as a `Makefile`, a script in `package.json`, `.pre-commit-config.yaml` or a dev container file. A new nested repository can also hold hooks of its own. Review the diff before you run project code outside the sandbox.
@@ -92,7 +94,7 @@ A continued conversation pins its `sandbox.*` values from its first message; `ui
 - **Go builds offline:** uio sets `GOPROXY` to your read-only module cache first and `GOSUMDB=off` when network is off, so cached modules work offline.
 - **Maven, Gradle and Node:** Maven and Gradle use the private `HOME`. Your own downloaded packages are a second, read-only source. Offline builds with Maven need version 3.9 or later. Maven does not read your `~/.m2/settings.xml`; to use it, add the file to `sandbox.read_paths` and pass its full path with `mvn -s`. Gradle needs local network sockets, so it works only with `sandbox.network` set to `on`. In the `proxy` mode, Maven and Node 24 or later use the proxy by themselves; other Java programs do not.
 - **Subagents:** a `uio` command inside the sandbox delegates outside the sandbox under the parent's limits and refuses broader paths or network modes.
-- **Git metadata:** `.git` is mostly read-only, so `git config`, `git remote add`, `git worktree add` and `git submodule` are blocked. Normal work such as commits, branches and rebases still works. Check `git status` for unexpected nested submodules after a run.
+- **Git metadata:** `.git` is mostly read-only, so `git config`, `git remote add`, `git worktree add` and `git submodule` are blocked. Normal work such as commits, branches and rebases still works. Git also works in a linked work tree and in a submodule: commands can read their Git folder, although it lies outside the project. The first `git checkout BRANCH` of a branch that exists only on the remote creates the branch and then fails, because Git cannot write the tracking branch to `.git/config`. The second attempt works. `git branch -D` can warn that it cannot clean up `.git/config`. Check `git status` for unexpected nested submodules after a run.
 - **Secret redaction:** before storing or sending tool output, uio redacts provider keys, `.env` values and credential-like environment values (at least 8 characters, including their URL-encoded and base64-encoded forms) to `[redacted NAME]`, and also redacts PEM private key blocks and well-known API token prefixes (OpenAI, Anthropic, Google, GitHub and AWS). Attaching a hidden file explicitly with `-f` warns and still sends it.
 
 For details of the macOS sandbox (Seatbelt), see [tools and supervision](technical/tools-and-supervision.md) and [data and recovery](data-and-recovery.md).

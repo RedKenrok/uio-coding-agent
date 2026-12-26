@@ -334,7 +334,9 @@ When `Check` reports a problem, or the policy cannot be built, `bash.Tool.Comman
 
 The list is built lazily at the first command, because it needs that Git process and the walk for hidden files. `discover` collects both the hidden files and the protected paths in nested folders, so the project is walked once.
 
-The profile also denies writes to each Git directory. Then it allows the parts that a normal workflow writes: `gitWorkflowFolders`, `gitWorkflowFiles` with their `.lock` files, and the temporary `index.stash.PID` and `next-index-PID` files, which it matches by regular expression. So names that this list does not know stay read-only too.
+The profile also denies writes to each Git directory. Then it allows the parts that a normal workflow writes: `gitWorkflowFolders`, `gitWorkflowFiles` with their `.lock` files, and the temporary `index.stash.PID` and `next-index-PID` files, which it matches by regular expression. So names that this list does not know stay read-only too. A read-only policy, as `after_run` hooks get, allows none of these.
+
+The Git folder of a linked work tree or a submodule lies outside the project. `Policy.GitReadable` opens it for reading, and the workflow parts for writing. A `.git` file can name any folder, also in a project that came from elsewhere. So `belongsTo` first checks that the folder names the project in return: a linked work tree in its `gitdir` file, below `worktrees` of the shared folder, and a submodule in the `core.worktree` of its configuration. A folder that does not, such as one from `git init --separate-git-dir`, stays closed for reading and writing.
 
 The protected paths of a linked work tree include two more items. One is the main repository's hooks and configuration, which uio finds through the work tree's `gitdir:` line and `commondir` file. The other is the work tree's `.git` file itself. Without this, a command could point Git at a directory with hooks of its own.
 

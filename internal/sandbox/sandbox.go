@@ -55,6 +55,8 @@ type Policy struct {
 	// GitDirectories are the Git directories of the project, which are read-only. GitWritable are the parts of them that a normal Git workflow writes, which stay writable.
 	GitDirectories []string
 	GitWritable    []string
+	// GitReadable are the Git directories outside the project that belong to it, as for a linked work tree or a submodule, which commands may read.
+	GitReadable []string
 	// Private are uio's own data and settings folders, which stay out of reach whatever the other lists say. PrivateReadable and PrivateWritable are the parts of them that commands use: the uio links, the global skills, and the private home and temporary folder.
 	Private         []string
 	PrivateReadable []string
@@ -105,6 +107,14 @@ func (policy Policy) Environment() []string {
 		return policy.Env
 	}
 	return append(slices.Clip(policy.Env), policy.facts().identity...)
+}
+
+// UnreadableGit names the repositories whose configuration Git cannot read, so that commands could change a custom hook folder. Like Environment, it waits for the first command.
+func (policy Policy) UnreadableGit() []string {
+	if policy.facts == nil {
+		return nil
+	}
+	return policy.facts().unreadable
 }
 
 // NetworkOn reports whether commands may use the network.
@@ -161,7 +171,8 @@ func Describe(enabled bool, options Options) State {
 			if err = checkRoot(root, options); err != nil {
 				status.Problem = err.Error()
 			} else {
-				status.Gaps = append(status.Gaps, readGitFacts([]string{root}).gaps...)
+				facts := readGitFacts([]string{root})
+				status.Gaps = append(append(status.Gaps, facts.gaps...), facts.unreadable...)
 			}
 		}
 		state.Problem = status.Problem
@@ -313,10 +324,15 @@ func Build(options Options) (Policy, error) {
 		if writableRoot == policy.Home || writableRoot == policy.Temporary {
 			continue
 		}
-		directories, writable := gitWritable(writableRoot)
+		directories, readable, writable := gitWritable(writableRoot)
 		for _, directory := range directories {
 			if !slices.Contains(policy.GitDirectories, directory) {
 				policy.GitDirectories = append(policy.GitDirectories, directory)
+			}
+		}
+		for _, directory := range readable {
+			if !slices.Contains(policy.GitReadable, directory) {
+				policy.GitReadable = append(policy.GitReadable, directory)
 			}
 		}
 		for _, path := range writable {
@@ -451,7 +467,7 @@ func Remove(path string) error {
 
 // gitWorkflowFolders and gitWorkflowFiles are the parts of a Git directory that add, commit, stash, checkout, merge, rebase, bisect and fetch write. Each file also gets its ".lock" sibling, because Git writes a lock file and renames it over the file. Everything else in a Git directory decides what Git runs or where it reads its configuration, so it stays read-only.
 var (
-	gitWorkflowFolders = []string{"objects", "refs", "logs", "rebase-merge", "rebase-apply", "sequencer", "rr-cache"}
+	gitWorkflowFolders = []string{"objects", "refs", "logs", "rebase-merge", "rebase-apply", "sequencer", "rr-cache", "reftable"}
 	gitWorkflowFiles   = []string{
 		"index",
 		"HEAD",
@@ -462,11 +478,13 @@ var (
 		"MERGE_MSG",
 		"MERGE_MODE",
 		"MERGE_RR",
+		"SQUASH_MSG",
 		"AUTO_MERGE",
 		"CHERRY_PICK_HEAD",
 		"REVERT_HEAD",
 		"REBASE_HEAD",
 		"packed-refs",
+		"packed-refs.new",
 		"shallow",
 		"gc.pid",
 		"gc.log",
@@ -481,15 +499,25 @@ var (
 	}
 )
 
-// gitWritable returns the Git directories of root, without the .git file of a linked work tree, and the paths inside them that a Git workflow writes.
-func gitWritable(root string) ([]string, []string) {
-	var directories, writable []string
+// gitWritable returns the Git directories of root, without the .git file of a linked work tree, those of them that lie outside root and belong to it, and the paths inside them that a Git workflow writes. A directory that does not belong to root is only returned as one that stays read-only.
+func gitWritable(root string) (directories, readable, writable []string) {
 	for _, directory := range gitDirectories(root) {
 		if info, err := os.Lstat(directory); err != nil || !info.IsDir() {
 			continue
 		}
 		directory = resolveMissing(directory)
 		directories = append(directories, directory)
+	}
+	if len(directories) == 0 {
+		return nil, nil, nil
+	}
+	if slices.ContainsFunc(directories, func(directory string) bool { return !pathWithin(directory, root) }) {
+		if !belongsTo(root, directories) {
+			return directories, nil, nil
+		}
+		readable = directories
+	}
+	for _, directory := range directories {
 		for _, name := range gitWorkflowFolders {
 			writable = append(writable, filepath.Join(directory, name))
 		}
@@ -497,7 +525,49 @@ func gitWritable(root string) ([]string, []string) {
 			writable = append(writable, filepath.Join(directory, name), filepath.Join(directory, name+".lock"))
 		}
 	}
-	return directories, writable
+	return directories, readable, writable
+}
+
+// belongsTo reports whether the Git directories that the .git file of root names are really those of root. A .git file can name any folder, also in a project that came from elsewhere, so the folder has to name root in return: a linked work tree in its "gitdir" file, and a submodule in the core.worktree of its configuration. directories holds the work tree's own directory first and the shared one after it.
+func belongsTo(root string, directories []string) bool {
+	own, shared := directories[0], directories[len(directories)-1]
+	home, _ := os.UserHomeDir()
+	for _, directory := range directories {
+		// A repository around the home folder would open everything in it.
+		if home != "" && pathWithin(resolveMissing(home), directory) {
+			return false
+		}
+	}
+	for _, name := range []string{"HEAD", "objects"} {
+		if _, err := os.Stat(filepath.Join(shared, name)); err != nil {
+			return false
+		}
+	}
+	if own != shared {
+		if filepath.Dir(own) != filepath.Join(shared, "worktrees") {
+			return false
+		}
+		text, err := os.ReadFile(filepath.Join(own, "gitdir"))
+		return err == nil && sameFolder(own, filepath.Dir(strings.TrimSpace(string(text))), root)
+	}
+	output, err := gitCommand(root, "config", "--file", filepath.Join(own, "config"), "--get", "core.worktree").Output()
+	return err == nil && sameFolder(own, strings.TrimSuffix(string(output), "\n"), root)
+}
+
+// sameFolder reports whether path, relative to base unless it is absolute, is the folder root.
+func sameFolder(base, path, root string) bool {
+	if path == "" {
+		return false
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(base, path)
+	}
+	named, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	wanted, err := os.Stat(root)
+	return err == nil && os.SameFile(named, wanted)
 }
 
 // gitDirectories finds the Git directories whose hooks and configuration apply to root: .git itself, or for a linked work tree the folder its "gitdir:" line names and the main repository's folder that holds the shared hooks and configuration.

@@ -33,6 +33,8 @@ type fileTracker struct {
 	// policy is the sandbox of the run's commands, or nil without one, and operations the Git operations that were unfinished before the first command.
 	policy     *sandbox.Policy
 	operations map[sandbox.GitOperation]string
+	// presentation takes the warnings that belong before the first command.
+	presentation *output.Presentation
 }
 
 // trackFiles returns a lazy file tracker for a primary run with tools, or nil when the run cannot change files. No Git process starts until the run launches its first command.
@@ -45,6 +47,7 @@ func trackFiles(dependencies Dependencies, run core.Run, tools bool) *fileTracke
 		dataDirectory:     dependencies.DataDirectory,
 		hidden:            dependencies.Catalog.Sandbox.Hidden(),
 		run:               run,
+		presentation:      dependencies.Presentation,
 	}
 }
 
@@ -57,6 +60,9 @@ func (tracker *fileTracker) ensureStarted() {
 		tracker.started.Store(true)
 		if tracker.policy != nil {
 			tracker.operations = tracker.policy.GitOperations()
+			for _, problem := range tracker.policy.UnreadableGit() {
+				_ = tracker.presentation.Line(output.Warning, "uio: "+problem+". Check your Git configuration with git config --list")
+			}
 		}
 		// The snapshot must complete even when the run is interrupted at once, so that a command already started cannot change files the snapshot has not seen.
 		ctx := context.Background()
