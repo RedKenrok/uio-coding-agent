@@ -86,6 +86,7 @@ var providerKeys = []string{"OPENAI_API_KEY=", "ANTHROPIC_API_KEY=", "GEMINI_API
 
 // command builds a uio invocation for the fixture with a clean environment, so settings from the developer's own shell or terminal never leak into the test.
 func (fixture *testFixture) command(arguments ...string) *exec.Cmd {
+	crossProcessBoundary()
 	command := exec.Command(binary, arguments...)
 	command.Dir = fixture.workingDirectory
 	// Piped stdio still inherits /dev/tty from an interactive test runner. Only explicit PTY tests should have a controlling terminal.
@@ -104,6 +105,15 @@ func (fixture *testFixture) command(arguments ...string) *exec.Cmd {
 	return command
 }
 
+// processBoundary guards nothing by itself; crossProcessBoundary uses it to order memory accesses.
+var processBoundary sync.Mutex
+
+// crossProcessBoundary tells the race detector about an order that it cannot see. A test starts uio, uio sends its requests to a fake server in the test process, and uio ends before the test reads what the server recorded. That order runs through another process, so the test and the server each call this function on their side of it.
+func crossProcessBoundary() {
+	processBoundary.Lock()
+	defer processBoundary.Unlock()
+}
+
 // run executes uio, fails the test unless the exit code is the expected one, and returns the standard output and standard error.
 func (fixture *testFixture) run(code int, arguments ...string) (string, string) {
 	fixture.t.Helper()
@@ -112,6 +122,7 @@ func (fixture *testFixture) run(code int, arguments ...string) (string, string) 
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 	err := command.Run()
+	crossProcessBoundary()
 	got := 0
 	if err != nil {
 		if exitError := (*exec.ExitError)(nil); errors.As(err, &exitError) {
