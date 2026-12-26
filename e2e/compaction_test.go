@@ -364,10 +364,18 @@ type chatServer struct {
 type chatReply struct {
 	text     string
 	commands []string
-	status   int
-	body     string
+	// calls are tool calls with their own name and arguments, sent instead of commands.
+	calls  []chatCall
+	status int
+	body   string
 	// cost is the usage.cost the answer reports, as OpenRouter does; zero reports none.
 	cost float64
+}
+
+// chatCall is one tool call of a scripted reply. Its arguments are encoded as JSON.
+type chatCall struct {
+	name      string
+	arguments any
 }
 
 // newChatServer starts an OpenAI-chat compatible server whose answers come from the reply callback, which receives the request number, the model and the last message. The server records every request body and stops when the test ends.
@@ -407,9 +415,17 @@ func newChatServer(t *testing.T, reply func(count int, model, last string) chatR
 		}
 		delta := map[string]any{"role": "assistant", "content": answer.text}
 		finish := "stop"
+		calls := answer.calls
 		if len(answer.commands) > 0 {
-			arguments, _ := textutil.EncodeJSON(map[string]any{"commands": answer.commands, "timeout_seconds": nil})
-			delta["tool_calls"] = []any{map[string]any{"index": 0, "id": fmt.Sprintf("call-%d", count), "type": "function", "function": map[string]string{"name": "bash", "arguments": string(arguments)}}}
+			calls = []chatCall{{name: "bash", arguments: map[string]any{"commands": answer.commands, "timeout_seconds": nil}}}
+		}
+		if len(calls) > 0 {
+			var encoded []any
+			for index, call := range calls {
+				arguments, _ := textutil.EncodeJSON(call.arguments)
+				encoded = append(encoded, map[string]any{"index": index, "id": fmt.Sprintf("call-%d-%d", count, index), "type": "function", "function": map[string]string{"name": call.name, "arguments": string(arguments)}})
+			}
+			delta["tool_calls"] = encoded
 			finish = "tool_calls"
 		}
 		usage := map[string]any{"prompt_tokens": len(content) * 3 / 10, "completion_tokens": 10}

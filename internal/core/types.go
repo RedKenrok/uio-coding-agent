@@ -364,10 +364,11 @@ type Provider interface {
 	Next(context.Context, Request, func(string)) (Turn, error)
 }
 
-// Tool authorizes a process identity before launching work and supports recovery cleanup. Commands validates a call strictly and returns the commands it lists, with an *ArgumentError when the model shaped the call wrongly; Launch runs one of them. Read is the lenient reading of the same call, for a call that will not run, such as one refused while tool access is revoked: it returns whatever commands the arguments name, or nil.
+// Tool authorizes a process identity before launching work and supports recovery cleanup. Commands validates a call strictly and returns the commands it lists, with an *ArgumentError when the model shaped the call wrongly; Launch runs one of them. Read is the lenient reading of the same call, for a call that will not run, such as one refused while tool access is revoked: it returns whatever commands the arguments name, or nil. InOrder reports whether a command shares state with others for which it reports the same: the loop runs those one after another, in the order of the calls and their lists, for the whole run.
 type Tool interface {
 	Commands(Call) ([]string, error)
 	Read(Call) []string
+	InOrder(Command) bool
 	Launch(context.Context, Run, Command, func(Process) error, func(string) error) (Result, error)
 	Stop(context.Context, Process) error
 }

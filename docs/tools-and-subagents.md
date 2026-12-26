@@ -1,6 +1,6 @@
 # Tools and subagents
 
-The agent has one tool: Bash. Every command starts fresh in the pinned working directory with stdin from `/dev/null`, merged output streams, and the [shell sandbox](permissions.md#shell-sandbox) on by default.
+The agent works through Bash. Every command starts fresh in the pinned working directory with stdin from `/dev/null`, merged output streams, and the [shell sandbox](permissions.md#shell-sandbox) on by default.
 
 ```sh
 uio --no-tools "explain this pasted code"
@@ -47,7 +47,7 @@ When the model does not see all of a command's text output, uio keeps the whole 
 
 ### Keep state between commands
 
-Every command starts in a fresh shell. With `bash_session`, the model can keep variables, functions and the working directory until the run ends. So it can load data once and look at it in steps ([details](reference/bash-tool.md#bash_session)). It is on by default. To turn it off:
+Every command starts in a fresh shell. With the tool `bash_session`, the model can run scripts that keep their variables, functions and working directory until the run ends. These scripts run one after another, in order. So it can load data once and look at it in steps ([details](reference/bash-tool.md#bash_session)). It is on by default. To turn it off:
 
 ```sh
 uio settings set tools.bash_session false

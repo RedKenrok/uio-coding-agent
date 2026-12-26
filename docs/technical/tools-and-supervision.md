@@ -98,7 +98,7 @@ Subagents share the filesystem. The primary agent assigns disjoint editing areas
 
 ## Tools
 
-The model receives one tool, `bash`. There are no dedicated read, edit, write or spawn tools. The model reads and changes files through shell commands. It starts subagents through the same CLI. The tool accepts two arguments:
+The model receives the tools `bash` and [`bash_session`](#bash_session). There are no dedicated read, edit, write or spawn tools. The model reads and changes files through shell commands. It starts subagents through the same CLI. `bash` accepts these arguments:
 - `commands`: a list of one to `tools.max_parallel_commands` commands.
 - `timeout_seconds`: null uses the configured default timeout. A positive value replaces that timeout for each command of the call, also when it makes the timeout longer.
 
@@ -220,7 +220,7 @@ Lossy steps wait for the limit. Under the limit, the model would have to rerun t
 
 A transform that changes nothing is not recorded. The applied ones are stored in the command's result as `minified`, with their versions and the sizes before and after. They are copied into the delivery's `commands[]`. The call-level result that the model reads never carries them. `core.Delivery.Event` writes them into the model's label only, as `minified: json, urls; 49.3 KB to 15.9 KB; verbatim: true for the exact output`. When `Result.SavedOutput` names a file, the label names that file instead of the advice about `verbatim`. So `result.output` keeps the plain label. The minified excerpt is stored like any other. So replay resends it byte for byte, and a changed transform never alters an earlier request.
 
-The declared tool schema is version 3, because of the `verbatim` argument. `prompt.CheckTools` accepts only the current declaration. So a conversation that was frozen with version 2 is refused, with the request to start a new one.
+The declared tool schema is version 3, because of the `verbatim` argument. `prompt.CheckTools` accepts only the current declaration, with or without `bash_session`. So a conversation that was frozen with version 2 is refused, with the request to start a new one.
 
 ### Whole output
 
@@ -240,10 +240,17 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 
 ### bash_session
 
-`bash_session` (`internal/bashsession`) runs scripts that share their variables, functions and working directory. The uio binary answers to this name, as it does to `apply_patch`. No process stays alive between two scripts, so timeouts, output limits, cleanup and the sandbox work as for every command.
+`bash_session` runs scripts that share their variables, functions and working directory. The model calls it as a tool. The work is done by a command of the same name (`internal/bashsession`): the uio binary answers to it, as it does to `apply_patch`. No process stays alive between two scripts, so timeouts, output limits, cleanup and the sandbox work as for every command.
 
-**One call.** `session.run` starts the `bash` on `PATH` with the script of `wrapper` and stays its parent:
-1. It takes a file lock, which refuses a second script at the same time. The system frees the lock when the process ends.
+**From call to command.** `bashcall.Arguments` rewrites a call to the tool into the shape of a `bash` call, with its scripts as the commands. So the timeout, output limits, recovery and storage work as for any command, and labels, displays, search and history show the script itself. Only `Tool.supervisor` adds the call to the session: `bashcall.SessionCommand` passes the script through a quoted heredoc, as `PatchCommand` does for a patch. A script whose first line already calls the command runs as it is, because a script inside a script would find the session taken. `Tool.sessionProblem` refuses a call when the setting is off or the link to the command could not be made.
+
+**Order.** `core.Tool.InOrder` says which commands must run one after another, so `internal/core` does not know the name. The Bash tool reports every call to the tool, and every command that contains the name. A mention that is no call costs some waiting. A missed call would bring a random order. `Loop.enter` gives each such command a place in the queue of the run (`runState.queue`), because a call can return while its commands still run. The command waits before `Tool.Launch`, so its timeout has not started:
+- `ToolStarted` follows when the command really starts. The goroutine only sends a mark over the batch, because an observer gets its events from the loop alone. A start after the call returned shows with the next request.
+- At an interruption, a waiting command sends one error and never starts.
+- At the run deadline, it sends a `not_run` result instead. An error would drop the results of the commands that ran until the deadline.
+
+**One script.** `session.run` starts the `bash` on `PATH` with the script of `wrapper` and stays its parent:
+1. It takes a file lock, which refuses a second script at the same time. The queue does not cover a script that starts another one in the background. The system frees the lock when the process ends.
 2. The wrapper writes the variables of the fresh shell to a pipe. Then it sources the saved state and the script of the model at top level. The script sees no arguments. When Bash cannot read the state to its end, the script does not run, so a part of the state never replaces the whole.
 3. When the shell exits, an `EXIT` trap writes the variables, functions and directory to the pipe.
 4. `readDump` leaves out every variable that the fresh shell had with the same value. So a secret from the environment does not reach the disk. It also leaves out `UIO_` variables, which name things of one command.
@@ -261,19 +268,19 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 
 One fault remains: with newer versions of Bash, `exit` in a function also saves the local variables of that function.
 
-**The folder.** `usecase.withSession` puts it in the private temporary folder of the run, or in `<data>/session/<run ID>` with the sandbox off. Commands get it as `UIO_SESSION`.
+**The folder.** `usecase.forModel` puts it in the private temporary folder of the run, or in `<data>/session/<run ID>` with the sandbox off. Commands get it as `UIO_SESSION`.
 
 **Why only the model gets it.** The state is a script that a sandboxed command can change. A user's `after_edit` hook runs outside the sandbox, so with the session it would run that code with all permissions of the user. So checks, hooks and subagents do not get the variable, and `Tool.environment` drops an inherited one. uio itself never runs or prints the state.
 
-**The guidance.** `prompt.Rules.Text` adds `SessionGuidance` to the line on Bash when `tools.bash_session` is `true`. The system prompt is frozen with the conversation, so later requests repeat the same bytes. A conversation from before the setting changed keeps its text.
+**The declaration.** `prompt.ToolSchema` adds the tool behind `bash` when `tools.bash_session` is `true`. The bytes of `bash` are the same in both cases, and `prompt.CheckTools` accepts both. So a conversation with either declaration runs tools. No other text names the tool or the command.
 
 A call with a small state takes about 12 ms more than `bash -c` ([measurements](performance/findings.md#bash_session)).
 
 ### Command lists
 
-`core.Loop.runTools` runs the calls of a turn in order. `runCall` runs the commands of one call at the same time. The tool validates the whole call first (`core.Tool.Commands`), so an invalid entry never leaves the others running.
+`core.Loop.runTools` runs the calls of a turn in order. `runCall` runs the commands of one call at the same time, except [those that share a session](#bash_session). The tool validates the whole call first (`core.Tool.Commands`), so an invalid entry never leaves the others running.
 
-**Invalid calls.** A problem with the call itself comes back as `core.ArgumentError`. These problems count: arguments that do not decode into the schema's types, an unknown field, an empty list or command, an invalid timeout, or a tool name other than `bash`. `runCall` answers the error through `notRun`, with a `not_run` result that carries the error's message. This is the same path as a refused list. So the stored call gets its `tool_result`, replay pairs it with the provider call ID on every protocol, and the loop sends the next request.
+**Invalid calls.** A problem with the call itself comes back as `core.ArgumentError`. These problems count: arguments that do not decode into the schema's types, an unknown field, an empty list or command, an invalid timeout, or an unknown tool name. `runCall` answers the error through `notRun`, with a `not_run` result that carries the error's message. This is the same path as a refused list. So the stored call gets its `tool_result`, replay pairs it with the provider call ID on every protocol, and the loop sends the next request.
 
 **Patch calls.** The names `apply_patch` and `applypatch` (`bashcall.IsPatchTool`) are the exception when `tools.apply_patch` is `true`. `bashcall.Patch` reads a JSON string, or an object with one string field and no `commands`, as a patch. `bashcall.PatchCommand` turns it into `apply_patch` with a quoted heredoc whose delimiter no line of the patch equals. The heredoc keeps the patch byte for byte, without the size limit of one argument. `bashcall.Commands` returns the same command, so displays and recovery agree with execution. Other arguments under those names decode as a Bash call.
 

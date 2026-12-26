@@ -28,13 +28,11 @@ type Rules struct {
 	Settings  store.ContextSettings
 	Role      core.RunRole
 	Subagents core.SubagentSettings
-	// Session says whether commands find bash_session.
-	Session bool
 }
 
 // Text renders the tool rules, one subject per line, and leaves out what does not apply. The system prompt, the message that grants tools for the first time and the notice of a fork in another folder all use it, so they cannot tell the model different things.
 func (rules Rules) Text() string {
-	lines := []string{bashGuidance(rules.Settings.BashVersion, rules.Directory, rules.Session)}
+	lines := []string{bashGuidance(rules.Settings.BashVersion, rules.Directory)}
 	if len(rules.Commands) > 0 {
 		lines = append(lines, "Non-exhaustive list of available Bash commands: "+strings.Join(rules.Commands, ", ")+".")
 	}
@@ -70,31 +68,53 @@ var toolDescription = strings.TrimSpace(toolDescriptionText)
 //go:embed tool-description.txt
 var toolDescriptionText string
 
-// ToolSchema is the neutral Bash tool declaration for a command list of at most limit items.
-func ToolSchema(limit int) string {
+// sessionDeclaration declares bash_session. Its scripts share their state, so the tool takes one script and no list.
+const sessionDeclaration = `{"name":"bash_session","description":"Run a Bash script in a session that keeps variables, functions and cd for later bash_session calls of this run. The first script starts in the pinned directory. Scripts run one at a time, in order. Use bash for independent commands. timeout_seconds and verbatim work as in bash.","parameters":{"type":"object","properties":{"script":{"type":"string"},"timeout_seconds":{"type":["integer","null"],"minimum":1},"verbatim":{"type":["boolean","null"]}},"required":["script","timeout_seconds","verbatim"],"additionalProperties":false}}`
+
+// ToolSchema is the neutral declaration of the tools: bash with a command list of at most limit items, and with session also bash_session.
+func ToolSchema(limit int, session bool) string {
 	// Encoding a string cannot fail.
 	description, _ := textutil.EncodeJSON(fmt.Sprintf(toolDescription, limit))
-	return fmt.Sprintf(`[{"name":"bash","description":%s,"parameters":{"type":"object","properties":{`+
+	declaration := fmt.Sprintf(`{"name":"bash","description":%s,"parameters":{"type":"object","properties":{`+
 		`"commands":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":%d},`+
 		`"timeout_seconds":{"type":["integer","null"],"minimum":1},`+
 		`"verbatim":{"type":["boolean","null"]}},`+
-		`"required":["commands","timeout_seconds","verbatim"],"additionalProperties":false}}]`, description, limit)
+		`"required":["commands","timeout_seconds","verbatim"],"additionalProperties":false}}`, description, limit)
+	if session {
+		declaration += "," + sessionDeclaration
+	}
+	return "[" + declaration + "]"
+}
+
+// ToolNames returns the names of the tools that a declaration holds, or nil when it cannot be read.
+func ToolNames(declaration string) []string {
+	var tools []struct {
+		Name string `json:"name"`
+	}
+	if json.Unmarshal([]byte(declaration), &tools) != nil {
+		return nil
+	}
+	names := make([]string, len(tools))
+	for index, tool := range tools {
+		names[index] = tool.Name
+	}
+	return names
 }
 
 // Contract is a prompt with the default settings and without facts of a project. A command that opens storage before it knows the conversation uses it, and an admission replaces it.
 func Contract(limit int) store.Prompt {
-	return ContractFor(limit, true, Rules{Settings: store.ContextSettings{EditFormat: string(applypatch.FormatNone)}, Session: true})
+	return ContractFor(ToolSchema(limit, true), true, Rules{Settings: store.ContextSettings{EditFormat: string(applypatch.FormatNone)}})
 }
 
-// ContractFor builds the prompt contract that a conversation freezes with its first message: the system prompt for the run's tool access and rules, and the tool declaration with the command list limit. The tool is declared without tool access too, so a later grant keeps the contract.
-func ContractFor(limit int, tools bool, rules Rules) store.Prompt {
-	return store.Prompt{System: SystemText(tools, rules), Tools: ToolSchema(limit)}
+// ContractFor builds the prompt contract that a conversation freezes with its first message: the system prompt for the run's tool access and rules, and the declaration of the tools. The tools are declared without tool access too, so a later grant keeps the contract.
+func ContractFor(declaration string, tools bool, rules Rules) store.Prompt {
+	return store.Prompt{System: SystemText(tools, rules), Tools: declaration}
 }
 
 // ErrFrozenTools marks a conversation whose frozen tool declaration this build cannot honor. The caller adds the remedy, because only it knows who reads the error.
 var ErrFrozenTools = errors.New("unsupported frozen tool contract")
 
-// CheckTools prevents a future schema from quietly selecting an implementation with different semantics. A frozen schema is supported when it is exactly the current declaration for the list limit it froze.
+// CheckTools prevents a future schema from quietly selecting an implementation with different semantics. A frozen schema is supported when it is exactly the current declaration for the list limit it froze, with or without bash_session.
 func CheckTools(version int, tools string) error {
 	var frozen []struct {
 		Parameters struct {
@@ -105,8 +125,8 @@ func CheckTools(version int, tools string) error {
 			} `json:"properties"`
 		} `json:"parameters"`
 	}
-	if version == buildinfo.ToolSchema && json.Unmarshal([]byte(tools), &frozen) == nil && len(frozen) == 1 {
-		if limit := frozen[0].Parameters.Properties.Commands.MaxItems; limit > 0 && tools == ToolSchema(limit) {
+	if version == buildinfo.ToolSchema && json.Unmarshal([]byte(tools), &frozen) == nil && len(frozen) > 0 {
+		if limit := frozen[0].Parameters.Properties.Commands.MaxItems; limit > 0 && (tools == ToolSchema(limit, false) || tools == ToolSchema(limit, true)) {
 			return nil
 		}
 	}

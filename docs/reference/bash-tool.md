@@ -1,16 +1,18 @@
 # Bash tool
 
-The model has one tool, `bash`. A conversation freezes the declaration of this tool with its first message. The frozen declaration includes the command list limit of that run (`tools.max_parallel_commands`, default 8). The neutral declaration is below. Each protocol wraps it in its own tool format.
+The model has two tools: `bash` for separate commands, and [`bash_session`](#bash_session) for scripts that share state. With `tools.bash_session = false`, it has only `bash`. A conversation freezes the declaration of its tools with its first message. The frozen declaration includes the command list limit of that run (`tools.max_parallel_commands`, default 8). The neutral declaration is below. Each protocol wraps it in its own tool format.
 
 ```json
-[{"name":"bash","description":"Run Bash in the pinned working directory. Up to 8 commands run at the same time, each in a fresh process; join dependent steps with && in one command. Separate calls run in order. timeout_seconds overrides the configured default (60 seconds unless changed) per command, including for longer commands; null uses that default. The overall run deadline still applies. Long output may be minified, and its label then says so; verbatim: true returns every command's output unchanged, for example before matching its text with patch or sed. Results of commands listed as still running arrive automatically later; do not rerun or poll them.","parameters":{"type":"object","properties":{"commands":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":8},"timeout_seconds":{"type":["integer","null"],"minimum":1},"verbatim":{"type":["boolean","null"]}},"required":["commands","timeout_seconds","verbatim"],"additionalProperties":false}}]
+[{"name":"bash","description":"Run Bash in the pinned working directory. Up to 8 commands run at the same time, each in a fresh process; join dependent steps with && in one command. Separate calls run in order. timeout_seconds overrides the configured default (60 seconds unless changed) per command, including for longer commands; null uses that default. The overall run deadline still applies. Long output may be minified, and its label then says so; verbatim: true returns every command's output unchanged, for example before matching its text with patch or sed. Results of commands listed as still running arrive automatically later; do not rerun or poll them.","parameters":{"type":"object","properties":{"commands":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":8},"timeout_seconds":{"type":["integer","null"],"minimum":1},"verbatim":{"type":["boolean","null"]}},"required":["commands","timeout_seconds","verbatim"],"additionalProperties":false}},{"name":"bash_session","description":"Run a Bash script in a session that keeps variables, functions and cd for later bash_session calls of this run. The first script starts in the pinned directory. Scripts run one at a time, in order. Use bash for independent commands. timeout_seconds and verbatim work as in bash.","parameters":{"type":"object","properties":{"script":{"type":"string"},"timeout_seconds":{"type":["integer","null"],"minimum":1},"verbatim":{"type":["boolean","null"]}},"required":["script","timeout_seconds","verbatim"],"additionalProperties":false}}]
 ```
 
-This is tool schema version 3. A conversation that was frozen with another schema is refused. The error asks you to start a new conversation (`uio clear`).
+This is tool schema version 3, with or without `bash_session`. A conversation that was frozen with another schema is refused. The error asks you to start a new conversation (`uio clear`).
 
 When `tools.apply_patch` is `true`, commands find [`apply_patch`](apply-patch.md) on `PATH`. This is a patch command built into uio. `UIO_EDIT_FORMAT` names the edit format of the model of the run. The system prompt then names the command and explains the edit format of the model in one line. By default the setting is `false`, and the system prompt explains `git apply` and `sed` instead.
 
 ## Arguments
+
+These are the arguments of `bash`. Those of `bash_session` are [below](#bash_session).
 
 | Argument | Meaning |
 | --- | --- |
@@ -40,13 +42,13 @@ A call whose arguments do not match the schema runs nothing. The run continues w
 - an empty command
 - a command that holds a NUL character (the character with code zero)
 - a `timeout_seconds` that is not positive
-- a call to a tool other than `bash`, or `apply_patch` when `tools.apply_patch` is `true`
+- a call to a tool other than `bash`, `bash_session` when `tools.bash_session` is `true`, or `apply_patch` when `tools.apply_patch` is `true`
 
 The result has status `not_run`, exit code 0 and a text. The text names the problem and repeats the expected shape. For example: `Invalid bash arguments: commands holds a JSON number, but it must be an array of non-empty strings. Nothing ran. Send a JSON object such as {"commands":["first command","second command"],"timeout_seconds":null,"verbatim":null}.`
 
 Other cases have their own results:
 
-- A call to another tool gets `Unknown tool "NAME". Nothing ran. The only tool is bash.`
+- A call to another tool gets `Unknown tool "NAME". Nothing ran. The tools are bash and bash_session.` When the conversation does not declare `bash_session`, or its setting is off, the text ends with `The only tool is bash.`
 - When `tools.apply_patch` is `true`, a call to a tool named `apply_patch` or `applypatch` runs as Bash instead. Models that were trained with such a tool call it even when it is not declared. By default it is refused like any other tool.
   - Arguments with `commands` run as a Bash call.
   - A patch given as a JSON string, or as a string field of an object (such as `{"patch": "..."}` or `{"command": "..."}`), runs as `apply_patch` with the patch on stdin. Next to the patch, the object may only hold `timeout_seconds` and `verbatim`.
@@ -58,7 +60,7 @@ Each model request counts as a step. So `limits.max_steps` and the token budget 
 
 ### Revoked tool access
 
-Tool access can be revoked with `--no-tools` or `tools.enabled = false`. The tool then stays declared. uio answers every call before it checks the arguments. The result has status `not_run` and one of these texts:
+Tool access can be revoked with `--no-tools` or `tools.enabled = false`. The tools then stay declared. uio answers every call before it checks the arguments. The result has status `not_run` and one of these texts:
 
 - `Tool access is revoked for this turn; the command was not run.`
 - `Tool access is revoked for this turn; the commands were not run.` (for a list of several commands)
@@ -259,14 +261,26 @@ The same limit therefore shows an OpenAI model more bytes than a Claude model. O
 
 ## bash_session
 
-Every command starts in a fresh shell. `bash_session` runs a Bash script that keeps its variables, functions and working directory for later scripts of the same run. The system prompt explains it to the model. `tools.bash_session = false` turns it off.
+Every command of `bash` starts in a fresh shell. The tool `bash_session` runs a Bash script that keeps its variables, functions and working directory for later scripts of the same run. The first script starts in the pinned directory. `tools.bash_session = false` turns the tool off.
 
-```sh
-bash_session <<'EOF'
-files=$(rg -l 'retryPolicy' internal)
-wc -l <<<"$files"
-EOF
+```json
+{"script":"files=$(rg -l 'retryPolicy' internal)\nwc -l <<<\"$files\"","timeout_seconds":null,"verbatim":null}
 ```
+
+| Argument | Meaning |
+| --- | --- |
+| `script` | The text of one Bash script. |
+| `timeout_seconds`, `verbatim` | The same as for `bash`. The time that a script waits for an earlier one does not count. |
+
+The exit code is that of the script. Results, labels and the history show the script as the model wrote it.
+
+- **Order.** The scripts of a run run one after another, in the order of the calls. A script also waits for one of an earlier call that still runs, and it runs after one that failed or reached its timeout. Commands of `bash` do not wait.
+- **Other forms.** uio also accepts the script as a JSON string, as the one string field of an object under another name, or as a `commands` list, which becomes one script per entry. `timeout_seconds` and `verbatim` may be missing, or sent as text. An empty script, or one with a NUL character, runs nothing.
+- **A changed setting.** The declaration of a conversation stays as it is. When the tool is turned off later, a call gets `bash_session is turned off. Nothing ran.` with status `not_run`. When it is turned on later, start a new conversation with `uio clear`, so the model learns about the tool.
+
+### The command
+
+Commands of `bash` can call `bash_session` as a program too. It uses the same session and waits for its turn in the same way. uio does not tell the model about it. It catches a model that calls the tool through Bash.
 
 | Call | Effect |
 | --- | --- |
@@ -275,11 +289,13 @@ EOF
 | `bash_session --list` | Prints the directory, the names and sizes of the variables and the names of the functions, without values. |
 | `bash_session --reset` | Starts again with an empty state. |
 
-The exit code is that of the script. A call that runs no script has exit code 2 and says why.
+A call of the command that runs no script has exit code 2 and says why.
+
+### What a session keeps
 
 - **Kept:** variables and arrays with their attributes, functions, and the working directory.
 - **Not kept:** shell options such as `set -e` and `extglob`, traps, aliases, open files and background jobs. A variable of the environment that a script unsets is back in the next script.
-- **One at a time.** A second script that starts while one runs is refused and runs nothing.
+- **One at a time.** A script that starts another one, for example in the background, cannot share the session with it. The second one is refused and runs nothing.
 - **Lifetime.** The state goes when the run ends. The first script of a run prints `bash_session: started with an empty state`.
 - **Not saved.** The state stays as it was before the script when a signal or a timeout stops the script, when the script sets its own `EXIT` trap or uses `exec`, and when the state is over 1 MiB. `bash_session` says so, after a timeout at the next call.
 - **Not readable.** When Bash cannot read the saved state to its end, the script does not run and the state stays. `bash_session --reset` starts again.

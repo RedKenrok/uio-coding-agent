@@ -81,7 +81,7 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	}
 	fixture.run(0, "--trust", "enabled")
 	enabled := latestMessage(fixture)
-	for _, required := range []string{prompt.GrantedNotice, bashRules, " in " + fixture.workingDirectory + ". ", prompt.SessionGuidance, "Non-exhaustive list of available Bash commands:", prompt.ShellEditGuidance, "Delegate with uio, "} {
+	for _, required := range []string{prompt.GrantedNotice, bashRules, " in " + fixture.workingDirectory + ". ", "Non-exhaustive list of available Bash commands:", prompt.ShellEditGuidance, "Delegate with uio, "} {
 		if strings.Count(enabled.Text, required) != 1 {
 			t.Fatal("the first grant lacks or repeats", required, enabled.Text)
 		}

@@ -193,11 +193,19 @@ func delegating(conversationStore *store.Store) func(context.Context, string, in
 	}
 }
 
-// withSession gives a tool the folder of the run's bash_session, and returns it with the cleanup for after the last command. Only the commands of the model get one: the state is a script that a sandboxed command can write, and a user's hook would run it outside the sandbox. In the sandbox, the folder lies in the private temporary folder and goes with it.
-func withSession(dependencies Dependencies, catalog models.Catalog, run core.Run, shell *bash.Sandbox, tool core.Tool) (core.Tool, func()) {
+// forModel gives a tool what only the calls of the model need: the names of the declared tools, and the folder of the run's bash_session. It returns the tool with the cleanup for after the last command. Only the commands of the model get a session: the state is a script that a sandboxed command can write, and a user's hook would run it outside the sandbox. In the sandbox, the folder lies in the private temporary folder and goes with it.
+func forModel(dependencies Dependencies, catalog models.Catalog, run core.Run, shell *bash.Sandbox, tool core.Tool) (core.Tool, func()) {
 	real, ok := tool.(bash.Tool)
-	if !ok || !catalog.Tools.Enabled || !catalog.Tools.BashSession || dependencies.DataDirectory == "" {
+	if !ok {
 		return tool, func() {}
+	}
+	real.Declared = func() []string {
+		// A failed query only makes the answer to an unknown tool name bash alone.
+		_, declaration, _ := dependencies.Store.FrozenTools(context.Background(), run.Conversation)
+		return prompt.ToolNames(declaration)
+	}
+	if !catalog.Tools.Enabled || !catalog.Tools.BashSession || dependencies.DataDirectory == "" {
+		return real, func() {}
 	}
 	if shell != nil {
 		if shell.Problem == "" {
@@ -329,7 +337,7 @@ func linkCommands(dependencies Dependencies, catalog models.Catalog) string {
 	}
 	directory, err := makeLinks(dependencies.DataDirectory, catalog.Tools.ApplyPatch, catalog.Tools.BashSession)
 	if err != nil {
-		_ = dependencies.Presentation.Line(output.Warning, "uio: uio and its commands could not be linked for this run ("+err.Error()+"); commands find uio only where PATH has it, and bash_session not at all.")
+		_ = dependencies.Presentation.Line(output.Warning, "uio: uio and its commands could not be linked for this run ("+err.Error()+"); commands find uio only where PATH has it, and bash_session does not work.")
 		return ""
 	}
 	return directory

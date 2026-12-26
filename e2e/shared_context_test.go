@@ -66,6 +66,10 @@ func TestFirstRequestsShareProjectContext(t *testing.T) {
 			if len(requests) != 4 {
 				t.Fatal("request count", len(requests))
 			}
+			// The declaration holds the name of the tool and one mention in its description; no other text names it.
+			if first := []byte(requests[0]); bytes.Count(first, []byte(`"name":"bash_session"`)) != 1 || bytes.Count(first, []byte("bash_session")) != 2 {
+				t.Fatal("bash_session is not declared once, or a prompt names it", string(first))
+			}
 			parent, parentKey := promptBytes(t, requests[0])
 			// Anthropic routes by content alone; the OpenAI protocols carry the project key.
 			if (protocol == "anthropic") != (parentKey == "") || protocol != "anthropic" && !strings.HasPrefix(parentKey, `"uio:`) {

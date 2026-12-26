@@ -15,6 +15,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
+	"github.com/RedKenrok/uio-coding-agent/internal/tools/bash/bashcall"
 )
 
 // RunConfig configures one evaluation run against a single uio binary and model.
@@ -52,7 +55,9 @@ type TaskResult struct {
 	GutterPatchFailures int      `json:"gutter_patch_failures"`
 	// RepeatedAfterCut counts commands that ran again with the same text after their output was cut, without an edit in between.
 	RepeatedAfterCut int `json:"repeated_after_cut"`
-	// SessionScripts counts the commands that ran a script in bash_session.
+	// SessionCalls counts the calls to the tool bash_session.
+	SessionCalls int `json:"session_calls"`
+	// SessionScripts counts the commands of bash that ran a script in bash_session, which no prompt mentions. It shows whether that fallback is still needed.
 	SessionScripts int `json:"session_scripts"`
 }
 
@@ -227,6 +232,7 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 		result.RereadsBeforeEdit = metrics.rereadsBeforeEdit
 		result.GutterPatchFailures = metrics.gutterFailures
 		result.RepeatedAfterCut = metrics.repeatedAfterCut
+		result.SessionCalls = metrics.sessionCalls
 		result.SessionScripts = metrics.sessionScripts
 	}
 
@@ -449,7 +455,9 @@ type historyMetrics struct {
 	gutterFailures int
 	// repeatedAfterCut counts commands that ran again with the same text after their output was cut. A command that runs again after an edit does not count, because its output can be new.
 	repeatedAfterCut int
-	// sessionScripts counts commands that ran a script in bash_session.
+	// sessionCalls counts calls to the tool bash_session.
+	sessionCalls int
+	// sessionScripts counts commands of bash that ran a script in bash_session.
 	sessionScripts int
 }
 
@@ -545,25 +553,21 @@ func analyzeHistoryEvents(eventsJSON []byte) historyMetrics {
 		switch event.Kind {
 		case "assistant_turn":
 			var turn struct {
-				Calls []struct {
-					ID        string `json:"id"`
-					Arguments string `json:"arguments"`
-				} `json:"calls"`
+				Calls []core.Call `json:"calls"`
 			}
 			if err := json.Unmarshal(event.Payload, &turn); err != nil {
 				continue
 			}
 			for _, call := range turn.Calls {
-				var arguments struct {
-					Commands []string `json:"commands"`
+				commands := bashcall.Commands(call)
+				inSession := bashcall.IsSessionTool(call.Name)
+				if inSession && len(commands) > 0 {
+					metrics.sessionCalls++
 				}
-				if err := json.Unmarshal([]byte(call.Arguments), &arguments); err != nil {
-					continue
-				}
-				commandsByCall[call.ID] = arguments.Commands
-				for _, commandText := range arguments.Commands {
+				commandsByCall[call.ID] = commands
+				for _, commandText := range commands {
 					trimmed := strings.TrimSpace(commandText)
-					if sessionPattern.MatchString(trimmed) {
+					if !inSession && sessionPattern.MatchString(trimmed) {
 						metrics.sessionScripts++
 					}
 					if cutTexts[trimmed] {
@@ -692,7 +696,7 @@ func FormatReport(report SuiteReport) string {
 		rate = 100.0 * float64(report.Passed) / float64(report.Total)
 	}
 	fmt.Fprintf(&builder, "Build: %s  Model: %s  Pass rate: %d/%d (%.1f%%)\n", report.Build, report.Model, report.Passed, report.Total, rate)
-	builder.WriteString("Task                       Result  Steps  Billed  Cost      Time    Outside  Rereads  GutterFail  Repeats  Sessions\n")
+	builder.WriteString("Task                       Result  Steps  Billed  Cost      Time    Outside  Rereads  GutterFail  Repeats  Sessions  Fallback\n")
 	for _, taskResult := range report.Results {
 		verdict := "FAIL"
 		if taskResult.Passed {
@@ -706,10 +710,10 @@ func FormatReport(report SuiteReport) string {
 		if taskResult.CostUSD != nil {
 			cost = fmt.Sprintf("$%.4f", *taskResult.CostUSD)
 		}
-		fmt.Fprintf(&builder, "%-26s %-6s  %-5d  %-6s  %-8s  %-6s  %-7d  %-7d  %-10d  %-7d  %d\n",
+		fmt.Fprintf(&builder, "%-26s %-6s  %-5d  %-6s  %-8s  %-6s  %-7d  %-7d  %-10d  %-7d  %-8d  %d\n",
 			taskResult.TaskID, verdict, taskResult.Steps, billed, cost,
 			fmt.Sprintf("%.1fs", float64(taskResult.ElapsedMS)/1000.0),
-			len(taskResult.UnexpectedFiles), taskResult.RereadsBeforeEdit, taskResult.GutterPatchFailures, taskResult.RepeatedAfterCut, taskResult.SessionScripts)
+			len(taskResult.UnexpectedFiles), taskResult.RereadsBeforeEdit, taskResult.GutterPatchFailures, taskResult.RepeatedAfterCut, taskResult.SessionCalls, taskResult.SessionScripts)
 	}
 	return builder.String()
 }

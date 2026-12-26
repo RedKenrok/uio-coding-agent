@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
 )
 
 // TestBuiltinTasksAreReproducible verifies all fourteen tasks exist, produce deterministic Git commit hashes across separate workspaces, and start in a failing state before the agent runs.
@@ -62,9 +64,9 @@ func TestRunnerWithRealBinaryAndComparison(t *testing.T) {
 	sampleEvents := `{
 		"events": [
 			{"kind":"assistant_turn","payload":{"calls":[
-				{"id":"c1","arguments":"{\"commands\":[\"cat formatter.sh\"]}"},
-				{"id":"c2","arguments":"{\"commands\":[\"cat formatter.sh\"]}"},
-				{"id":"c3","arguments":"{\"commands\":[\"apply_patch <<'EOF'\\n*** Begin Patch\\n*** Update File: formatter.sh\\n@@\\n-  10\\t  printf '* %s'\\n+  10\\t  printf '- %s'\\n*** End Patch\\nEOF\"]}"}
+				{"id":"c1","arguments":{"commands":["cat formatter.sh"]}},
+				{"id":"c2","arguments":{"commands":["cat formatter.sh"]}},
+				{"id":"c3","arguments":{"commands":["apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: formatter.sh\n@@\n-  10\t  printf '* %s'\n+  10\t  printf '- %s'\n*** End Patch\nEOF"]}}
 			]}},
 			{"kind":"tool_result","payload":{"call_id":"c3","result":{"exit_code":1,"output":"apply_patch: no match found in formatter.sh"}}}
 		]
@@ -145,7 +147,7 @@ func TestRepeatedAfterCut(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return fmt.Sprintf(`{"kind":"assistant_turn","payload":{"calls":[{"id":%q,"arguments":%q}]}}`, id, arguments)
+		return fmt.Sprintf(`{"kind":"assistant_turn","payload":{"calls":[{"id":%q,"arguments":%s}]}}`, id, arguments)
 	}
 	first := fmt.Sprintf(`{"call_id":"one","result":{"model_output":%q},"commands":[{"index":1,"label":"[2/3] ls"},{"index":0,"label":"[1/3] make"},{"index":2,"label":"[3/3] slow","running":true}]}`, "$ [2/3] ls (exit 0, 0.1s)\nfile\n$ [1/3] make (exit 1, 2.0s)\nstart\n"+marker+"\nend\nStill running:\n[3/3] slow\n")
 	late := fmt.Sprintf(`{"reason":"late_results","calls":[{"call_id":"one","result":{"model_output":%q},"commands":[{"index":2,"label":"[3/3] slow"}]}]}`, "$ [3/3] slow (exit 0, 9.0s)\n"+marker+"\nend\n")
@@ -295,15 +297,24 @@ func TestStepTasksExpectTheRightAnswers(t *testing.T) {
 	}
 }
 
-// TestSessionScriptsAreCounted protects the measure of whether models use bash_session: scripts count, while other options and a mention of the name do not.
+// TestSessionScriptsAreCounted protects the measure of whether models use bash_session, on the turns as the history stores them: calls to the tool and scripts through Bash count apart, while other options and a mention of the name do not.
 func TestSessionScriptsAreCounted(t *testing.T) {
-	for command, want := range map[string]int{"bash_session <<'EOF'\nls\nEOF": 1, "cd sub && bash_session -c 'ls'": 1, "bash_session --list": 0, "rg bash_session <<<text": 0} {
-		arguments, err := json.Marshal(map[string]any{"commands": []string{command}})
+	count := func(name string, arguments any) historyMetrics {
+		encoded, err := json.Marshal(arguments)
 		if err != nil {
 			t.Fatal(err)
 		}
-		events := fmt.Sprintf(`{"events":[{"kind":"assistant_turn","payload":{"calls":[{"id":"one","arguments":%q}]}}]}`, arguments)
-		if metrics := analyzeHistoryEvents([]byte(events)); metrics.sessionScripts != want {
+		turn, err := json.Marshal(core.Turn{Calls: []core.Call{{ID: "one", Name: name, Arguments: encoded}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return analyzeHistoryEvents([]byte(`{"events":[{"kind":"assistant_turn","payload":` + string(turn) + `}]}`))
+	}
+	if metrics := count("bash_session", map[string]any{"script": "cd sub"}); metrics.sessionCalls != 1 || metrics.sessionScripts != 0 {
+		t.Error(metrics)
+	}
+	for command, want := range map[string]int{"bash_session <<'EOF'\nls\nEOF": 1, "cd sub && bash_session -c 'ls'": 1, "bash_session --list": 0, "rg bash_session <<<text": 0} {
+		if metrics := count("bash", map[string]any{"commands": []string{command}}); metrics.sessionScripts != want || metrics.sessionCalls != 0 {
 			t.Errorf("%s: %d, want %d", command, metrics.sessionScripts, want)
 		}
 	}

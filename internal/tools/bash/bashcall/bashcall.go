@@ -1,4 +1,4 @@
-// Package bashcall reads the arguments of a Bash tool call: the command list in the shapes models send it, heredocs a model split over several entries, and a patch sent to apply_patch as if it were a tool. It depends on nothing but the call itself, so storage, reports and displays can read a call the way the tool runs it.
+// Package bashcall reads the arguments of a Bash tool call: the command list in the shapes models send it, heredocs a model split over several entries, a script for the tool bash_session, and a patch sent to apply_patch as if it were a tool. It depends on nothing but the call itself, so storage, reports and displays can read a call the way the tool runs it.
 package bashcall
 
 import (
@@ -164,10 +164,19 @@ func joinHeredocs(commands []string) []string {
 	return joined
 }
 
-// IsPatchTool reports whether a tool name is one of the names apply_patch is installed under. The only declared tool is bash, but models trained with a separate apply_patch tool call it by that name anyway. Such a call is run through Bash instead of refused, because a refusal costs a step and small models often repeat the same call.
+// IsPatchTool reports whether a tool name is one of the names apply_patch is installed under. No such tool is declared, but models trained with a separate apply_patch tool call it by that name anyway. Such a call is run through Bash instead of refused, because a refusal costs a step and small models often repeat the same call.
 func IsPatchTool(name string) bool {
 	return name == "apply_patch" || name == "applypatch"
 }
+
+// SessionTool is the name of the tool whose scripts share their state. The command that runs them has the same name.
+const SessionTool = "bash_session"
+
+// IsSessionTool reports whether a tool name is that of the tool whose scripts share their state.
+func IsSessionTool(name string) bool { return name == SessionTool }
+
+// RunsInBash reports whether the calls to a tool of this name run as Bash commands, so a display can show the commands alone.
+func RunsInBash(name string) bool { return name == "bash" || IsPatchTool(name) || IsSessionTool(name) }
 
 // optionFields are the fields of a Bash call that say how its commands run. A model that calls apply_patch as a tool often copies them from the Bash schema, so they may stand next to the patch.
 var optionFields = []string{"timeout_seconds", "verbatim"}
@@ -200,30 +209,77 @@ func Patch(call core.Call) (string, bool) {
 }
 
 // PatchCommand is the Bash command that gives patch to apply_patch on stdin. A heredoc keeps the patch byte for byte, without the size limit of a single argument, and its quoted delimiter stops the shell from expanding anything inside. The delimiter is lengthened until no line of the patch equals it, so the patch cannot end the heredoc early.
-func PatchCommand(patch string) string {
-	delimiter := "PATCH"
-	for slices.Contains(strings.Split(patch, "\n"), delimiter) {
+func PatchCommand(patch string) string { return withInput("apply_patch", "PATCH", patch) }
+
+// withInput is the Bash command that gives text to a program on stdin, through a heredoc that ends at delimiter or a longer form of it.
+func withInput(program, delimiter, text string) string {
+	for slices.Contains(strings.Split(text, "\n"), delimiter) {
 		delimiter += "_END"
 	}
-	if !strings.HasSuffix(patch, "\n") {
-		patch += "\n"
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
 	}
-	return "apply_patch <<'" + delimiter + "'\n" + patch + delimiter
+	return program + " <<'" + delimiter + "'\n" + text + delimiter
 }
 
-// Arguments returns the arguments of a call in the shape of the Bash schema. Only a call to apply_patch as a tool is rewritten: its patch becomes the one command that applies it, and its options stay. Such a tool is not declared, so a model server that reads values by their declared type sends the options as text, such as "30" or "false". They are read as the values they hold. Text that holds no JSON value stays as it is, so the strict decoding still refuses it.
+// startsSession matches a script whose first line calls the bash_session command itself, also after another command on that line. Quotes before the name are not followed, because the name can then be part of a text.
+var startsSession = regexp.MustCompile("^\\s*(?:[^\\n'\"]*(?:&&|;)[ \\t]*)?" + SessionTool + "(?:\\s|$)")
+
+// SessionCommand is the Bash command that runs a script of the tool bash_session, given the same way as a patch. A script that already calls the command stays as it is, because a script inside a script would find the session taken.
+func SessionCommand(script string) string {
+	if startsSession.MatchString(script) {
+		return script
+	}
+	return withInput(SessionTool, "SCRIPT", script)
+}
+
+// sessionScripts returns the scripts of a call to the tool bash_session as the value of the commands field, with the name of the field that held them. The schema has the field script, but models also send the script as a JSON string, as the one string field of an object under another name, or as a commands list of the Bash schema. That list becomes one script per entry, because the model chose the session by name. The value is nil when the arguments name no script.
+func sessionScripts(arguments json.RawMessage, fields map[string]json.RawMessage) (scripts any, field string) {
+	var text string
+	if json.Unmarshal(arguments, &text) == nil {
+		return []string{text}, ""
+	}
+	if value, sent := fields["script"]; sent {
+		if json.Unmarshal(value, &text) == nil {
+			return []string{text}, "script"
+		}
+		return value, "script"
+	}
+	if fields["commands"] != nil {
+		return fields["commands"], "commands"
+	}
+	var others []string
+	for name := range fields {
+		if !slices.Contains(optionFields, name) {
+			others = append(others, name)
+		}
+	}
+	if len(others) == 1 && json.Unmarshal(fields[others[0]], &text) == nil {
+		return []string{text}, others[0]
+	}
+	return nil, ""
+}
+
+// Arguments returns the arguments of a call in the shape of the Bash schema. A call to apply_patch as a tool is rewritten: its patch becomes the one command that applies it, and its options stay. A call to bash_session is rewritten too: its scripts become the commands, as the model wrote them, and SessionCommand gives the command that runs one. A model server that does not know the declaration of such a tool sends the options as text, such as "30" or "false". They are read as the values they hold. Text that holds no JSON value stays as it is, so the strict decoding still refuses it.
 func Arguments(call core.Call) json.RawMessage {
-	if !IsPatchTool(call.Name) {
+	isSession := IsSessionTool(call.Name)
+	if !IsPatchTool(call.Name) && !isSession {
 		return call.Arguments
 	}
 	fields := map[string]json.RawMessage{}
+	decodeError := json.Unmarshal(call.Arguments, &fields)
 	patch, isPatch := Patch(call)
-	if json.Unmarshal(call.Arguments, &fields) != nil && !isPatch {
+	var scripts any
+	scriptField := ""
+	if isSession {
+		scripts, scriptField = sessionScripts(call.Arguments, fields)
+	}
+	if decodeError != nil && !isPatch && scripts == nil {
 		return call.Arguments
 	}
 	rewritten := map[string]any{}
 	for name, value := range fields {
-		if !isPatch || slices.Contains(optionFields, name) {
+		if !isPatch && name != scriptField || slices.Contains(optionFields, name) {
 			rewritten[name] = value
 		}
 	}
@@ -239,6 +295,9 @@ func Arguments(call core.Call) json.RawMessage {
 	if isPatch {
 		rewritten["commands"] = []string{PatchCommand(patch)}
 	}
+	if scripts != nil {
+		rewritten["commands"] = scripts
+	}
 	encoded, err := json.Marshal(rewritten)
 	if err != nil {
 		return call.Arguments
@@ -246,7 +305,7 @@ func Arguments(call core.Call) json.RawMessage {
 	return encoded
 }
 
-// Commands returns the command list a Bash call asks for, read leniently, or nil when its arguments carry none. A call to apply_patch as a tool yields the one command that runs its patch. Displays, search and recovery use it; execution reads the call strictly and also refuses unknown fields and empty commands.
+// Commands returns the command list a Bash call asks for, read leniently, or nil when its arguments carry none. A call to apply_patch as a tool yields the one command that runs its patch, and a call to bash_session its scripts. Displays, search and recovery use it; execution reads the call strictly and also refuses unknown fields and empty commands.
 func Commands(call core.Call) []string {
 	var arguments struct {
 		Commands List `json:"commands"`

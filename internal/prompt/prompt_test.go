@@ -1,7 +1,7 @@
 package prompt
 
 import (
-	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,10 +10,9 @@ import (
 
 // TestToolSchemaFreezesItsListLimit protects that the schema declares the list limit it was frozen with, and that a frozen schema stays supported for its own limit while other contracts are refused.
 func TestToolSchemaFreezesItsListLimit(t *testing.T) {
-	schema := ToolSchema(3)
-	var tools []map[string]any
-	if err := json.Unmarshal([]byte(schema), &tools); err != nil || len(tools) != 1 {
-		t.Fatal(schema, err)
+	schema := ToolSchema(3, false)
+	if names := ToolNames(schema); !slices.Equal(names, []string{"bash"}) {
+		t.Fatal(schema, names)
 	}
 	if !strings.Contains(schema, `"maxItems":3`) || !strings.Contains(schema, "Up to 3 commands") || !strings.Contains(schema, "&&") {
 		t.Fatal(schema)
@@ -31,9 +30,23 @@ func TestToolSchemaFreezesItsListLimit(t *testing.T) {
 	}
 }
 
+// TestToolSchemaDeclaresSession protects the declaration of bash_session: it stands behind that of bash, whose bytes stay the same, so conversations with and without it both run tools. An altered declaration is refused.
+func TestToolSchemaDeclaresSession(t *testing.T) {
+	without, with := ToolSchema(3, false), ToolSchema(3, true)
+	if names := ToolNames(with); !slices.Equal(names, []string{"bash", "bash_session"}) || !strings.HasPrefix(with, strings.TrimSuffix(without, "]")+",") {
+		t.Fatal(with, names)
+	}
+	if err := CheckTools(buildinfo.ToolSchema, with); err != nil {
+		t.Fatal(err)
+	}
+	if CheckTools(buildinfo.ToolSchema, strings.Replace(with, "in order", "at once", 1)) == nil {
+		t.Fatal("an altered declaration was accepted")
+	}
+}
+
 // TestToolSchemaVersion2IsRefused protects against a conversation frozen before the verbatim argument existed being accepted, so a model never sends that argument to a declaration that lacks it, or omits it from one that requires it.
 func TestToolSchemaVersion2IsRefused(t *testing.T) {
-	schema := ToolSchema(8)
+	schema := ToolSchema(8, false)
 	if !strings.Contains(schema, `"verbatim":{"type":["boolean","null"]}`) || !strings.Contains(schema, `"required":["commands","timeout_seconds","verbatim"]`) || !strings.Contains(schema, "verbatim: true returns") {
 		t.Fatal(schema)
 	}
