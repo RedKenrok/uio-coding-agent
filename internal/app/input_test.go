@@ -7,6 +7,7 @@ import (
 	"errors"
 	"hash/crc32"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"os"
@@ -193,6 +194,31 @@ func TestReadPipedTextOversizedAndBounded(t *testing.T) {
 	// A tiny remaining budget where even the omission marker cannot fit must fail cleanly instead of looping.
 	if _, _, err := readPipedText(context.Background(), strings.NewReader(strings.Repeat("z", 8)), []byte(strings.Repeat("z", 12)), 19); err == nil || !strings.Contains(err.Error(), "input exceeds") {
 		t.Fatalf("expected input exceeds for tiny budget, got %v", err)
+	}
+}
+
+// TestReadInputJoinedPictures protects the note about a JPEG with a second picture after it: phones store files like this, but a user who joined two pictures must learn that only the first one is sent.
+func TestReadInputJoinedPictures(t *testing.T) {
+	var picture bytes.Buffer
+	if err := jpeg.Encode(&picture, image.NewGray(image.Rect(0, 0, 8, 8)), nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "photo.jpg")
+	if err := os.WriteFile(path, bytes.Repeat(picture.Bytes(), 2), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stderrFile, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stderrFile.Close() }()
+	options := cli.Options{Prompt: "look", Files: []string{path}, NoStdin: true}
+	attachments, err := readInput(context.Background(), &options, config.Defaults(), output.NewPresentation("plain", os.Stdout, stderrFile, false))
+	if err != nil || len(attachments) != 1 || attachments[0].Media.Bytes != picture.Len() {
+		t.Fatalf("%+v %v", attachments, err)
+	}
+	if text, err := os.ReadFile(stderrFile.Name()); err != nil || !strings.Contains(string(text), "only the first picture is sent") {
+		t.Fatalf("%q %v", text, err)
 	}
 }
 

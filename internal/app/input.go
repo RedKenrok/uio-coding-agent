@@ -318,9 +318,9 @@ func readBounded(reader io.Reader, textAllowance, mediaAllowance int) ([]byte, b
 	return append(head[:count], rest...), media, err
 }
 
-// mediaAttachment checks that data is one whole image or PDF within the per-file limit and returns it as the attachment name. A PDF takes the base name of path, because both providers ask for a file name with a document and the model sees it too.
-func mediaAttachment(name, path string, data []byte) (store.Attachment, error) {
-	item, err := mediafile.Inspect(data)
+// mediaAttachment checks that data is one whole image or PDF within the per-file limit and returns it as the attachment name. It warns when it leaves out what follows a JPEG, because the user may have joined two pictures. A PDF takes the base name of path, because both providers ask for a file name with a document and the model sees it too.
+func mediaAttachment(name, path string, data []byte, presentation *output.Presentation) (store.Attachment, error) {
+	item, extra, err := mediafile.InspectAttachment(data)
 	switch {
 	case len(data) > mediafile.MaxOriginalBytes:
 		return store.Attachment{}, fmt.Errorf("%s is larger than %d MiB, the limit for an image or PDF", name, mediafile.MaxOriginalBytes>>20)
@@ -328,6 +328,9 @@ func mediaAttachment(name, path string, data []byte) (store.Attachment, error) {
 		return store.Attachment{}, fmt.Errorf("%s starts like an image or PDF but is not one whole file: %w", name, err)
 	case err != nil:
 		return store.Attachment{}, fmt.Errorf("%s is %w", name, err)
+	}
+	if extra > 0 {
+		_ = presentation.Line(output.Warning, fmt.Sprintf("uio: %s holds %s after its first picture; only the first picture is sent", name, textutil.Size(int64(extra))))
 	}
 	if item.IsDocument() {
 		item.Name = filepath.Base(path)
@@ -345,6 +348,7 @@ type inputState struct {
 	mediaUsed     int
 	scanRemaining int64
 	attachments   []store.Attachment
+	presentation  *output.Presentation
 }
 
 // readRegular reads one regular file attachment within the remaining text or media budget.
@@ -374,7 +378,7 @@ func (state *inputState) readRegular(reader io.Reader, file fileReference, size 
 	}
 	if file.first == 0 && mediafile.Sniff(data) != "" {
 		state.mediaUsed += len(data)
-		attachment, err := mediaAttachment(name, file.path, data)
+		attachment, err := mediaAttachment(name, file.path, data, state.presentation)
 		if err != nil {
 			return err
 		}
@@ -410,7 +414,7 @@ func readInput(ctx context.Context, options *cli.Options, settings config.Settin
 	if settings.Input.References && !delegatedInputs.active {
 		options.References = true
 	}
-	state := inputState{textLimit: limits.InputBytes, used: len(options.Prompt), scanRemaining: 64 << 20}
+	state := inputState{textLimit: limits.InputBytes, used: len(options.Prompt), scanRemaining: 64 << 20, presentation: presentation}
 	files, err := selectFiles(options, settings.Sandbox.Hidden())
 	if err != nil {
 		return nil, err
@@ -505,7 +509,7 @@ func readStdinAttachment(ctx context.Context, reader io.Reader, textLimit, textU
 		if len(data) > mediaAllowance {
 			return nil, inputTooLarge("stdin", textLimit, mediaAllowance)
 		}
-		attachment, mediaErr := mediaAttachment("stdin", "stdin", data)
+		attachment, mediaErr := mediaAttachment("stdin", "stdin", data, presentation)
 		if mediaErr != nil {
 			return nil, mediaErr
 		}
