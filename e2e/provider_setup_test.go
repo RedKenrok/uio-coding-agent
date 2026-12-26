@@ -1,15 +1,15 @@
-//go:build uio_test
-
 package e2e
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -194,14 +194,11 @@ func TestOIUDiscoveryEndToEnd(t *testing.T) {
 		runErr := command.Run()
 		got := 0
 		if runErr != nil {
-			if exitError, ok := runErr.(*os.PathError); ok {
-				t.Fatal(exitError)
-			}
-			if exitErr, ok := runErr.(interface{ ExitCode() int }); ok {
-				got = exitErr.ExitCode()
-			} else {
+			var exitError *exec.ExitError
+			if !errors.As(runErr, &exitError) {
 				t.Fatal(runErr)
 			}
+			got = exitError.ExitCode()
 		}
 		if got != wantCode {
 			t.Fatalf("%v exit %d want %d:\nstdout: %s\nstderr: %s", args, got, wantCode, stdout.String(), stderr.String())
