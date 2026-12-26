@@ -19,7 +19,7 @@ func TestDocumentedScriptExamples(t *testing.T) {
 	if err := os.WriteFile(filesList, []byte("alpha.go\nbeta.go\ngamma.go\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loopCmd := exec.Command("sh", "-c", `while IFS= read -r file; do "$UIO_BIN" --model fake/echo --new --no-stdin --no-tools -q "Summarise $file"; done < files.txt`)
+	loopCmd := exec.Command("sh", "-c", `while IFS= read -r file; do "$UIO_BIN" --model fake/echo --new --no-stdin --tools=off -q "Summarise $file"; done < files.txt`)
 	loopCmd.Dir = fixture.workingDirectory
 	loopCmd.Env = append(append([]string(nil), baseEnv...), "UIO_BIN="+binary)
 	loopOut, err := loopCmd.CombinedOutput()
@@ -33,7 +33,7 @@ func TestDocumentedScriptExamples(t *testing.T) {
 	}
 
 	// 2. Extract fields from --json (same fields the jq recipe selects).
-	jsonOut, _ := fixture.run(0, "--new", "--no-tools", "--json", "hello")
+	jsonOut, _ := fixture.run(0, "--new", "--tools=off", "--json", "hello")
 	var envelope struct {
 		Status   string `json:"status"`
 		Response string `json:"response"`
@@ -45,7 +45,7 @@ func TestDocumentedScriptExamples(t *testing.T) {
 		t.Fatalf("unexpected --json envelope: %+v (%s)", envelope, jsonOut)
 	}
 	if _, jqErr := exec.LookPath("jq"); jqErr == nil {
-		jqCmd := exec.Command("sh", "-c", `"$UIO_BIN" --model fake/echo --new --no-tools --json "hello" | jq -r '{status, response}'`)
+		jqCmd := exec.Command("sh", "-c", `"$UIO_BIN" --model fake/echo --new --tools=off --json "hello" | jq -r '{status, response}'`)
 		jqCmd.Dir = fixture.workingDirectory
 		jqCmd.Env = append(append([]string(nil), baseEnv...), "UIO_BIN="+binary)
 		jqOut, err := jqCmd.CombinedOutput()
@@ -72,7 +72,7 @@ func TestDocumentedScriptExamples(t *testing.T) {
 
 	// 4. Atomic --output file write.
 	notesPath := filepath.Join(fixture.workingDirectory, "release-notes.md")
-	fixture.run(0, "--new", "--no-tools", "--output", notesPath, "Draft release notes")
+	fixture.run(0, "--new", "--tools=off", "--output", notesPath, "Draft release notes")
 	notesBytes, err := os.ReadFile(notesPath)
 	if err != nil {
 		t.Fatal(err)

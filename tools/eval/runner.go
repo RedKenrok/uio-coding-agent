@@ -313,7 +313,7 @@ func buildPromptArgs(model, conversationID string, extraArgs []string, hasSchema
 	} else {
 		arguments = append(arguments, "--new")
 	}
-	if !slices.Contains(extraArgs, "--no-tools") {
+	if !slices.Contains(extraArgs, "--set=tools.enabled=false") {
 		arguments = append(arguments, "--trust")
 	}
 	if model != "" {

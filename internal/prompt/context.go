@@ -45,9 +45,12 @@ type Sandbox struct {
 	WritePaths     []string
 }
 
+// sandboxOpening starts every sandbox summary, so a text that describes a sandbox can be recognized.
+const sandboxOpening = "Commands run in a sandbox."
+
 // SandboxSummary tells the model the limits that shape how it plans: where commands can write and whether they reach the network. It names the user's extra paths, because a task may depend on them. Everything else, such as the files that commands cannot read, is left out, because the note on a refused command explains it when it matters (see denialNote in internal/tools/bash).
 func SandboxSummary(sandbox Sandbox) string {
-	text := "Commands run in a sandbox. They can write only to the project, $TMPDIR and a private $HOME."
+	text := sandboxOpening + " They can write only to the project, $TMPDIR and a private $HOME."
 	if len(sandbox.ReadPaths) > 0 {
 		text += " Also readable: " + strings.Join(sandbox.ReadPaths, ", ") + "."
 	}

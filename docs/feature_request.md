@@ -35,7 +35,7 @@ Use external Git worktrees and separate conversations today. Consider connecting
 
 ### Read-only review mode
 
-A prompt mode where the agent can read and run commands but cannot change the project. `Policy.ReadOnly()` in `internal/sandbox/sandbox.go` already exists for hooks. Deferred until it is clear that every command path, including subagents, checks and Git, can be held to it. A promise the sandbox cannot keep is worse than `--no-tools`.
+A prompt mode where the agent can read and run commands but cannot change the project. `Policy.ReadOnly()` in `internal/sandbox/sandbox.go` already exists for hooks. Deferred until it is clear that every command path, including subagents, checks and Git, can be held to it. A promise the sandbox cannot keep is worse than `--tools=off`.
 
 ### Sandbox exceptions and a command classifier
 

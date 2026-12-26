@@ -148,7 +148,7 @@ func measureCLI(endpoint, model, out, binary, launcher string) error {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		arguments := []string{"-v", "--json", "--no-tools", "Reply with the single word hello. /no_think"}
+		arguments := []string{"-v", "--json", "--set=tools.enabled=false", "Reply with the single word hello. /no_think"}
 		path := binary
 		if launcher != "" {
 			path = launcher

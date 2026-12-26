@@ -52,7 +52,7 @@ _uio_complete() {
     get|set|unset) if [[ $cmd == settings ]]; then COMPREPLY=($(compgen -W "$(uio __complete settings 2>/dev/null)" -- "$cur")); return; fi ;;
   esac
   if ((COMP_CWORD == 1)); then
-    words='status name clear continue list history last usage search fork retry compact undo diff redo rewind delete restore cleanup trust models settings doctor login logout init apply_patch help --help --version --verbose --quiet --new --name --conversation --trust --no-tools --set --network --edit --edit-file --file --no-stdin --references --model --effort --subagent-model --subagent-effort --schema --max-steps --max-tokens --timeout --wait --output --dry-run --json --json-stream'
+    words='status name clear continue list history last usage search fork retry compact undo diff redo rewind delete restore cleanup trust models settings doctor login logout init apply_patch help --help --version --verbose --quiet --new --name --conversation --trust --tools --set --network --edit --edit-file --file --no-stdin --references --model --effort --subagent-model --subagent-effort --schema --max-steps --max-tokens --timeout --wait --output --dry-run --json --json-stream'
   else
     case "$cmd" in
       status) words='--verbose --quiet --conversation --files --instructions --requests --refresh --json' ;;
@@ -77,7 +77,7 @@ _uio_complete() {
       usage) words='cache --verbose --quiet --by --since --json' ;;
       search) words='--verbose --quiet --conversation --project --commands --after --limit --json' ;;
       fork) words='--verbose --quiet --conversation --at --here --json' ;;
-      retry) words='--verbose --quiet --conversation --repeat --expect --wait --output --trust --no-tools --set --network --max-steps --max-tokens --timeout --json --json-stream' ;;
+      retry) words='--verbose --quiet --conversation --repeat --expect --wait --output --trust --tools --set --network --max-steps --max-tokens --timeout --json --json-stream' ;;
       compact) words='--conversation --json' ;;
       undo) words='-- --verbose --quiet --conversation --run --dry-run --force --json' ;;
       diff) words='-- --verbose --quiet --conversation --run --all --since --until --stat --name-only -z --json' ;;
@@ -94,14 +94,14 @@ _uio_complete() {
       cleanup) words='--verbose --quiet --older-than --dry-run --json' ;;
       trust) words='list remove --verbose --quiet --json' ;;
       models) words='refresh anthropic chatgpt gemini openai openrouter --verbose --quiet --json' ;;
-      settings) words='describe get set add remove unset --verbose --quiet --all --scope --conversation --json --no-tools --set --network --model --effort --subagent-model --subagent-effort --max-steps --max-tokens --timeout' ;;
+      settings) words='describe get set add remove unset --verbose --quiet --all --scope --conversation --json --tools --set --network --model --effort --subagent-model --subagent-effort --max-steps --max-tokens --timeout' ;;
       doctor) words='--json' ;;
       login) words='chatgpt --verbose --quiet --port --no-browser --json' ;;
       logout) words='chatgpt --verbose --quiet --json' ;;
       init) words='zsh bash fish' ;;
       apply_patch) words='' ;;
       help) words='prompt status name clear continue list history last usage search fork retry compact undo diff redo rewind delete restore cleanup trust models settings doctor login logout init apply_patch help version environment exit-codes files providers project permissions json' ;;
-      *) words='--verbose --quiet --new --name --conversation --trust --no-tools --set --network --edit --edit-file --file --no-stdin --references --model --effort --subagent-model --subagent-effort --schema --max-steps --max-tokens --timeout --wait --output --dry-run --json --json-stream' ;;
+      *) words='--verbose --quiet --new --name --conversation --trust --tools --set --network --edit --edit-file --file --no-stdin --references --model --effort --subagent-model --subagent-effort --schema --max-steps --max-tokens --timeout --wait --output --dry-run --json --json-stream' ;;
     esac
   fi
   COMPREPLY=($(compgen -W "$words" -- "$cur"))

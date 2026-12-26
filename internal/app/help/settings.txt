@@ -27,5 +27,6 @@ comma-separated items and maps as name=value pairs, for example:
   uio settings add sandbox.allowed_domains api.example.com
 
 The prompt flags --model, --effort, --subagent-model, --subagent-effort,
---max-steps, --max-tokens, --timeout, --no-tools, --set and --network show the
-settings a prompt with those flags would use.
+--max-steps, --max-tokens, --timeout, --tools, --set and --network show
+the settings a prompt with those flags would use. With -c REF, "conversation
+start" marks a value that a flag of its first prompt chose.

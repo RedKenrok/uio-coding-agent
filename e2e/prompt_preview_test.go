@@ -75,7 +75,7 @@ func TestPromptPreviewDryRun(t *testing.T) {
 	}
 
 	// Run a real prompt with matching flags and verify the model and limits match, then preview again and verify it picks the existing attached conversation and trusted directory.
-	realOut, _ := fixture.run(0, "--trust", "--no-tools", "--max-steps", "9", "--json", "hello real")
+	realOut, _ := fixture.run(0, "--trust", "--tools=off", "--max-steps", "9", "--json", "hello real")
 	var realResult struct {
 		ConversationID string `json:"conversation_id"`
 		Model          string `json:"model"`

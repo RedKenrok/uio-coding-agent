@@ -99,7 +99,10 @@ func handleRetry(invocation *invocation) error {
 		Snapshot:     invocation.snapshot,
 		Started:      invocation.startedAt,
 		Wait:         time.Duration(options.WaitSeconds) * time.Second,
-		Retry:        &usecase.RetryRequest{Repeat: options.Repeat, Expect: options.ExpectRun},
+		Reload: func(conversationID string) (usecase.Reloaded, error) {
+			return reloadStarted(invocation, conversationID)
+		},
+		Retry: &usecase.RetryRequest{Repeat: options.Repeat, Expect: options.ExpectRun},
 	})
 }
 

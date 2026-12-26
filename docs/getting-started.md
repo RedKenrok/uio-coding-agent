@@ -11,10 +11,10 @@ cd /path/to/your/repo
 
 # Option 1: ChatGPT subscription
 uio login chatgpt
-uio --model chatgpt/gpt-6-sol --no-tools "what can you help me do?"
+uio --model chatgpt/gpt-6-sol --tools=off "what can you help me do?"
 
 # Option 2: OpenAI API key (set OPENAI_API_KEY in your shell; uio does not load .env)
-uio --model openai/gpt-6-sol --no-tools "what can you help me do?"
+uio --model openai/gpt-6-sol --tools=off "what can you help me do?"
 ```
 
 To make a model the default for new conversations, run `uio settings set model chatgpt/gpt-6-sol`. See [providers and models](providers-models.md) for Anthropic, Gemini, OpenRouter and local servers.

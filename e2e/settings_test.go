@@ -112,13 +112,13 @@ func TestSettingsOfflinePreviewAndWrites(t *testing.T) {
 func TestPinnedProjectRereadAndAbsence(t *testing.T) {
 	fixture := setup(t)
 	path := projectConfig(t, fixture.workingDirectory, "[limits]\nmax_steps = 12\n[tools]\nexecutable_hints = []\n")
-	fixture.run(0, "--trust", "--no-tools", "first")
+	fixture.run(0, "--trust", "--tools=off", "first")
 	id := fixture.status().ID
 	if err := os.WriteFile(path, []byte("[limits]\nmax_steps = 15\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	// Trust holds for the content the user confirmed, so the edited file needs a new confirmation even without tools.
-	if _, stderr := fixture.run(6, "--no-tools", "unconfirmed"); !strings.Contains(stderr, "changed since it was trusted") {
+	if _, stderr := fixture.run(6, "--tools=off", "unconfirmed"); !strings.Contains(stderr, "changed since it was trusted") {
 		t.Fatal(stderr)
 	}
 	other := filepath.Join(filepath.Dir(fixture.workingDirectory), "other")
@@ -132,21 +132,21 @@ func TestPinnedProjectRereadAndAbsence(t *testing.T) {
 	if result.Selection != "pinned" || result.Project.Path != path || result.Settings[0].Value != float64(15) {
 		t.Fatal(output)
 	}
-	fixture.run(0, "--trust", "--no-tools", "-c", id, "next")
+	fixture.run(0, "--trust", "--tools=off", "-c", id, "next")
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	_, stderr := fixture.run(2, "--no-tools", "-c", id, "missing")
+	_, stderr := fixture.run(2, "--tools=off", "-c", id, "missing")
 	if !strings.Contains(stderr, path) {
 		t.Fatal(stderr)
 	}
 	fixture.run(0, "clear")
-	fixture.run(0, "--trust", "--no-tools", "new conversation")
+	fixture.run(0, "--trust", "--tools=off", "new conversation")
 	if err := os.Remove(filepath.Join(other, ".agents", "uio.toml")); err != nil {
 		t.Fatal(err)
 	}
 	fixture.run(0, "clear")
-	fixture.run(0, "--no-tools", "no project")
+	fixture.run(0, "--tools=off", "no project")
 	id = fixture.status().ID
 	projectConfig(t, other, "[limits]\nmax_steps = 9\n")
 	output, _ = fixture.runReal(0, "settings", "get", "limits.max_steps", "--conversation", id, "--json")
@@ -160,15 +160,15 @@ func TestPinnedProjectRereadAndAbsence(t *testing.T) {
 func TestProjectInputLimitAndHelp(t *testing.T) {
 	fixture := setup(t)
 	fixture.limits = "input_bytes=3"
-	fixture.run(2, "--no-tools", "too long")
+	fixture.run(2, "--tools=off", "too long")
 	projectConfig(t, fixture.workingDirectory, "unknown = true")
-	if _, stderr := fixture.run(0, "--trust", "--no-tools", "x"); !strings.Contains(stderr, "uio.toml: uio ignores unknown setting \"unknown\"") {
+	if _, stderr := fixture.run(0, "--trust", "--tools=off", "x"); !strings.Contains(stderr, "uio.toml: uio ignores unknown setting \"unknown\"") {
 		t.Fatal(stderr)
 	}
 	projectConfig(t, fixture.workingDirectory, "[limits]\nmax_steps = 'many'")
 	fixture.run(0, "--help")
 	fixture.run(0, "--version")
-	_, stderr := fixture.run(2, "--no-tools", "x")
+	_, stderr := fixture.run(2, "--tools=off", "x")
 	if !strings.Contains(stderr, "uio.toml") {
 		t.Fatal(stderr)
 	}
@@ -177,7 +177,7 @@ func TestProjectInputLimitAndHelp(t *testing.T) {
 // TestSettingsAgentScopeAndWriteRefusal protects the settings from a model. A command run by the model can read the effective settings, but changing a setting or inspecting a conversation outside its own tree is refused with exit code 6, and the settings file stays unchanged.
 func TestSettingsAgentScopeAndWriteRefusal(t *testing.T) {
 	fixture := setup(t)
-	fixture.run(0, "--no-tools", "outside")
+	fixture.run(0, "--tools=off", "outside")
 	outside := fixture.status().ID
 	fixture.run(0, "clear")
 	command := fmt.Sprintf("%q settings get model --json; %q settings set output.verbosity '\"quiet\"'; printf 'write=%%s\\n' $?; %q settings --conversation %s --json; printf 'outside=%%s\\n' $?", binary, binary, binary, outside)
@@ -333,7 +333,7 @@ func TestForkRetainsProjectAndCapturedHintSnapshot(t *testing.T) {
 	}
 	requireParentSnapshot(root)
 	requireParentSnapshot(fork)
-	fixture.runReal(0, "--trust", "--no-tools", "fork continuation")
+	fixture.runReal(0, "--trust", "--tools=off", "fork continuation")
 	requireParentSnapshot(fork)
 }
 

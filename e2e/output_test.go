@@ -134,7 +134,7 @@ func TestFooterRedirectedAndASCII(t *testing.T) {
 	} {
 		t.Run(testCase.locale+"/"+testCase.level, func(t *testing.T) {
 			fixture := setup(t)
-			command := fixture.command(append(append([]string{"--no-tools"}, verbosity(testCase.level)...), "hello")...)
+			command := fixture.command(append(append([]string{"--tools=off"}, verbosity(testCase.level)...), "hello")...)
 			command.Env = append(command.Env, "LC_ALL="+testCase.locale)
 			var stderr bytes.Buffer
 			command.Stderr = &stderr
@@ -186,7 +186,7 @@ func TestThemeSettingsLayersAndPinnedSelection(t *testing.T) {
 	fakeProvider := newRecorder(t, "")
 	fakeProvider.configure(fixture, "")
 	pinned := projectConfig(t, fixture.workingDirectory, "[output]\ntheme = 'dark'\n")
-	fixture.runReal(0, "--trust", "--no-tools", "hello")
+	fixture.runReal(0, "--trust", "--tools=off", "hello")
 	id := fixture.status().ID
 	elsewhere := filepath.Join(filepath.Dir(fixture.workingDirectory), "elsewhere")
 	if err := os.Mkdir(elsewhere, 0700); err != nil {
@@ -224,11 +224,11 @@ func TestMarkdownDeltaBoundariesAndJSON(t *testing.T) {
 					}
 				}
 				fakeProvider.configure(fixture, "")
-				got := runTerminal(t, themed(fixture, fixture.real("--no-tools", "hello"), "dark"), 0)
+				got := runTerminal(t, themed(fixture, fixture.real("--tools=off", "hello"), "dark"), 0)
 				if strings.Count(got, "Unicode 界") != 1 || !strings.Contains(got, "# Unicode 界") || strings.Contains(got, "```go") || !strings.Contains(got, "\n  code\n") {
 					t.Fatal(got)
 				}
-				output, stderr := fixture.runReal(0, "--no-tools", "--json", "hello")
+				output, stderr := fixture.runReal(0, "--tools=off", "--json", "hello")
 				var envelope map[string]any
 				if err := json.Unmarshal([]byte(output), &envelope); err != nil {
 					t.Fatal(err)
@@ -252,7 +252,7 @@ func TestStyledInterruptedTurnIsNotAnAnswer(t *testing.T) {
 		fakeProvider.deltaSent = make(chan struct{})
 		fakeProvider.complete = make(chan struct{})
 		fakeProvider.mutex.Unlock()
-		command := themed(fixture, fixture.real("--no-tools", "check"), "dark")
+		command := themed(fixture, fixture.real("--tools=off", "check"), "dark")
 		command.Env = append(command.Env, "TERM=xterm-256color", "NO_COLOR=")
 		terminal, err := pty.StartWithSize(command, &pty.Winsize{Cols: 100, Rows: 30})
 		if err != nil {
@@ -467,7 +467,7 @@ func TestTerminalThemeFallbacks(t *testing.T) {
 			fakeProvider := newRecorder(t, "")
 			fakeProvider.answer = "# **Answer**"
 			fakeProvider.configure(fixture, "")
-			got := runTerminalEnvironment(t, themed(fixture, fixture.real("--no-tools", "-q", "check"), "dark"), 0, testCase.environment...)
+			got := runTerminalEnvironment(t, themed(fixture, fixture.real("--tools=off", "-q", "check"), "dark"), 0, testCase.environment...)
 			if strings.Contains(got, "**Answer**") != testCase.literal || strings.Contains(got, "\x1b[") != testCase.color {
 				t.Fatal(got)
 			}
@@ -502,7 +502,7 @@ func TestCompactFailureClearsBeforeSummaryAndDiagnostic(t *testing.T) {
 				fakeProvider.complete = make(chan struct{})
 			}
 			fakeProvider.mutex.Unlock()
-			arguments := append([]string{"--no-tools"}, testCase.extra...)
+			arguments := append([]string{"--tools=off"}, testCase.extra...)
 			arguments = append(arguments, "check")
 			got := runTerminal(t, themed(fixture, fixture.real(arguments...), "dark"), testCase.code)
 			summary := testCase.outcome + " "
@@ -530,7 +530,7 @@ func TestThemeErrorsAndBrokenConfigHelp(t *testing.T) {
 	if !strings.Contains(got, "settings [describe | get | set | unset]") || strings.Contains(got, "--theme") || strings.Contains(got, "\x1b") {
 		t.Fatal(got)
 	}
-	got = runTerminal(t, fixture.real("--no-tools", "check"), 2)
+	got = runTerminal(t, fixture.real("--tools=off", "check"), 2)
 	if !strings.Contains(got, "output.theme") || strings.Contains(got, "\x1b") || strings.Contains(got, "steps;") {
 		t.Fatal(got)
 	}
@@ -539,11 +539,11 @@ func TestThemeErrorsAndBrokenConfigHelp(t *testing.T) {
 // TestTerminalAndPipeHygiene protects output safety. Escape sequences that a model sends are removed on a terminal, binary output is refused without contacting the provider, and a pipe receives the text unfiltered.
 func TestTerminalAndPipeHygiene(t *testing.T) {
 	fixture := setup(t)
-	output, _ := fixture.run(0, "--no-tools", "fake:escapes")
+	output, _ := fixture.run(0, "--tools=off", "fake:escapes")
 	if !strings.Contains(output, "\x1b]0;") {
 		t.Fatal("pipe unexpectedly filtered", output)
 	}
-	command := fixture.command("--no-tools", "fake:escapes")
+	command := fixture.command("--tools=off", "fake:escapes")
 	// uio styles its own terminal output; NO_COLOR removes that styling so any remaining escape byte must have come from the model.
 	command.Env = append(command.Env, "NO_COLOR=1")
 	terminal, err := pty.Start(command)
@@ -573,7 +573,7 @@ func TestTerminalAndPipeHygiene(t *testing.T) {
 	if count != 2 {
 		t.Fatal("binary contacted provider", count)
 	}
-	command = fixture.command("--trust", "fake:tools")
+	command = fixture.command("--trust", "--tools=on", "fake:tools")
 	command.Env = append(command.Env, "UIO_TEST_TOOL_TEXT=1")
 	if err = command.Run(); err != nil {
 		t.Fatal(err)

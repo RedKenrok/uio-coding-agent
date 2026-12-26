@@ -90,9 +90,11 @@ func prepareTurn(ctx context.Context, dependencies Dependencies, request PromptR
 		local.Captured = request.Snapshot.Captured
 	}
 	local.Effective, local.Origins = catalog.RuntimeSnapshot(catalog.Model)
-	local.SandboxBeforeFlags = catalog.SandboxBeforeFlags()
 	local.RootRunID = prepared.admission.RootRunID
 	currentTurn := turn{prepared: prepared, catalog: catalog, message: store.Message{LocalSettings: local, Instruction: request.Text, Text: request.Text, Attachments: request.Attachments, Cwd: currentDirectory}}
+	if err = currentTurn.keepChoices(request, parent != nil); err != nil {
+		return turn{}, exitcode.With(core.ExitUsage, err)
+	}
 	if len(request.Attachments) > 0 {
 		contents := make([]string, 0, len(request.Attachments))
 		for _, attachment := range request.Attachments {
@@ -144,7 +146,7 @@ func prepareTurn(ctx context.Context, dependencies Dependencies, request PromptR
 	if notice, err := dependencies.Store.Notice(ctx); err != nil {
 		return turn{}, exitcode.With(core.ExitFailure, err)
 	} else if notice {
-		_ = dependencies.Presentation.Line(output.Warning, "uio: The shell sandbox is off, so Bash runs with your permissions, including files and network. Use --no-tools to disable execution.")
+		_ = dependencies.Presentation.Line(output.Warning, "uio: The shell sandbox is off, so Bash runs with your permissions, including files and network. Use --tools=off to disable execution.")
 	}
 	return currentTurn, nil
 }
@@ -181,6 +183,22 @@ func (currentTurn *turn) discover(ctx context.Context, dependencies Dependencies
 	return nil
 }
 
+// keepChoices records what the later prompts of the conversation take over. The flags of the first stored prompt become its start values. Every later prompt repeats those, whatever its own flags are, and a retry never sets any. A subagent starts no subagents, so it keeps no choice for them.
+func (currentTurn *turn) keepChoices(request PromptRequest, subagent bool) error {
+	carried, local := currentTurn.prepared.carried, currentTurn.message.LocalSettings
+	local.Start = carried.Start
+	if !carried.Started && request.Retry == nil {
+		var err error
+		if local.Start, currentTurn.secretFlags, err = request.Overrides.StartValues(); err != nil {
+			return err
+		}
+	}
+	if !subagent {
+		local.Subagents = keptSubagents(carried.Subagents, request.Overrides)
+	}
+	return nil
+}
+
 // discoverPinned checks that a fork moved with --here still points to an existing folder matching any implicit invocation, then discovers instructions, skills and trust in that folder for the first prompt of the fork.
 func (currentTurn *turn) discoverPinned(ctx context.Context, dependencies Dependencies, request PromptRequest, currentDirectory string) error {
 	workingDirectory := request.Conversation.WorkDir
@@ -198,7 +216,7 @@ func (currentTurn *turn) discoverPinned(ctx context.Context, dependencies Depend
 	return currentTurn.discover(ctx, dependencies, request.Trust)
 }
 
-// discoverGrantedTools discovers skills and executable hints when a conversation that started with --no-tools enables tools for the first time, keeping the original captured instruction files intact so the cached prompt prefix stays unchanged.
+// discoverGrantedTools discovers skills and executable hints when a conversation that started with --tools=off enables tools for the first time, keeping the original captured instruction files intact so the cached prompt prefix stays unchanged.
 func (currentTurn *turn) discoverGrantedTools(ctx context.Context, dependencies Dependencies, request PromptRequest) error {
 	hadTools, err := dependencies.Store.HadTools(ctx, request.Conversation.ID)
 	if err != nil {
@@ -303,7 +321,7 @@ func (currentTurn *turn) requestSkill(ctx context.Context, dependencies Dependen
 		return nil
 	}
 	if !currentTurn.catalog.Tools.Enabled {
-		return exitcode.With(core.ExitUsage, errors.New("explicit skills require tools; remove --no-tools or enable tools in config"))
+		return exitcode.With(core.ExitUsage, errors.New("explicit skills require tools; add --tools, or enable tools in the settings"))
 	}
 	skillCatalog := currentTurn.message.Skills
 	if currentTurn.discovered() == nil {

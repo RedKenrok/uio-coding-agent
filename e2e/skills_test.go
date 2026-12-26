@@ -120,7 +120,7 @@ func TestSkillWarningsAndDisabledTools(t *testing.T) {
 		t.Fatal("verbose diagnostic in ordinary output", stderr)
 	}
 	fixture.run(0, "clear")
-	_, stderr = fixture.run(0, "-v", "--no-tools", "disabled")
+	_, stderr = fixture.run(0, "-v", "--tools=off", "disabled")
 	_, message := firstSkillMessage(fixture, fixture.status().ID)
 	if strings.Contains(message.Text, "If relevant read the file") || strings.Contains(stderr, "skill") {
 		t.Fatal("disabled discovery", message.Text, stderr)
@@ -221,7 +221,7 @@ func TestManualSkillInvocationAndFrozenCatalog(t *testing.T) {
 		t.Fatal("invocation changed the first message")
 	}
 	fixture.run(2, "/skill:quoted new skill")
-	fixture.run(2, "--no-tools", "/skill:manual check it")
+	fixture.run(2, "--tools=off", "/skill:manual check it")
 	fixture.run(0, "fork", "manual-fork")
 	fixture.runReal(0, "--trust", "/skill:manual on the fork")
 	inherited, _ := firstSkillMessage(fixture, fixture.status().ID)
@@ -241,13 +241,13 @@ func TestManualSkillInvocationAndFrozenCatalog(t *testing.T) {
 func TestManualSkillsWithDisabledDiscovery(t *testing.T) {
 	fixture := setup(t)
 	installSkill(t, fixture.workingDirectory, "manual", "manual")
-	fixture.run(2, "--no-tools", "/skill:manual first")
-	fixture.run(0, "--no-tools", "first without tools")
+	fixture.run(2, "--tools=off", "/skill:manual first")
+	fixture.run(0, "--tools=off", "first without tools")
 	_, message := firstSkillMessage(fixture, fixture.status().ID)
 	if len(message.Skills) != 0 {
 		t.Fatal(message)
 	}
-	fixture.run(0, "--trust", "/skill:manual later with tools")
+	fixture.run(0, "--trust", "--tools=on", "/skill:manual later with tools")
 	latest := latestMessage(fixture)
 	if !strings.Contains(latest.Text, "Explicitly requested skill: manual") {
 		t.Fatal(latest.Text)

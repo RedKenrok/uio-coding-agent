@@ -75,6 +75,18 @@ type Compactor struct {
 	focus string
 	// session describes the state that the commands of the run keep outside the history, or is nil when there is none.
 	session func() string
+	// access describes the tool access and sandbox where they differ from the frozen texts, or is nil when nothing does.
+	access func(State) (string, error)
+}
+
+// State is what the model was told about its tool access and sandbox at the start, and what is in force now.
+type State struct {
+	// Frozen is the system prompt with the opening notes of the first message, which stay in the requests after a compaction.
+	Frozen string
+	// Latest is the latest user message, which records the access that is in force.
+	Latest store.Message
+	// Notes are the notes in front of the request of the latest message. The compacted start repeats that message, so they still reach the model.
+	Notes string
 }
 
 // SetFocus attaches an optional user focus note to the summary request built by this compactor.
@@ -85,6 +97,11 @@ func (compactor *Compactor) SetFocus(focus string) {
 // SetSession attaches the description of the state that the run's commands keep between calls. The summary may leave it out, and an encrypted checkpoint cannot be checked for it, so every compacted start repeats it.
 func (compactor *Compactor) SetSession(session func() string) {
 	compactor.session = session
+}
+
+// SetAccess attaches the description of the current tool access and sandbox. The notice of a change is part of an earlier message, which the summary replaces, while the system prompt still describes the state at the start.
+func (compactor *Compactor) SetAccess(access func(State) (string, error)) {
+	compactor.access = access
 }
 
 // NewCompactor returns the compactor for a run, whose requests render with the run's protocol and must fit window tokens, estimated with the density of the model's tokenizer.
@@ -361,7 +378,7 @@ type compactedStart struct {
 	checkpointEstimate int64
 }
 
-// start renders the compacted start: the conversation's project context, the header, the summary, the state of the run's session, the latest user message and the latest steps. Earlier user messages are left to the summary, because they often carry attachments and instructions that no longer apply, and repeating them would cost input on every later request. The project context is the same bytes that open every first message in the directory, so the provider can read it from its prompt cache. When the result exceeds half the window, the kept steps shrink, and when it still does not fit, the compaction fails; with a checkpoint it fails as an invalid summary, so the loop retries with uio's own summary. rendered is the summary, or empty for an encrypted checkpoint, and checkpoint is the provider's compaction or nil.
+// start renders the compacted start: the conversation's project context, the header, the summary, changed access, the state of the run's session, the latest user message and the latest steps. Earlier user messages are left to the summary, because they often carry attachments and instructions that no longer apply, and repeating them would cost input on every later request. The project context is the same bytes that open every first message in the directory, so the provider can read it from its prompt cache. When the result exceeds half the window, the kept steps shrink, and when it still does not fit, the compaction fails; with a checkpoint it fails as an invalid summary, so the loop retries with uio's own summary. rendered is the summary, or empty for an encrypted checkpoint, and checkpoint is the provider's compaction or nil.
 func (compactor *Compactor) start(rendered string, checkpoint json.RawMessage) (compactedStart, error) {
 	users := compactor.history.Users
 	if len(users) == 0 {
@@ -409,8 +426,19 @@ func (compactor *Compactor) start(rendered string, checkpoint json.RawMessage) (
 			session = "\n---\n" + note
 		}
 	}
+	access := ""
+	if compactor.access != nil {
+		_, notes := openingContext(latest)
+		note, err := compactor.access(State{Frozen: compactor.history.System + "\n" + opening, Latest: latest, Notes: notes})
+		if err != nil {
+			return compactedStart{}, err
+		}
+		if note != "" {
+			access = "\n---\n" + note + "\n"
+		}
+	}
 	for {
-		closing := session + latestMessage(latestKey, latestText)
+		closing := access + session + latestMessage(latestKey, latestText)
 		if len(tail) > 0 {
 			closing += "\n---\nThe latest steps of the task follow verbatim.\n"
 		}

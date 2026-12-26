@@ -12,8 +12,8 @@ cd "$uio_tmp"
 "$uio_binary" --version --verbose
 "$uio_binary" --help > help.txt
 "$uio_binary" settings set model fake/echo > /dev/null
-"$uio_binary" --no-tools hello > first.txt
-"$uio_binary" --no-tools 'what did I say?' > second.txt
+"$uio_binary" --tools=off hello > first.txt
+"$uio_binary" --tools=off 'what did I say?' > second.txt
 rg_check=hello
 case $(cat second.txt) in *"$rg_check"*) ;; *) exit 1 ;; esac
 "$uio_binary" name smoke

@@ -3,7 +3,6 @@ package e2e
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,16 +19,16 @@ func TestProjectListings(t *testing.T) {
 	gitProject(t, fixture, map[string]string{"src/example": "hello"})
 	linked := filepath.Join(root, "linked")
 	gitCommand(t, fixture, "worktree", "add", "--detach", linked)
-	fixture.run(0, "--no-tools", "investigate main")
+	fixture.run(0, "--tools=off", "investigate main")
 	fixture.run(0, "name", "main-project")
 	fixture.workingDirectory = linked
-	fixture.run(0, "--name", "linked-project", "--no-tools", "investigate linked")
+	fixture.run(0, "--name", "linked-project", "--tools=off", "investigate linked")
 	fixture.workingDirectory = filepath.Join(root, "nested")
 	if err := os.Mkdir(fixture.workingDirectory, 0700); err != nil {
 		t.Fatal(err)
 	}
 	gitCommand(t, fixture, "init", "-q")
-	fixture.run(0, "--name", "nested-project", "--no-tools", "investigate nested")
+	fixture.run(0, "--name", "nested-project", "--tools=off", "investigate nested")
 	if _, refusal := fixture.run(2, "--trust", "still in main"); !strings.Contains(refusal, "this conversation works in "+root+", and you are in "+fixture.workingDirectory) {
 		t.Fatal("entering a nested project must be refused:", refusal)
 	}
@@ -76,7 +75,7 @@ func TestProjectOutsideGit(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.workingDirectory = folder
-	fixture.run(0, "--no-tools", "old prompt")
+	fixture.run(0, "--tools=off", "old prompt")
 	fixture.workingDirectory = root
 	if err := os.Remove(folder); err != nil {
 		t.Fatal(err)
@@ -116,7 +115,7 @@ func TestProjectMismatch(t *testing.T) {
 	}
 	for _, directory := range []struct{ path, boundary string }{{filepath.Join(other, "lib"), other}, {linked, linked}} {
 		fixture.workingDirectory = directory.path
-		for _, arguments := range [][]string{{}, {"--no-tools"}, {"-q"}, {"--json"}, {"--json-stream"}} {
+		for _, arguments := range [][]string{{}, {"--tools=off"}, {"-q"}, {"--json"}, {"--json-stream"}} {
 			output, diagnostic := fixture.run(2, append(arguments, "again")...)
 			wantsJSON := len(arguments) == 1 && (arguments[0] == "--json" || arguments[0] == "--json-stream")
 			if (output != "") != wantsJSON || !strings.Contains(diagnostic, "conversation.project_mismatch") || !strings.Contains(diagnostic, pinned) || !strings.Contains(diagnostic, directory.boundary) {
@@ -179,8 +178,8 @@ func TestExplicitShellKeyKeepsConversation(t *testing.T) {
 	}
 }
 
-// TestFirstMessageFlagsAreNotPinned protects one-run flags: --network and --set sandbox.* on the first message count for that run only. The next prompt, a retry and uio settings use the values from before the flags, and the model hears that its network changed.
-func TestFirstMessageFlagsAreNotPinned(t *testing.T) {
+// TestFirstMessageFlagsAreKept protects flags on the first message: --network and --set sandbox.* stay for the next prompt and for a retry, and status names them.
+func TestFirstMessageFlagsAreKept(t *testing.T) {
 	for _, flags := range [][]string{{"--network"}, {"--network=on"}, {"--set", "sandbox.network=proxy"}, {"--set", "sandbox.enabled=false"}} {
 		t.Run(strings.Join(flags, " "), func(t *testing.T) {
 			fixture := setup(t)
@@ -201,94 +200,20 @@ func TestFirstMessageFlagsAreNotPinned(t *testing.T) {
 				}
 				return stored.Effective["sandbox.enabled"].(bool), stored.Effective["sandbox.network"].(string)
 			}
-			if enabled, network := effective(); enabled && network == "off" {
+			startEnabled, startNetwork := effective()
+			if startEnabled && startNetwork == "off" {
 				t.Fatal("the flag had no effect on its own run")
 			}
 			for _, arguments := range [][]string{{"second"}, {"retry", "--repeat"}} {
 				fixture.runReal(0, arguments...)
-				if enabled, network := effective(); !enabled || network != "off" {
-					t.Fatalf("%v kept the flag of the first message: enabled %v, network %s", arguments, enabled, network)
+				if enabled, network := effective(); enabled != startEnabled || network != startNetwork {
+					t.Fatalf("%v lost the flag of the first message: enabled %v, network %s", arguments, enabled, network)
 				}
 			}
-			if status, _ := fixture.runReal(0, "status"); strings.Contains(status, "Sandbox pinned") {
+			if status, _ := fixture.runReal(0, "status"); !strings.Contains(status, "\nStarted with: "+strings.Join(flags, " ")+"\n") {
 				t.Fatal(status)
 			}
 		})
-	}
-}
-
-// TestPinnedSandboxWritePathsIgnoredAfterFirstMessage verifies that a continued conversation keeps the sandbox.* settings of its first message even when .agents/uio.toml changes later, reports the pinned difference in settings and status, and blocks writes to newly added write_paths.
-func TestPinnedSandboxWritePathsIgnoredAfterFirstMessage(t *testing.T) {
-	fixture := setup(t)
-	extra := filepath.Join(filepath.Dir(fixture.workingDirectory), "extra-outside")
-	if err := os.MkdirAll(extra, 0700); err != nil {
-		t.Fatal(err)
-	}
-	targetFile := filepath.Join(extra, "blocked.txt")
-	projectConfig(t, fixture.workingDirectory, "[sandbox]\nenabled = true\n")
-	server := newChatServer(t, func(count int, _, _ string) chatReply {
-		if count == 2 {
-			return chatReply{commands: []string{fmt.Sprintf("printf written > %q", targetFile)}}
-		}
-		return chatReply{text: "ok"}
-	})
-	server.configure(fixture, "")
-	fixture.runReal(0, "--trust", "first")
-	conversation := fixture.status()
-
-	// Add write_paths to the project settings file after the first message.
-	projectConfig(t, fixture.workingDirectory, fmt.Sprintf("[sandbox]\nenabled = true\nwrite_paths = [%q]\n", extra))
-
-	// Both uio settings and uio status report sandbox.write_paths as pinned and differing from the file.
-	settingsJSON, _ := fixture.runReal(0, "settings", "-c", conversation.ID, "--json")
-	var settingsView struct {
-		PinnedSandboxDifferences []string `json:"pinned_sandbox_differences"`
-		Settings                 []struct {
-			Key       string `json:"key"`
-			Effective any    `json:"effective"`
-			Source    struct {
-				Kind string `json:"kind"`
-			} `json:"source"`
-		} `json:"settings"`
-	}
-	if err := json.Unmarshal([]byte(settingsJSON), &settingsView); err != nil {
-		t.Fatal(err, settingsJSON)
-	}
-	if len(settingsView.PinnedSandboxDifferences) != 1 || settingsView.PinnedSandboxDifferences[0] != "sandbox.write_paths" {
-		t.Fatalf("expected pinned_sandbox_differences=[sandbox.write_paths], got %v", settingsView.PinnedSandboxDifferences)
-	}
-	foundPinned := false
-	for _, entry := range settingsView.Settings {
-		if entry.Key == "sandbox.write_paths" {
-			foundPinned = entry.Source.Kind == "pinned"
-			if entry.Effective != nil {
-				if items, ok := entry.Effective.([]any); !ok || len(items) != 0 {
-					t.Fatalf("expected pinned sandbox.write_paths to stay empty, got %#v", entry.Effective)
-				}
-			}
-		}
-	}
-	if !foundPinned {
-		t.Fatalf("expected sandbox.write_paths source.kind=pinned in %s", settingsJSON)
-	}
-	settingsText, _ := fixture.runReal(0, "settings", "-c", conversation.ID)
-	if !strings.Contains(settingsText, "Sandbox pinned: sandbox.write_paths") || !strings.Contains(settingsText, "(pinned)") {
-		t.Fatalf("expected text settings output to report pinned sandbox, got:\n%s", settingsText)
-	}
-
-	statusJSON, _ := fixture.runReal(0, "status", "-c", conversation.ID, "--json")
-	if !strings.Contains(statusJSON, `"pinned_sandbox_differences":["sandbox.write_paths"]`) {
-		t.Fatalf("expected status JSON to include pinned_sandbox_differences, got %s", statusJSON)
-	}
-	statusText, _ := fixture.runReal(0, "status", "-c", conversation.ID)
-	if !strings.Contains(statusText, "Sandbox pinned: sandbox.write_paths") {
-		t.Fatalf("expected status text to report pinned sandbox, got:\n%s", statusText)
-	}
-
-	// Commands in this conversation still cannot write to the newly added write_paths folder.
-	fixture.runReal(0, "--trust", "try writing outside")
-	if _, err := os.Stat(targetFile); err == nil {
-		t.Fatalf("command wrote %s even though sandbox.write_paths was pinned empty by the first message", targetFile)
 	}
 }
 

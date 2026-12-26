@@ -333,7 +333,7 @@ The stream parsers in `internal/provider/openaichat` and `internal/provider/anth
 
 ## Lazy run work and large Git repository snapshots
 
-A run starts `fileTracker` (`internal/usecase/files.go`), the hidden-path walk (`sandbox.Build`) and the secrets scan (`newTool`) only when it launches its first command. `sync.Once` keeps that work ahead of every command. So in this repository an answer-only prompt with tools on takes about 26 ms on an Apple M1 with a warm cache, close to the 24 ms of `--no-tools`. Doing the work at the start of every run would take about 200 ms.
+A run starts `fileTracker` (`internal/usecase/files.go`), the hidden-path walk (`sandbox.Build`) and the secrets scan (`newTool`) only when it launches its first command. `sync.Once` keeps that work ahead of every command. So in this repository an answer-only prompt with tools on takes about 26 ms on an Apple M1 with a warm cache, close to the 24 ms of `--tools=off`. Doing the work at the start of every run would take about 200 ms.
 
 To pick a Git snapshot limit, a 150,000-file Git repository (150 directories of 1,000 files on APFS) was measured with `snapshot.Open` and `snapshot.Take`:
 

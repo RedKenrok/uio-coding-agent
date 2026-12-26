@@ -1,6 +1,6 @@
 # Privacy and data
 
-**A prompt can send project information to your model provider even with `--no-tools`.** This flag prevents command execution. It still allows uio to send the prompt, attachments and conversation context.
+**A prompt can send project information to your model provider even with `--tools=off`.** This flag prevents command execution. It still allows uio to send the prompt, attachments and conversation context.
 
 Review pasted text before using [`--references`](input-output.md#file-references-and-line-ranges). A reference such as `@notes:3-5` sends the filename and selected lines to the provider and saves them in the conversation. A bare `@notes` sends the whole file. Inline references respect hidden file rules and the project boundary, including through symbolic links. The project starts at the nearest enclosing Git root or the invoking directory outside Git. Explicit `-f` attachments can include external and hidden files. uio warns about hidden files.
 

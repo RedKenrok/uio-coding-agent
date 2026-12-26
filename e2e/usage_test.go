@@ -58,13 +58,13 @@ func TestExplicitUnmeteredProfileAndBudgetRefusal(t *testing.T) {
 // The fake provider reports scripted cache counters for "fake:cache INPUT READ" and none otherwise, so each run below lands on a known cache miss reason.
 func TestCacheMissReasons(t *testing.T) {
 	fixture := setup(t)
-	fixture.run(0, "--no-tools", "fake:cache 2000 0")
-	fixture.run(0, "--no-tools", "fake:cache 2600 2000")
-	fixture.run(0, "--no-tools", "fake:cache 3000 0")
+	fixture.run(0, "--tools=off", "fake:cache 2000 0")
+	fixture.run(0, "--tools=off", "fake:cache 2600 2000")
+	fixture.run(0, "--tools=off", "fake:cache 3000 0")
 	fixture.run(0, "--trust", "fake:cache 3200 0")
-	fixture.run(0, "--name", "small", "--no-tools", "fake:cache 500 0")
-	fixture.run(0, "--name", "small", "--no-tools", "fake:cache 900 0")
-	fixture.run(0, "--name", "small", "--no-tools", "hello")
+	fixture.run(0, "--name", "small", "--tools=off", "fake:cache 500 0")
+	fixture.run(0, "--name", "small", "--tools=off", "fake:cache 900 0")
+	fixture.run(0, "--name", "small", "--tools=off", "hello")
 	type row struct {
 		Reason *string `json:"cache_miss_reason"`
 		Cause  *string `json:"rebuild_cause"`
@@ -137,7 +137,7 @@ func TestReportedCostReplacesTheEstimate(t *testing.T) {
 	server := newChatServer(t, func(int, string, string) chatReply { return chatReply{text: "done", cost: 0.0042} })
 	server.configure(fixture, "[models.\"local/parent\"]\ncontext_window = 100000\nmax_output_tokens = 1000\ninput_price = 100\noutput_price = 100\nlong_context_threshold = 10\n")
 	// The request has more than 10 input tokens, so the run warns about the long-context price.
-	if _, stderr := fixture.runReal(0, "--trust", "--no-tools", "task"); !strings.Contains(stderr, "long-context price") {
+	if _, stderr := fixture.runReal(0, "--trust", "--tools=off", "task"); !strings.Contains(stderr, "long-context price") {
 		t.Fatal(stderr)
 	}
 	output, _ := fixture.run(0, "usage", "--json")
@@ -153,9 +153,9 @@ func TestReportedCostReplacesTheEstimate(t *testing.T) {
 // TestUsagePeriods protects the use over time: the standard periods count today's requests, --by lists them per day and model, a purged conversation leaves its requests behind with their project, and invalid options exit 2.
 func TestUsagePeriods(t *testing.T) {
 	fixture := setup(t)
-	fixture.run(0, "--name", "kept", "--no-tools", "fake:cache 2000 0")
-	fixture.run(0, "--name", "kept", "--no-tools", "fake:cache 2600 2000")
-	fixture.run(0, "--name", "gone", "--no-tools", "fake:cache 1000 0")
+	fixture.run(0, "--name", "kept", "--tools=off", "fake:cache 2000 0")
+	fixture.run(0, "--name", "kept", "--tools=off", "fake:cache 2600 2000")
+	fixture.run(0, "--name", "gone", "--tools=off", "fake:cache 1000 0")
 	read := func(arguments ...string) periodUsage {
 		t.Helper()
 		output, _ := fixture.run(0, append([]string{"usage", "--json"}, arguments...)...)

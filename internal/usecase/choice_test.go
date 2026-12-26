@@ -27,10 +27,33 @@ func TestChildChoiceDefaultsOverridesAndStickyFields(t *testing.T) {
 			loaded.Model = "unrelated/environment"
 			loaded.Effort = "invalid"
 			parent := &store.Parent{Run: "root", Model: "openai/gpt-6.1-sol", Effort: "low"}
-			PrimaryChoice(&loaded, testCase.overrides, testCase.savedModel, testCase.savedEffort, "child", parent)
+			PrimaryChoice(&loaded, testCase.overrides, testCase.savedModel, testCase.savedEffort, nil, "child", parent)
 			if loaded.Model != testCase.model || loaded.Effort != testCase.effort || loaded.Origins["model"].Kind != testCase.modelOrigin || loaded.Origins["effort"].Kind != testCase.effortOrigin {
 				t.Fatalf("wrong choice: %s %s %v", loaded.Model, loaded.Effort, loaded.Origins)
 			}
 		})
+	}
+}
+
+// TestRootRestrictionsHoldStartValues protects that the limits of a root run win over what a subagent started with: no tools stay off although --tools started it, and a lower step limit applies. The verbosity it started with counts as chosen, while one from a settings file does not.
+func TestRootRestrictionsHoldStartValues(t *testing.T) {
+	steps, tools := 30, true
+	start, _, err := config.Overrides{Tools: &tools, MaxSteps: &steps, Verbosity: "verbose"}.StartValues()
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := config.Loaded{Settings: config.Defaults()}
+	if err = loaded.ResolveSettings(start, config.Overrides{}); err != nil {
+		t.Fatal(err)
+	}
+	RootRestrictions(&loaded, &store.Parent{Run: "root", MaxSteps: 10, Budget: 1000})
+	if loaded.Tools.Enabled || loaded.Limits.MaxSteps != 10 || loaded.Limits.TokenBudget != 1000 || loaded.Output.Verbosity != "verbose" || loaded.Origins["tools.enabled"].Kind != "root_run" {
+		t.Fatalf("%+v %+v %+v", loaded.Tools, loaded.Limits, loaded.Output)
+	}
+	loaded = config.Loaded{Settings: config.Defaults()}
+	loaded.Output.Verbosity = "verbose"
+	RootRestrictions(&loaded, &store.Parent{Run: "root", Tools: true})
+	if loaded.Output.Verbosity != "quiet" {
+		t.Fatal(loaded.Output.Verbosity)
 	}
 }

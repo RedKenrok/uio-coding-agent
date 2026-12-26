@@ -53,12 +53,12 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	if !pending {
 		t.Fatal("prompt selected before admission")
 	}
-	fixture.run(2, "--no-tools", "/skill:missing explain")
+	fixture.run(2, "--tools=off", "/skill:missing explain")
 	_, _, pending = frozenPrompt(fixture)
 	if !pending {
 		t.Fatal("rejected prompt selected a variant")
 	}
-	fixture.run(0, "--no-tools", "first")
+	fixture.run(0, "--tools=off", "first")
 	system, hash, pending := frozenPrompt(fixture)
 	if pending || strings.Contains(system, "coding agent") {
 		t.Fatal(system, pending)
@@ -75,11 +75,11 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	if first.Text != "User request\nfirst" || first.Context.Tools {
 		t.Fatal(first)
 	}
-	fixture.run(6, "enable without trust")
+	fixture.run(6, "--tools=on", "enable without trust")
 	if message := latestMessage(fixture); message.Instruction != "first" || message.Context.Tools {
 		t.Fatal("rejected tool enablement changed baseline", message)
 	}
-	fixture.run(0, "--trust", "enabled")
+	fixture.run(0, "--trust", "--tools=on", "enabled")
 	enabled := latestMessage(fixture)
 	for _, required := range []string{prompt.GrantedNotice, bashRules, " in " + fixture.workingDirectory + ". ", "Non-exhaustive list of available Bash commands:", prompt.ShellEditGuidance, "Delegate with uio, "} {
 		if strings.Count(enabled.Text, required) != 1 {
@@ -90,15 +90,15 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	if currentSystem != system || currentHash != hash || pending {
 		t.Fatal("tool toggle changed frozen prompt")
 	}
-	fixture.run(0, "enabled again")
+	fixture.run(0, "--tools=on", "enabled again")
 	if message := latestMessage(fixture); message.Text != "User request\nenabled again" {
 		t.Fatal("unchanged turn repeated context", message.Text)
 	}
-	fixture.run(0, "--no-tools", "disabled")
+	fixture.run(0, "--tools=off", "disabled")
 	if message := latestMessage(fixture); message.Text != "Context changes\n"+prompt.RevokedNotice+"\n---\nUser request\ndisabled" {
 		t.Fatal(message.Text)
 	}
-	fixture.run(0, "--trust", "enabled once more")
+	fixture.run(0, "--trust", "--tools=on", "enabled once more")
 	if message := latestMessage(fixture); !strings.HasPrefix(message.Text, "Context changes\n"+prompt.GrantedNotice+" ") || strings.Contains(message.Text, bashRules) {
 		t.Fatal(message.Text)
 	}
@@ -200,7 +200,7 @@ func TestEmptyForkSelectsPromptAtFirstAdmission(t *testing.T) {
 	if !pending || fixture.status().WorkDir != "" {
 		t.Fatal("empty fork already selected context")
 	}
-	fixture.run(0, "--no-tools", "first branch message")
+	fixture.run(0, "--tools=off", "first branch message")
 	system, _, pending := frozenPrompt(fixture)
 	first := latestMessage(fixture)
 	if pending || system != prompt.SharedGuidance+"\n"+prompt.NoToolsGuidance || first.Context.Tools || first.Text != "User request\nfirst branch message" || fixture.status().WorkDir != fixture.workingDirectory {
@@ -273,20 +273,20 @@ func TestNativeContextNoticesAndEffectiveSettings(t *testing.T) {
 			if err := os.WriteFile(path, config, 0600); err != nil {
 				t.Fatal(err)
 			}
-			fixture.runReal(0, "--no-tools", "disabled first")
-			fixture.runReal(0, "--trust", "enabled")
+			fixture.runReal(0, "--tools=off", "disabled first")
+			fixture.runReal(0, "--trust", "--tools=on", "enabled")
 			if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "tool timeout") || !strings.Contains(message.Text, "giving all needed context: uio --name anne '...'.") || strings.Contains(message.Text, "& wait") {
 				t.Fatal(message.Text)
 			}
-			fixture.runReal(0, "--max-steps", "12", "same effective settings")
+			fixture.runReal(0, "--tools=on", "--max-steps", "12", "same effective settings")
 			if message := latestMessage(fixture); message.Text != "User request\nsame effective settings" {
 				t.Fatal("flag source changed effective context", message.Text)
 			}
-			fixture.runReal(0, "--max-steps", "13", "changed settings")
+			fixture.runReal(0, "--tools=on", "--max-steps", "13", "changed settings")
 			if message := latestMessage(fixture); !strings.Contains(message.Text, "max steps changed: 12 -> 13") {
 				t.Fatal(message.Text)
 			}
-			fixture.runReal(0, "--effort", "low", "effort changed")
+			fixture.runReal(0, "--tools=on", "--effort", "low", "effort changed")
 			if message := latestMessage(fixture); !strings.Contains(message.Text, `effort changed: "" -> "low"`) {
 				t.Fatal(message.Text)
 			}
@@ -294,11 +294,11 @@ func TestNativeContextNoticesAndEffectiveSettings(t *testing.T) {
 			if protocol == "openai-responses" {
 				nextModel = "chat/fixture"
 			}
-			fixture.runReal(0, "--model", nextModel, "model changed")
+			fixture.runReal(0, "--tools=on", "--model", nextModel, "model changed")
 			if message := latestMessage(fixture); !strings.Contains(message.Text, "model changed:") || !strings.Contains(message.Text, nextModel) {
 				t.Fatal(message.Text)
 			}
-			fixture.runReal(0, "--no-tools", "removed")
+			fixture.runReal(0, "--tools=off", "removed")
 			requests := fakeProvider.snapshot()
 			if len(requests) != 7 {
 				t.Fatal(len(requests))
@@ -340,7 +340,7 @@ func TestToolDisabledSubagentPrompt(t *testing.T) {
 			fixture := setup(t)
 			flag := ""
 			if disabled {
-				flag = "--no-tools"
+				flag = "--tools=off"
 			}
 			fakeProvider := delegateRecorder(t, fmt.Sprintf("%q --name child %s 'explain'", binary, flag))
 			fakeProvider.configure(fixture, "")
@@ -505,7 +505,7 @@ func TestOversizedInstructionsAndNoTools(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(fixture.workingDirectory, "AGENTS.md"), bytes.Repeat([]byte("x"), 70000), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := fixture.run(0, "--no-tools", "hello")
+	_, err := fixture.run(0, "--tools=off", "hello")
 	if !strings.Contains(err, "truncated") {
 		t.Fatal(err)
 	}

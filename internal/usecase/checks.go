@@ -91,10 +91,10 @@ func (runner *checkRunner) report() {
 	runner.lines = nil
 }
 
-// isUserHook reports whether key ("hooks.after_edit" or "hooks.after_run") comes from the user's own configuration or a command-line flag rather than a project settings file.
+// isUserHook reports whether key ("hooks.after_edit" or "hooks.after_run") comes from the user's own configuration or a command-line flag, also one that started the conversation, rather than a project settings file.
 func isUserHook(loaded config.Loaded, key string) bool {
 	origin := loaded.EffectiveOrigin(strings.Split(key, ".")).Kind
-	return origin == "user_config" || origin == "flag"
+	return origin == "user_config" || origin == "flag" || origin == "conversation_start"
 }
 
 // newChecker returns the run's check runner, or nil when the run has no checks and no hooks to run. A subagent runs none: its changes are part of the primary run, whose checks and hooks cover them. A run without tools changes no files. Hooks from user settings run outside the shell sandbox with the user's normal permissions (even when the sandbox is off); hooks from a project settings file require an enforced sandbox and are skipped with a warning without one.

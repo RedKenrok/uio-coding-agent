@@ -12,8 +12,8 @@ import (
 // TestCompactFocusNote verifies that uio compact "FOCUS" passes the focus note into the summary request while uio compact without a note keeps the default request unchanged.
 func TestCompactFocusNote(t *testing.T) {
 	fixture := setup(t)
-	fixture.run(0, "--trust", "--no-tools", "first migration step")
-	fixture.run(0, "--no-tools", "second migration step")
+	fixture.run(0, "--trust", "--tools=off", "first migration step")
+	fixture.run(0, "--tools=off", "second migration step")
 	fixture.run(0, "name", "plain")
 	fixture.run(0, "fork", "focused")
 
@@ -52,7 +52,7 @@ func TestSearchForPeoplePagingConversationAndNames(t *testing.T) {
 
 	// Create 22 conversations matching "pagingword" so the default page size of 20 requires paging with --after.
 	for index := 1; index <= 22; index++ {
-		fixture.run(0, "--new", "--no-tools", fmt.Sprintf("pagingword item %02d", index))
+		fixture.run(0, "--new", "--tools=off", fmt.Sprintf("pagingword item %02d", index))
 	}
 	type pagedSearchResult struct {
 		Matches []struct {
@@ -98,7 +98,7 @@ func TestSearchForPeoplePagingConversationAndNames(t *testing.T) {
 	}
 
 	// Verify matching a conversation by name when none of its messages contain the query.
-	fixture.run(0, "--name", "migration-notes", "--no-tools", "completely unrelated message body")
+	fixture.run(0, "--name", "migration-notes", "--tools=off", "completely unrelated message body")
 	nameResult := runSearch("migration-notes")
 	if nameResult.Total != 1 || len(nameResult.Matches) != 1 || nameResult.Matches[0].Role != "name" || nameResult.Matches[0].Excerpt.Match != "migration-notes" {
 		t.Fatalf("expected conversation name match, got %+v", nameResult)
@@ -110,12 +110,12 @@ func TestSearchForPeoplePagingConversationAndNames(t *testing.T) {
 
 	// Verify per-conversation search returns both turn 1 and turn 64 with forkable event IDs.
 	fixture.run(0, "clear")
-	fixture.run(0, "--no-tools", "turn 1 holds needleword")
+	fixture.run(0, "--tools=off", "turn 1 holds needleword")
 	fixture.run(0, "name", "longrun")
 	for turn := 2; turn <= 63; turn++ {
-		fixture.run(0, "--no-tools", fmt.Sprintf("filler turn %d", turn))
+		fixture.run(0, "--tools=off", fmt.Sprintf("filler turn %d", turn))
 	}
-	fixture.run(0, "--no-tools", "turn 64 also holds needleword")
+	fixture.run(0, "--tools=off", "turn 64 also holds needleword")
 
 	conversationMatches := runSearch("-c", "longrun", "needleword")
 	// fake/echo repeats each prompt in its answer, so turn 1 and turn 64 each produce a user match and an assistant match.

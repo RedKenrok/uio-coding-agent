@@ -235,7 +235,7 @@ func previewInstructionsAndSkills(workDirectory string, catalog config.Loaded, s
 
 // previewTrustState checks directory and project settings trust read-only without prompting or modifying storage.
 func previewTrustState(ctx context.Context, conversationStore *store.Store, directory string, loaded config.Loaded, explicit bool) previewTrust {
-	result := previewTrust{Directory: "not required (--no-tools)", Settings: "none"}
+	result := previewTrust{Directory: "not required (--tools=off)", Settings: "none"}
 	if loaded.Tools.Enabled {
 		if explicit {
 			result.Directory = "granted (--trust)"

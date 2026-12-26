@@ -56,7 +56,7 @@ func providerKey(key string) (string, bool) {
 func (catalog Catalog) EffectiveOrigin(parts []string) core.SettingOrigin {
 	key := config.Key(parts)
 	previous, exists := catalog.Origins[key]
-	if exists && (previous.Kind == "user_config" || previous.Kind == "project_config" || previous.Kind == "flag" || previous.Kind == "environment" || previous.Kind == "root_run") {
+	if exists && (previous.Kind == "user_config" || previous.Kind == "project_config" || previous.Kind == "flag" || previous.Kind == "conversation_start" || previous.Kind == "environment" || previous.Kind == "root_run") {
 		return previous
 	}
 	if len(parts) != 3 || parts[0] != "models" {

@@ -225,8 +225,8 @@ func TestLatestMediaSurvivesCompactionAndContextReport(t *testing.T) {
 			}
 
 			// Turn 1 attaches an older image, Turn 2 attaches the latest PNG, PDF and text file.
-			fixture.runRealEnvironment(0, env, "--trust", "--no-tools", "-f", "old.png", "turn one")
-			fixture.runRealEnvironment(0, env, "--no-tools", "-f", "latest.png", "-f", "latest.pdf", "-f", "note.txt", "turn two")
+			fixture.runRealEnvironment(0, env, "--trust", "--tools=off", "-f", "old.png", "turn one")
+			fixture.runRealEnvironment(0, env, "--tools=off", "-f", "latest.png", "-f", "latest.pdf", "-f", "note.txt", "turn two")
 
 			// Before compaction, status --files --json lists all four files as whole.
 			beforeCtx, _ := fixture.runRealEnvironment(0, env, "status", "--files", "--json")
@@ -293,7 +293,7 @@ func TestLatestMediaSurvivesCompactionAndContextReport(t *testing.T) {
 			endpoint.mutex.Lock()
 			endpoint.failNext = http.StatusUnauthorized
 			endpoint.mutex.Unlock()
-			fixture.runRealEnvironment(10, env, "--no-tools", "follow up after second compaction")
+			fixture.runRealEnvironment(10, env, "--tools=off", "follow up after second compaction")
 			beforeRetry := len(endpoint.snapshot())
 			fixture.runRealEnvironment(0, env, "retry")
 			requests := endpoint.snapshot()
@@ -310,15 +310,15 @@ func TestLatestMediaSurvivesCompactionAndContextReport(t *testing.T) {
 
 			// Automatic compaction on overflow keeps latest PNG and PDF once and drops the older image.
 			fixture.runRealEnvironment(0, env, "clear")
-			fixture.runRealEnvironment(0, env, "--trust", "--no-tools", "-f", "old.png", "auto turn one "+strings.Repeat("earlier context ", 2000))
-			fixture.runRealEnvironment(0, env, "--no-tools", "auto turn two "+strings.Repeat("middle context ", 2000))
+			fixture.runRealEnvironment(0, env, "--trust", "--tools=off", "-f", "old.png", "auto turn one "+strings.Repeat("earlier context ", 2000))
+			fixture.runRealEnvironment(0, env, "--tools=off", "auto turn two "+strings.Repeat("middle context ", 2000))
 			beforeAuto := len(endpoint.snapshot())
 			// Set overflowN=1 on the next prompt which carries latest.png and latest.pdf; cutting before auto turn two keeps the prefix below 70% of estimate so overflow compaction succeeds.
 			endpoint.mutex.Lock()
 			endpoint.turnCount = 0
 			endpoint.overflowN = 1
 			endpoint.mutex.Unlock()
-			fixture.runRealEnvironment(0, env, "--no-tools", "-f", "latest.png", "-f", "latest.pdf", "auto turn three")
+			fixture.runRealEnvironment(0, env, "--tools=off", "-f", "latest.png", "-f", "latest.pdf", "auto turn three")
 			autoRequests := endpoint.snapshot()[beforeAuto:]
 			if len(autoRequests) < 3 {
 				t.Fatalf("%s: expected overflow + summary + retried turn, got %d requests", protocol, len(autoRequests))
@@ -345,8 +345,8 @@ func TestLargeLatestTextAttachmentRefusalNamesFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	// First short prompt establishes the learned ratio (300 tokens/1000B) so the large log fits the 80,000-token window on the second prompt.
-	fixture.runReal(0, "--trust", "--no-tools", "warmup")
-	fixture.runReal(0, "--no-tools", "-f", "huge-build.log", "inspect the log")
+	fixture.runReal(0, "--trust", "--tools=off", "warmup")
+	fixture.runReal(0, "--tools=off", "-f", "huge-build.log", "inspect the log")
 	_, diagnostic := fixture.runReal(4, "compact")
 	if !strings.Contains(diagnostic, "huge-build.log") || !strings.Contains(diagnostic, "KiB") {
 		t.Fatalf("expected refusal naming huge-build.log and its size, got: %s", diagnostic)
@@ -360,7 +360,7 @@ func TestSmallTokenBudgetLowersOutputCeiling(t *testing.T) {
 	server.configure(fixture, "[models.\"local/parent\"]\ncontext_window = 64000\nmax_output_tokens = 4096\nefforts = []\n")
 	// Add enough prompt text that input estimate + 4096 exceeds 5000, while leaving well above 256 tokens for output.
 	prompt := "Summarize: " + strings.Repeat("word ", 500)
-	_, stderr := fixture.runReal(0, "--trust", "--no-tools", "--max-tokens", "5000", prompt)
+	_, stderr := fixture.runReal(0, "--trust", "--tools=off", "--max-tokens", "5000", prompt)
 	if !strings.Contains(stderr, "lowered output ceiling from 4096 to ") {
 		t.Fatalf("expected stderr to report lowered output ceiling, got:\n%s", stderr)
 	}
@@ -384,7 +384,7 @@ func TestSummaryUsesNativeStructuredOutput(t *testing.T) {
 	fixture := setup(t)
 	server := newChatServer(t, func(int, string, string) chatReply { return chatReply{text: "ok"} })
 	server.configure(fixture, "[models.\"local/parent\"]\ncontext_window = 64000\nmax_output_tokens = 2048\nstructured_output = \"native\"\nefforts = []\n")
-	fixture.runReal(0, "--trust", "--no-tools", "first turn")
+	fixture.runReal(0, "--trust", "--tools=off", "first turn")
 	fixture.runReal(0, "compact")
 	requests := server.snapshot()
 	if len(requests) != 2 {
@@ -463,7 +463,7 @@ efforts = []
 	mutex.Lock()
 	omitUsage = true
 	mutex.Unlock()
-	fixture.runReal(0, "--trust", "--no-tools", "probe without usage "+strings.Repeat("x ", 400))
+	fixture.runReal(0, "--trust", "--tools=off", "probe without usage "+strings.Repeat("x ", 400))
 	ctxWithoutUsage, _ := fixture.runReal(0, "status", "--json")
 	var methodEnvelope struct {
 		Conversation struct {
@@ -497,10 +497,10 @@ efforts = []
 	mutex.Lock()
 	omitUsage = false
 	mutex.Unlock()
-	fixture.runReal(0, "--new", "--no-tools", "first reported turn "+strings.Repeat("alpha beta gamma ", 300))
+	fixture.runReal(0, "--new", "--tools=off", "first reported turn "+strings.Repeat("alpha beta gamma ", 300))
 
 	// Request 2 in a new conversation learns the ratio from request 1.
-	fixture.runReal(0, "--new", "--no-tools", "second reported turn "+strings.Repeat("delta epsilon zeta ", 400))
+	fixture.runReal(0, "--new", "--tools=off", "second reported turn "+strings.Repeat("delta epsilon zeta ", 400))
 	ctxAfterSecond, _ := fixture.runReal(0, "status", "--json")
 	var afterEnvelope struct {
 		Conversation struct {

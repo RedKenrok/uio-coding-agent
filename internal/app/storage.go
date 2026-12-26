@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/cli"
@@ -19,6 +20,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/procinfo"
 	"github.com/RedKenrok/uio-coding-agent/internal/prompt"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 	"github.com/RedKenrok/uio-coding-agent/internal/usecase"
 )
 
@@ -59,15 +61,15 @@ func openStorage(invocation *invocation) error {
 		if err != nil {
 			return exitcode.With(core.ExitUsage, err)
 		}
-		if err = catalog.Override(options.Overrides); err != nil {
+		if err = resolveSettings(&catalog, snapshot, *options); err != nil {
 			return exitcode.With(core.ExitUsage, err)
 		}
 		invocation.catalog, invocation.snapshot = catalog, snapshot
 		invocation.presentation.Configure(catalog.Output.Theme, invocation.parent == nil && !options.JSON)
 		return nil
 	}
-	// A continued prompt or compaction reads its pinned settings from the database it opens anyway, so that database is opened once, before the settings are known. Every SQLite connection loads the whole schema when it opens, so a separate read-only connection for the settings would repeat that work on every invocation.
-	if (options.Command == "prompt" || options.Command == "compact" || options.Command == "retry") && !options.New && exists(filepath.Join(invocation.dataDirectory, "uio.db")) {
+	// A continued prompt or compaction reads its pinned settings from the database it opens anyway, so that database is opened once, before the settings are known. Every SQLite connection loads the whole schema when it opens, so a separate read-only connection for the settings would repeat that work on every invocation. A new conversation has no pinned settings, but one that an agent starts is held to the sandbox of its root run, which is also read from the database.
+	if (options.Command == "prompt" || options.Command == "compact" || options.Command == "retry") && (!options.New || invocation.route.Agent) && exists(filepath.Join(invocation.dataDirectory, "uio.db")) {
 		if err := openDatabase(invocation, store.Prompt{}); err != nil {
 			return err
 		}
@@ -82,7 +84,7 @@ func openStorage(invocation *invocation) error {
 	for _, warning := range catalog.Warnings {
 		_ = invocation.presentation.Line(output.Warning, "uio: "+warning)
 	}
-	if err = catalog.Override(options.Overrides); err != nil {
+	if err = resolveSettings(&catalog, snapshot, *options); err != nil {
 		return exitcode.With(core.ExitUsage, err)
 	}
 	contract := prompt.Contract(catalog.Tools.MaxParallel)
@@ -104,6 +106,46 @@ func openStorage(invocation *invocation) error {
 	// Output for a parent run is read by the agent, not a person, so it stays plain.
 	invocation.presentation.Configure(catalog.Output.Theme, invocation.parent == nil && !options.JSON)
 	return nil
+}
+
+// resolveSettings puts the flags of the command over the loaded settings, with the start values of the conversation between them when the command runs the conversation: a prompt, a retry or a compaction. The verbosity of the start is for the progress of prompts, so a compaction leaves it out. Other commands describe or change conversations with the settings as they are.
+func resolveSettings(catalog *models.Catalog, snapshot *store.LocalSettings, options cli.Options) error {
+	var start []core.StartValue
+	switch options.Command {
+	case "prompt", "retry":
+		start = snapshot.StartValues()
+	case "compact":
+		start = slices.DeleteFunc(slices.Clone(snapshot.StartValues()), func(value core.StartValue) bool { return value.Key == "output.verbosity" })
+	}
+	err := catalog.ResolveSettings(start, options.Overrides)
+	showSettingsWarnings(catalog.Warnings)
+	return err
+}
+
+// reloadStarted loads the settings, project file and start values of a conversation that another prompt started after this command loaded its own.
+func reloadStarted(invocation *invocation, conversationID string) (usecase.Reloaded, error) {
+	options := invocation.options
+	options.Conversation, options.Name, options.New = conversationID, "", false
+	scope := ""
+	if invocation.parent != nil {
+		scope = invocation.parent.Scope
+	}
+	conversation, err := invocation.store.Inspect(invocation.ctx, invocation.route, conversationID, scope)
+	if err != nil {
+		return usecase.Reloaded{}, exitcode.With(core.ExitFailure, err)
+	}
+	catalog, snapshot, err := invocationConfig(invocation.ctx, options, invocation.route, invocation.store)
+	if err == nil {
+		err = resolveSettings(&catalog, snapshot, options)
+	}
+	if err != nil {
+		return usecase.Reloaded{}, exitcode.With(core.ExitUsage, err)
+	}
+	invocation.catalog, invocation.snapshot = catalog, snapshot
+	if err = childPrompt(invocation); err != nil {
+		return usecase.Reloaded{}, err
+	}
+	return usecase.Reloaded{Dependencies: invocation.dependencies(), Conversation: conversation, Snapshot: snapshot}, nil
 }
 
 // openDatabase opens the read-write database into the invocation, which closes it.
@@ -239,14 +281,6 @@ func invocationConfig(ctx context.Context, options cli.Options, route procinfo.R
 			if err == nil && parent != nil {
 				err = holdToRootSandbox(ctx, conversationStore, &loaded, *parent)
 			}
-			// Keep the first message's sandbox settings so commands follow the sandbox summary already written into the request bytes.
-			if err == nil && parent == nil && conversation != nil {
-				if firstSnapshot, firstErr := conversationStore.FirstSettingsSnapshot(ctx, conversation.ID); firstErr != nil {
-					err = firstErr
-				} else if firstSnapshot != nil {
-					loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
-				}
-			}
 			catalog, err := withCatalog(loaded, err)
 			return catalog, snapshot, err
 		}
@@ -277,7 +311,7 @@ func invocationConfig(ctx context.Context, options cli.Options, route procinfo.R
 	return catalog, nil, err
 }
 
-// holdToRootSandbox gives a subagent the sandbox its root run has, including the flags of that run and the values its conversation pinned. A root run without stored settings cannot say what it allows, so its subagents are refused.
+// holdToRootSandbox gives a subagent the sandbox its root run has, including the flags of that run. A root run without stored settings cannot say what it allows, so its subagents are refused.
 func holdToRootSandbox(ctx context.Context, conversationStore *store.Store, loaded *config.Loaded, parent store.Parent) error {
 	root, err := conversationStore.SettingsSnapshot(ctx, parent.Conversation)
 	if err != nil {
@@ -297,19 +331,24 @@ var settingsWarnings struct {
 	shown        map[string]bool
 }
 
-// withCatalog resolves the model catalog of settings that loaded without an error, so a command holds its settings and the models they select as one value.
-func withCatalog(settings config.Loaded, err error) (models.Catalog, error) {
+// showSettingsWarnings prints the warnings that this process has not shown yet.
+func showSettingsWarnings(warnings []string) {
 	settingsWarnings.Lock()
-	for _, warning := range settings.Warnings {
+	defer settingsWarnings.Unlock()
+	for _, warning := range warnings {
 		if settingsWarnings.presentation != nil && !settingsWarnings.shown[warning] {
 			if settingsWarnings.shown == nil {
 				settingsWarnings.shown = map[string]bool{}
 			}
 			settingsWarnings.shown[warning] = true
-			_ = settingsWarnings.presentation.Line(output.Warning, "uio: "+warning)
+			_ = settingsWarnings.presentation.Line(output.Warning, "uio: "+textutil.Redact(warning))
 		}
 	}
-	settingsWarnings.Unlock()
+}
+
+// withCatalog resolves the model catalog of settings that loaded without an error, so a command holds its settings and the models they select as one value.
+func withCatalog(settings config.Loaded, err error) (models.Catalog, error) {
+	showSettingsWarnings(settings.Warnings)
 	if err != nil {
 		return models.Catalog{Loaded: settings}, err
 	}
@@ -348,8 +387,8 @@ func pinnedSettings(ctx context.Context, options cli.Options, route procinfo.Rou
 	if parent != nil {
 		scope = parent.Scope
 	}
-	// A subagent prompt without a reference starts a new child, which has no settings snapshot yet; looking up an empty reference would select the parent instead.
-	if parent != nil && reference == "" {
+	// A subagent prompt without a reference starts a new child, which has no settings snapshot yet; looking up an empty reference would select the parent instead. For --new it would select the conversation attached to the shell.
+	if options.New || parent != nil && reference == "" {
 		return nil, nil, nil
 	}
 	conversation, err := conversationStore.Inspect(ctx, route, reference, scope)
@@ -424,7 +463,7 @@ func openReports(invocation *invocation) error {
 	return pinInspectionSettings(invocation)
 }
 
-// pinInspectionSettings loads the settings that the inspecting agent's own run was admitted with: its pinned project file and the sandbox of its conversation's first message.
+// pinInspectionSettings loads the settings that the inspecting agent's own run was admitted with: its pinned project file.
 func pinInspectionSettings(invocation *invocation) error {
 	settings, err := invocation.store.SettingsSnapshot(invocation.ctx, invocation.parent.Conversation)
 	if err != nil {
@@ -434,16 +473,7 @@ func pinInspectionSettings(invocation *invocation) error {
 		return exitcode.With(core.ExitRefused, errors.New("cannot verify the settings of this run"))
 	}
 	invocation.snapshot = settings
-	loaded, err := config.LoadProject(settings.ProjectPath)
-	if err == nil {
-		if firstSnapshot, firstErr := invocation.store.FirstSettingsSnapshot(invocation.ctx, invocation.parent.Conversation); firstErr != nil {
-			err = firstErr
-		} else if firstSnapshot != nil {
-			loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
-		}
-	}
-	invocation.catalog, err = withCatalog(loaded, err)
-	if err != nil {
+	if invocation.catalog, err = withCatalog(config.LoadProject(settings.ProjectPath)); err != nil {
 		return exitcode.With(core.ExitFailure, err)
 	}
 	return nil

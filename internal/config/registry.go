@@ -133,7 +133,7 @@ var scalars = []Entry{
 		Summary:     "Commands that must pass after the model's final answer when the run changed files.",
 		Type:        "array",
 		Scope:       "run",
-		Details:     "They run in order from the project root, in the shell sandbox, and the first one that fails stops the rest. A failure sends its output back to the model, which continues the run to fix it. --set checks.commands= skips them for one prompt.",
+		Details:     "They run in order from the project root, in the shell sandbox, and the first one that fails stops the rest. A failure sends its output back to the model, which continues the run to fix it. --set checks.commands= skips them.",
 		Constraints: map[string]any{"max_items": maxChecks},
 		value:       func(settings *Settings) any { return settings.Checks.Commands },
 	},
@@ -153,7 +153,7 @@ var scalars = []Entry{
 		Summary:     "Commands that run once after the final answer when the run changed files, before the checks, such as a formatter.",
 		Type:        "array",
 		Scope:       "run",
-		Details:     "They run once after the final answer (not after each individual edit), in order from the project root, with a JSON description of the batch on standard input. Hooks from user settings run with your normal permissions; hooks from .agents/uio.toml stay inside the shell sandbox. Their changes are part of the run, so the checks see them and uio undo reverts them. A failure goes back to the model like a failed check. --set hooks.after_edit= skips them for one prompt.",
+		Details:     "They run once after the final answer (not after each individual edit), in order from the project root, with a JSON description of the batch on standard input. Hooks from user settings run with your normal permissions; hooks from .agents/uio.toml stay inside the shell sandbox. Their changes are part of the run, so the checks see them and uio undo reverts them. A failure goes back to the model like a failed check. --set hooks.after_edit= skips them.",
 		Constraints: map[string]any{"max_items": maxChecks},
 		value:       func(settings *Settings) any { return settings.Hooks.AfterEdit },
 	},
@@ -162,7 +162,7 @@ var scalars = []Entry{
 		Summary:     "Commands that run once after each prompt has ended, such as a notifier.",
 		Type:        "array",
 		Scope:       "run",
-		Details:     "Hooks from user settings run with your normal permissions (including outside the sandbox when sandbox.enabled = false) so notifiers and log writers work; hooks from .agents/uio.toml stay inside a read-only shell sandbox. A failure is a warning and never changes the run's result. They do not run for canceled runs, subagents or runs without tools. --set hooks.after_run= skips them for one prompt.",
+		Details:     "Hooks from user settings run with your normal permissions (including outside the sandbox when sandbox.enabled = false) so notifiers and log writers work; hooks from .agents/uio.toml stay inside a read-only shell sandbox. A failure is a warning and never changes the run's result. They do not run for canceled runs, subagents or runs without tools. --set hooks.after_run= skips them.",
 		Constraints: map[string]any{"max_items": maxChecks},
 		value:       func(settings *Settings) any { return settings.Hooks.AfterRun },
 	},
@@ -183,7 +183,7 @@ var scalars = []Entry{
 		Summary: "Attach @path file references in prompts without passing --references.",
 		Type:    "boolean",
 		Scope:   "run",
-		Details: "Off by default so a literal @ in a prompt stays plain text unless you opt in. --references enables it for one prompt, and --set input.references=false turns it off for one prompt.",
+		Details: "Off by default so a literal @ in a prompt stays plain text unless you opt in. --references enables it for one prompt, and --set input.references=false turns it off, for the whole conversation when it starts one.",
 		value:   func(settings *Settings) any { return settings.Input.References },
 	},
 	{
@@ -358,7 +358,7 @@ var scalars = []Entry{
 		Details: "When false, a new conversation does not declare the tool. In an older one, a call to it runs nothing and says why.",
 		value:   func(settings *Settings) any { return settings.Tools.BashSession },
 	},
-	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --no-tools.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},
+	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --tools=off.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},
 	{
 		Key:         "tools.executable_hints",
 		Summary:     "Commands added to the built-in ones that the system prompt names when they are on PATH.",
@@ -445,7 +445,7 @@ var recordLeaves = map[string]map[string]Entry{
 	},
 	"models": {
 		"extends":      {Summary: "Base model record (PROVIDER/MODEL) whose fields this record inherits before applying its own overrides.", Details: "Must name an existing embedded, downloaded or configured model record without forming a cycle."},
-		"tool_support": {Summary: "Whether the model accepts tool calls; unsupported needs --no-tools.", Allowed: ToolSupports},
+		"tool_support": {Summary: "Whether the model accepts tool calls; unsupported needs --tools=off.", Allowed: ToolSupports},
 		"image_input": {
 			Summary: "Whether the model reads images; only supported lets --file, piped input and commands send them.",
 			Allowed: ImageInputs,

@@ -155,7 +155,7 @@ func TestEditPromptFallbackOrder(test *testing.T) {
 		test.Fatal(linkError)
 	}
 	environment := []string{"VISUAL=", "EDITOR=", "PATH=" + binDirectory}
-	exitCode, terminalOutput := inTerminalWithEnvironment(test, fixture, environment, "--trust", "--no-tools", "--edit")
+	exitCode, terminalOutput := inTerminalWithEnvironment(test, fixture, environment, "--trust", "--tools=off", "--edit")
 	if exitCode != core.ExitFailure || !strings.Contains(terminalOutput, "no editor found") {
 		test.Fatal(exitCode, terminalOutput)
 	}
@@ -169,7 +169,7 @@ func TestEditPromptFallbackOrder(test *testing.T) {
 			test.Fatal(writeError)
 		}
 	}
-	exitCode, terminalOutput = inTerminalWithEnvironment(test, fixture, environment, "--trust", "--no-tools", "--edit")
+	exitCode, terminalOutput = inTerminalWithEnvironment(test, fixture, environment, "--trust", "--tools=off", "--edit")
 	if exitCode != 0 {
 		test.Fatal(exitCode, terminalOutput)
 	}

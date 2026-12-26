@@ -60,7 +60,7 @@ Each model request counts as a step. So `limits.max_steps` and the token budget 
 
 ### Revoked tool access
 
-Tool access can be revoked with `--no-tools` or `tools.enabled = false`. The tools then stay declared. uio answers every call before it checks the arguments. The result has status `not_run` and one of these texts:
+Tool access can be revoked with `--tools=off` or `tools.enabled = false`. The tools then stay declared. uio answers every call before it checks the arguments. The result has status `not_run` and one of these texts:
 
 - `Tool access is revoked for this turn; the command was not run.`
 - `Tool access is revoked for this turn; the commands were not run.` (for a list of several commands)

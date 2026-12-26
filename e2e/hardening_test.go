@@ -139,7 +139,7 @@ func TestReleaseFixturesUpgradeAndContinue(t *testing.T) {
 			if len(segments) == 0 {
 				t.Fatal("the fixture holds no stored requests")
 			}
-			output, _ := fixture.run(0, "--no-tools", "after the upgrade")
+			output, _ := fixture.run(0, "--tools=off", "after the upgrade")
 			if !strings.Contains(output, "after the upgrade") {
 				t.Fatal(output)
 			}
@@ -204,7 +204,7 @@ func TestUnsupportedFrozenToolsRefuseBeforeAdmission(t *testing.T) {
 	}
 	fixture.run(0, "history", "--json")
 	// Revoked access still declares the frozen tools, so it cannot bypass the check. The test changed the shared prompt row, so a fresh conversation would reuse it.
-	fixture.run(2, "--no-tools", "still declared")
+	fixture.run(2, "--tools=off", "still declared")
 }
 
 // History rendered by another renderer version is rebuilt on the next prompt, and that prompt's request is sent from the rebuilt epoch alone.
@@ -260,7 +260,7 @@ func TestInvalidConfigurationFailsBeforeStorage(t *testing.T) {
 // TestNewerDatabaseSchemaRefused protects data written by a newer build: an older binary refuses to open a database whose min_reader is newer than itself, and leaves the version unchanged.
 func TestNewerDatabaseSchemaRefused(t *testing.T) {
 	fixture := setup(t)
-	fixture.run(0, "--no-tools", "hello")
+	fixture.run(0, "--tools=off", "hello")
 	database := fixture.database()
 	if _, err := database.Exec(`PRAGMA user_version=999`); err != nil {
 		t.Fatal(err)

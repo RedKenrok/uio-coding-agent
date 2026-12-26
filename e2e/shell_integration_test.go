@@ -59,7 +59,7 @@ printf '%s\n' "${COMPREPLY[@]}"
 	}
 
 	// After a prompt, __prompt prints the short ID; after naming, it prints the conversation name.
-	fixture.run(0, "--trust", "--no-tools", "hello shell")
+	fixture.run(0, "--trust", "--tools=off", "hello shell")
 	shortOut, _ := fixture.run(0, "__prompt")
 	if len(strings.TrimSpace(shortOut)) < 6 {
 		t.Fatalf("expected short ID from __prompt, got %q", shortOut)
@@ -93,7 +93,7 @@ printf '%s\n' "${COMPREPLY[@]}"
 eval "$("$1" init bash)"
 before="$(uio_prompt)"
 test -z "$before"
-"$1" --trust --no-tools "hello pure shell prompt" >/dev/null
+"$1" --trust --tools=off "hello pure shell prompt" >/dev/null
 first="$(uio_prompt)"
 test "${#first}" -ge 6
 "$1" name pure-shell-label >/dev/null
@@ -153,13 +153,13 @@ func TestShellIntegrationContinueLast(t *testing.T) {
 	}
 
 	// Create two conversations in project A and one newer conversation in project B.
-	fixture.run(0, "--trust", "--no-tools", "--name", "proj-a-old", "first in A")
+	fixture.run(0, "--trust", "--tools=off", "--name", "proj-a-old", "first in A")
 	time.Sleep(15 * time.Millisecond)
-	fixture.run(0, "--trust", "--no-tools", "--name", "proj-a-latest", "second in A")
+	fixture.run(0, "--trust", "--tools=off", "--name", "proj-a-latest", "second in A")
 	time.Sleep(15 * time.Millisecond)
 
 	fixture.workingDirectory = projectB
-	fixture.run(0, "--trust", "--no-tools", "--name", "proj-b-newest", "newest in B")
+	fixture.run(0, "--trust", "--tools=off", "--name", "proj-b-newest", "newest in B")
 
 	// Start a fresh shell key inside project A and run uio continue --last.
 	fixture.workingDirectory = projectA

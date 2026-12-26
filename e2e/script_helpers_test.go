@@ -65,13 +65,13 @@ func TestScriptHelpersOutputWaitExpectAndJSONErrors(t *testing.T) {
 	if err := os.WriteFile(schemaPath, []byte(`{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	plainFail, _ := fixture.run(core.ExitUsage, "--no-tools", "--schema", schemaPath, "-f", "does-not-exist.txt", "hello")
+	plainFail, _ := fixture.run(core.ExitUsage, "--tools=off", "--schema", schemaPath, "-f", "does-not-exist.txt", "hello")
 	if plainFail != "" {
 		t.Fatalf("plain --schema must keep stdout empty on failure, got %q", plainFail)
 	}
 
 	// Item 1: successful run with --output atomically replaces the existing file.
-	stdout, _ = fixture.run(0, "--trust", "--no-tools", "--output", target, "first prompt")
+	stdout, _ = fixture.run(0, "--trust", "--tools=off", "--output", target, "first prompt")
 	if stdout != "" {
 		t.Fatalf("expected empty stdout when --output writes to file, got %q", stdout)
 	}
@@ -92,14 +92,14 @@ func TestScriptHelpersOutputWaitExpectAndJSONErrors(t *testing.T) {
 	if err := fixture.database().QueryRow(`SELECT count(*) FROM runs`).Scan(&runCount); err != nil || runCount != 1 {
 		t.Fatalf("stale retry created a run: count=%d err=%v", runCount, err)
 	}
-	fixture.run(0, "retry", "--repeat", "--expect", firstRunID[:8], "--no-tools")
+	fixture.run(0, "retry", "--repeat", "--expect", firstRunID[:8], "--tools=off")
 	if err := fixture.database().QueryRow(`SELECT count(*) FROM runs`).Scan(&runCount); err != nil || runCount != 2 {
 		t.Fatalf("matching retry --expect did not run: count=%d err=%v", runCount, err)
 	}
 
 	// Items 2 & 6: pause an active run, verify busy error includes conversation_id and run_id in text & JSON, verify --wait=1 times out with exit 3, and verify --wait=5 runs once released.
 	gate := filepath.Join(t.TempDir(), "gate")
-	holder := fixture.command("--trust", "--no-tools", "holding lease")
+	holder := fixture.command("--trust", "--tools=off", "holding lease")
 	holder.Env = append(holder.Env, "UIO_TEST_PAUSE=after_admission", "UIO_TEST_READY="+gate)
 	if err := holder.Start(); err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestScriptHelpersOutputWaitExpectAndJSONErrors(t *testing.T) {
 	}
 
 	// Busy error in text and JSON names conversation_id and run_id.
-	busyJSON, busyStderr := fixture.run(core.ExitBusy, "--no-tools", "--json", "collide")
+	busyJSON, busyStderr := fixture.run(core.ExitBusy, "--tools=off", "--json", "collide")
 	if !strings.Contains(busyStderr, activeRunID) || !strings.Contains(busyStderr, activeConversationID) {
 		t.Fatalf("busy stderr missing run_id or conversation_id: %q", busyStderr)
 	}
@@ -126,13 +126,13 @@ func TestScriptHelpersOutputWaitExpectAndJSONErrors(t *testing.T) {
 	if err := os.WriteFile(target, []byte("still intact\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	fixture.run(core.ExitBusy, "--no-tools", "--wait=1", "--output", target, "timed out wait")
+	fixture.run(core.ExitBusy, "--tools=off", "--wait=1", "--output", target, "timed out wait")
 	if data, err := os.ReadFile(target); err != nil || string(data) != "still intact\n" {
 		t.Fatalf("--output modified on busy timeout: %q %v", string(data), err)
 	}
 
 	// --wait (bare default 60s, without consuming the positional prompt) waits until the holder finishes, then succeeds.
-	waiter := fixture.command("--no-tools", "--wait", "waited prompt")
+	waiter := fixture.command("--tools=off", "--wait", "waited prompt")
 	var waiterStdout, waiterStderr bytes.Buffer
 	waiter.Stdout, waiter.Stderr = &waiterStdout, &waiterStderr
 	if err := waiter.Start(); err != nil {
@@ -158,7 +158,7 @@ func TestScriptHelpersRunLookupReadOnly(t *testing.T) {
 	fixture := setup(t)
 
 	// 1. Finished run.
-	fixture.run(0, "--trust", "--no-tools", "finished turn")
+	fixture.run(0, "--trust", "--tools=off", "finished turn")
 	var finishedRunID string
 	if err := fixture.database().QueryRow(`SELECT id FROM runs ORDER BY rowid DESC LIMIT 1`).Scan(&finishedRunID); err != nil {
 		t.Fatal(err)
@@ -190,7 +190,7 @@ func TestScriptHelpersRunLookupReadOnly(t *testing.T) {
 
 	// 2. Live run paused after admission, then SIGKILLed to produce a killed run awaiting recovery.
 	gate := filepath.Join(t.TempDir(), "kill-gate")
-	paused := fixture.command("--trust", "--no-tools", "will be killed")
+	paused := fixture.command("--trust", "--tools=off", "will be killed")
 	paused.Env = append(paused.Env, "UIO_TEST_PAUSE=after_admission", "UIO_TEST_READY="+gate)
 	if err := paused.Start(); err != nil {
 		t.Fatal(err)

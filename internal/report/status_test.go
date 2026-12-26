@@ -16,16 +16,15 @@ func TestStatusLines(t *testing.T) {
 	window, available, equivalent := int64(272_000), int64(127_231), 0.2769
 	eligible := time.Date(2027, 1, 23, 19, 37, 0, 0, time.Local).UnixMilli()
 	view := statusView{
-		conversationView:         viewOf(store.Conversation{ID: "jnhpb4aaaaaa", WorkDir: directory}),
-		Model:                    &model,
-		Usage:                    core.UsageReport{Usage: core.Usage{Input: 208_725, Output: 5_583}, Equivalent: &equivalent},
-		LastRunUsage:             &core.UsageReport{Usage: core.Usage{Input: 33_298, Output: 66}},
-		Sandbox:                  sandbox.State{Enabled: true, Network: "off", Hidden: []string{".env"}},
-		PinnedSandboxDifferences: []string{"sandbox.network"},
-		Instructions:             []InstructionStatus{{Path: "AGENTS.md", State: "unchanged"}},
-		Context:                  &ContextReport{Window: &window, Input: 16_769, Reserved: 128_000, Available: &available},
-		Undo:                     &undoStatus{RunID: "402ptbsmrygcaaaa", FileCount: 1},
-		Cleanup:                  &CleanupStatus{EligibleAtMS: &eligible, KeptBy: &kept},
+		conversationView: viewOf(store.Conversation{ID: "jnhpb4aaaaaa", WorkDir: directory}),
+		Model:            &model,
+		Usage:            core.UsageReport{Usage: core.Usage{Input: 208_725, Output: 5_583}, Equivalent: &equivalent},
+		LastRunUsage:     &core.UsageReport{Usage: core.Usage{Input: 33_298, Output: 66}},
+		Sandbox:          sandbox.State{Enabled: true, Network: "off", Hidden: []string{".env"}},
+		Instructions:     []InstructionStatus{{Path: "AGENTS.md", State: "unchanged"}},
+		Context:          &ContextReport{Window: &window, Input: 16_769, Reserved: 128_000, Available: &available},
+		Undo:             &undoStatus{RunID: "402ptbsmrygcaaaa", FileCount: 1},
+		Cleanup:          &CleanupStatus{EligibleAtMS: &eligible, KeptBy: &kept},
 	}
 	want := `Conversation: (unnamed) (jnhpb4)
 Directory: /project
@@ -37,7 +36,6 @@ API-equivalent cost: ~$0.2769
 Undo: run 402ptbsmrygc, 1 file
 Instructions: AGENTS.md (unchanged)
 Sandbox: on, network off
-Sandbox pinned: sandbox.network (differs from the settings file)
 Cleanup: from 2027-01-23 19:37 (kept: attached to a running shell)`
 	if got := strings.Join(statusLines(view, "jnhpb4"), "\n"); got != want {
 		t.Fatal(got)

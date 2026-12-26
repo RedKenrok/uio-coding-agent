@@ -24,7 +24,7 @@ uio --references 'Review @{docs/first steps.md}:4-19'
 
 Line numbers start at 1 and include both ends. With `-f`, an existing filename wins over a range; write `-f '{main.go}:42'` to force a line range or `-f '{main.go:42}'` for a literal colon.
 
-By default, `@path` tokens expand only with `--references` (including text from `--edit`), so a literal `@` stays plain text. Set `uio settings set input.references true` to expand `@path` on every prompt automatically (and pass `--set input.references=false` to turn it off for one prompt). Escape a literal `@` with `@@`, and wrap paths with spaces, colons or trailing punctuation in `{...}`. Relative paths resolve from your invoking shell's directory. Inline references must stay inside the project; use `-f` for files outside it. uio never expands globs, shell variables or URLs, and never follows references inside attachments or instructions.
+By default, `@path` tokens expand only with `--references` (including text from `--edit`), so a literal `@` stays plain text. Set `uio settings set input.references true` to expand `@path` on every prompt automatically (and pass `--set input.references=false` to turn it off, which [sticks](configuration.md#how-long-a-flag-counts) on the first prompt of a conversation). Escape a literal `@` with `@@`, and wrap paths with spaces, colons or trailing punctuation in `{...}`. Relative paths resolve from your invoking shell's directory. Inline references must stay inside the project; use `-f` for files outside it. uio never expands globs, shell variables or URLs, and never follows references inside attachments or instructions.
 
 Files and piped stdin are separate attachments (at most 32 per prompt). `--file` refuses FIFOs and devices; stdin from a terminal or `/dev/null` is ignored. Text attachments and piped text share a 1 MiB limit; when piped stdin exceeds the remaining budget, uio keeps its start and end around a marker such as `[3.9 MiB omitted]` and notes the omitted size on stderr. Waiting on an open stdin pipe prints a note naming `--no-stdin` after one second.
 
@@ -93,18 +93,18 @@ uio usage cache
 ```sh
 # 1. Loop over lines without uio consuming the loop's stdin
 while IFS= read -r file; do
-  uio --new --no-stdin --no-tools -q "Summarise $file"
+  uio --new --no-stdin --tools=off -q "Summarise $file"
 done < files.txt
 
 # 2. Extract structured fields from --json with jq
-uio --new --no-tools --json "hello" | jq -r '{status, response}'
+uio --new --tools=off --json "hello" | jq -r '{status, response}'
 
 # 3. Run inside a CI or build job with explicit limits and trust
 uio --new --trust --no-stdin --max-steps 5 --timeout 120 --json \
   "Check why the build failed" > report.json
 
 # 4. Write the final answer atomically on exit 0 with --output
-uio --new --no-tools --output release-notes.md "Draft release notes"
+uio --new --tools=off --output release-notes.md "Draft release notes"
 ```
 
 Use `--wait` or `--wait=SECONDS` when another invocation may hold the same conversation lease, and `--json-stream` to follow progress line by line:

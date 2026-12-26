@@ -20,7 +20,7 @@ Missing optional commands (`rg`, `fd`, `sd`, `ast-grep`, `jq`, `pgrep`) are info
 | Busy, exit 3 | Check `uio list --active`, pass `--wait`, or use a separate `--name`. Stale leases after a crash recover automatically on the next prompt or `uio cleanup`. The message names the process that holds the conversation. |
 | Provider unavailable or rate limited, exit 9 | Wait and run `uio retry` (add `--repeat` if the failed run already ran commands; see [retry](conversations.md#retry-a-prompt)). |
 | Context limit, exit 4 | [Compaction](compaction.md#when-it-happens) could not free enough space. Send a shorter prompt, `uio fork --at EVENT_ID`, or `uio clear`. |
-| Trust required, exit 6 | Confirm on `/dev/tty`, pass `--trust` explicitly, or use `--no-tools` ([permissions](permissions.md)). |
+| Trust required, exit 6 | Confirm on `/dev/tty`, pass `--trust` explicitly, or use `--tools=off` ([permissions](permissions.md)). |
 | Incomplete usage or unknown cost | Check model prices and `chat.include_usage` ([usage](input-output.md)); unknown is not zero. |
 | Broken settings / missing directory / interrupted tool | Fix the named TOML file ([settings](reference/settings.md)), run `uio clear` in an existing directory, or follow [data and recovery](data-and-recovery.md). |
 

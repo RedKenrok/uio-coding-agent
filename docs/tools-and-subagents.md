@@ -3,7 +3,7 @@
 The agent works through Bash. Every command starts fresh in the pinned working directory with stdin from `/dev/null`, merged output streams, and the [shell sandbox](permissions.md#shell-sandbox) on by default.
 
 ```sh
-uio --no-tools "explain this pasted code"
+uio --tools=off "explain this pasted code"
 uio --max-steps 10 --max-tokens 20000 --timeout 120 "investigate this failure"
 ```
 
@@ -61,7 +61,7 @@ When a command prints whole PNG, JPEG, GIF, WebP or PDF files (for example `cat 
 
 The model edits files with ordinary commands. The prompt explains two of them: `git apply` for several lines, which writes nothing unless every change fits, and `sed` for short replacements.
 
-uio also has its own patch command, `apply_patch`, which is off by default. Turn it on with `uio settings set tools.apply_patch true`, or for one prompt with `--set tools.apply_patch=true`. The model then finds `apply_patch` on `PATH`, and the prompt explains it instead of `git apply` and `sed`. It accepts Codex patches, SEARCH/REPLACE blocks and unified diffs, applying changes only when every hunk matches uniquely so a failed patch never leaves a half-edited file. Claude models see SEARCH/REPLACE first and other models see Codex format first; override per model with `models."PROVIDER/MODEL".edit_format` ([apply_patch reference](reference/apply-patch.md)). It also makes parallel edits to one file safe, which `git apply` and `sed` do not. The setting does not limit what commands can change; see [permissions](permissions.md) for that. You can always run `uio apply_patch` yourself.
+uio also has its own patch command, `apply_patch`, which is off by default. Turn it on with `uio settings set tools.apply_patch true`, or for one conversation with `--set tools.apply_patch=true` on its first prompt. The model then finds `apply_patch` on `PATH`, and the prompt explains it instead of `git apply` and `sed`. It accepts Codex patches, SEARCH/REPLACE blocks and unified diffs, applying changes only when every hunk matches uniquely so a failed patch never leaves a half-edited file. Claude models see SEARCH/REPLACE first and other models see Codex format first; override per model with `models."PROVIDER/MODEL".edit_format` ([apply_patch reference](reference/apply-patch.md)). It also makes parallel edits to one file safe, which `git apply` and `sed` do not. The setting does not limit what commands can change; see [permissions](permissions.md) for that. You can always run `uio apply_patch` yourself.
 
 ## Check commands after the model finishes
 
@@ -75,7 +75,7 @@ attempts = 2
 timeout_seconds = 600
 ```
 
-Checks run in order from the project root inside the sandbox only when files changed; a failure returns its output to the model up to `checks.attempts` times before stopping with exit 7 (`check.failed`). Runs that stop at a step, token or context limit run checks once as a report (keeping exit 4). Skip checks for one prompt with `--set checks.commands=`. Checks in `.agents/uio.toml` are listed in the [trust question](permissions.md).
+Checks run in order from the project root inside the sandbox only when files changed; a failure returns its output to the model up to `checks.attempts` times before stopping with exit 7 (`check.failed`). Runs that stop at a step, token or context limit run checks once as a report (keeping exit 4). Skip checks with `--set checks.commands=`: for the whole conversation on its first prompt, and once on a later one. Checks in `.agents/uio.toml` are listed in the [trust question](permissions.md).
 
 ## Hooks
 
@@ -96,7 +96,9 @@ after_run = ["./scripts/record-result"]
 
 ## Run without tools
 
-`--no-tools` (or `tools.enabled = false`) revokes Bash for one run while keeping the frozen tool definition so the [prompt cache](conversations.md#prompt-cache) stays warm. Any model call to Bash returns `not_run` ([exact text](reference/bash-tool.md#arguments)) and counts as a step. A conversation that starts without tools gets the instructions about them with the first prompt that allows them. Malformed Bash calls also return `not_run` with the expected shape so the model can retry.
+`--tools=off` (or `tools.enabled = false`) revokes Bash while keeping the frozen tool definition so the [prompt cache](conversations.md#prompt-cache) stays warm. Any model call to Bash returns `not_run` ([exact text](reference/bash-tool.md#arguments)) and counts as a step. A conversation that starts without tools gets the instructions about them with the first prompt that allows them. Malformed Bash calls also return `not_run` with the expected shape so the model can retry.
+
+On the first prompt, `--tools=off` counts for the whole conversation, and on a later prompt it counts once. `--tools` gives Bash back for one prompt, also when the settings disable it. A subagent gets no tools that its root run does not have ([how long a flag counts](configuration.md#how-long-a-flag-counts)).
 
 ## Delegate work
 
@@ -106,6 +108,8 @@ Primary agents can run subagents in parallel with `uio --name NAME "TASK"` (`&` 
 uio --subagent-effort low "delegate separate parser and lexer investigations"
 uio --subagent-model openai/gpt-6-sol --subagent-effort low "start children with this pair"
 ```
+
+A conversation keeps the subagent model and effort that a flag chose until another prompt changes them. Without such a flag, they follow the settings files. A flag of a subagent's own first prompt, such as `--max-steps`, also counts for its later prompts. The limits of the run that continues it still apply.
 
 Defaults: at most 4 unfinished subagents (`subagents.max_count`) and a shared 2,000,000 billed-token pool (`subagents.max_tokens`, divided per child; see [settings reference](reference/settings.md#additional-setting-leaves)). Inspect a subagent from your shell with `-c PARENT/NAME` (or bare `NAME` when unique). While a subagent runs a command, your terminal status line shows the subagent's name and current command.
 

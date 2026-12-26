@@ -112,6 +112,43 @@ func TestToolAccessNoticesOnTransitionsOnly(t *testing.T) {
 	}
 }
 
+// TestAccessChange protects the note on tool access in a compacted start: it uses the text of the notices, compares the access with what the frozen texts say, and is empty when they still hold or when the latest message already carries the notice. A conversation from before the system prompt named the sandbox has its summary in the opening notes.
+func TestAccessChange(t *testing.T) {
+	summary := func(network string) string { return SandboxSummary(Sandbox{Network: network}) }
+	rules := func(sandbox string) Rules {
+		return Rules{Directory: "/repo", Role: core.RolePrimary, Settings: store.ContextSettings{Sandbox: sandbox, EditFormat: "none"}, Subagents: core.SubagentSettings{MaxSubagents: 4}}
+	}
+	withTools := SystemText(true, rules(summary("off")))
+	withoutTools := SystemText(false, rules(""))
+	grant := GrantedNotice + "\n" + rules(summary("off")).Text()
+	for name, step := range map[string]struct {
+		frozen, notes string
+		tools         bool
+		sandbox       string
+		want          string
+	}{
+		"unchanged":                {withTools, "", true, summary("off"), ""},
+		"looser":                   {withTools, "", true, summary("on"), "Sandbox changed. " + summary("on")},
+		"looser, quoted":           {withTools, "Context changes\nSandbox changed. " + summary("on") + "\n---\n", true, summary("on"), ""},
+		"off":                      {withTools, "", true, "", SandboxOffNotice},
+		"turned on":                {SystemText(true, rules("")), "", true, summary("off"), "Sandbox changed. " + summary("off")},
+		"never on":                 {SystemText(true, rules("")), "", true, "", ""},
+		"revoked":                  {withTools, "", false, summary("on"), RevokedNotice},
+		"revoked, quoted":          {withTools, "Context changes\n" + RevokedNotice + "\n---\n", false, summary("off"), ""},
+		"never granted":            {withoutTools, "", false, summary("off"), ""},
+		"granted":                  {withoutTools, "", true, summary("off"), grant},
+		"granted, quoted":          {withoutTools, "Context changes\n" + grant + "\n---\n", true, summary("off"), ""},
+		"granted again":            {withoutTools, "Context changes\n" + GrantedNotice + " Use the supplied tool definition.\n---\n", true, summary("off"), grant},
+		"old conversation":         {"Old rules.\n" + summary("off") + "\n", "", true, summary("off"), ""},
+		"old start without tools":  {"Old rules.\nContext changes\n" + RevokedNotice + "\n---\n", "", false, "", ""},
+		"old start, later granted": {"Old rules.\nContext changes\n" + RevokedNotice + "\n---\n", "", true, summary("off"), grant},
+	} {
+		if got := AccessChange(step.frozen, step.notes, Access{Tools: step.tools, Rules: rules(step.sandbox)}); got != step.want {
+			t.Errorf("%s: got %q, want %q", name, got, step.want)
+		}
+	}
+}
+
 // TestFirstMessagesShareProjectContext protects prompt caching: conversations started in the same directory, also by a subagent, open with identical project context, and the message holds nothing else but the request.
 func TestFirstMessagesShareProjectContext(t *testing.T) {
 	initial := &session.Context{

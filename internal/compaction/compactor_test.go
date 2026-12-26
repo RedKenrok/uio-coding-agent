@@ -165,6 +165,42 @@ func TestCompactedStartDescribesTheSession(t *testing.T) {
 	}
 }
 
+// TestCompactedStartDescribesAccess protects the note on changed tool access and sandbox in every form of the start, next to the state of the session and before the latest message. The compactor hands over the frozen texts and the notes of the latest message without its request.
+func TestCompactedStartDescribesAccess(t *testing.T) {
+	compactor := testCompactor(t, 100000, "latest task", 100, 100)
+	compactor.history.Users[1] = message(t, 2, "Context changes\na notice\n---\nUser request\nlatest task", 0)
+	compactor.history.System = "frozen rules"
+	checkpoint := json.RawMessage(`{"type":"compaction"}`)
+	var seen State
+	note := ""
+	compactor.SetAccess(func(state State) (string, error) { seen = state; return note, nil })
+	plain, err := compactor.start(testDocument.Render(), checkpoint)
+	if err != nil || strings.Contains(plain.text, "\n---\n\n") {
+		t.Fatal(err, plain.text)
+	}
+	if !strings.HasPrefix(seen.Frozen, "frozen rules\n") || seen.Notes != "Context changes\na notice\n---\n" || seen.Latest.Instruction == "" {
+		t.Fatalf("%+v", seen)
+	}
+	note = "The access changed."
+	compactor.SetSession(func() string { return "The session holds: files.\n" })
+	for _, requested := range []bool{false, true} {
+		compactor.requested = requested
+		start, err := compactor.start(testDocument.Render(), checkpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, text := range map[string]string{"summary": start.text, "checkpoint": start.checkpointText} {
+			if !strings.Contains(text, "\n---\nThe access changed.\n\n---\nThe session holds: files.\n\n---\nLatest user message") {
+				t.Fatalf("the %s start does not describe the access: %s", name, text)
+			}
+		}
+	}
+	compactor.SetAccess(func(State) (string, error) { return "", errors.New("unreadable") })
+	if _, err = compactor.start(testDocument.Render(), nil); err == nil {
+		t.Fatal("a failed description was ignored")
+	}
+}
+
 // TestReadableCheckpointIsTheSummary protects the summary of a provider's compaction: readable text is used as it came, without uio's JSON validation, and stored as the objective a later summary index shows; an encrypted one renders no summary.
 func TestReadableCheckpointIsTheSummary(t *testing.T) {
 	compactor := testCompactor(t, 100000, "latest task")

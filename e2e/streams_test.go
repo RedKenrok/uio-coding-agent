@@ -87,20 +87,20 @@ func TestBrokenStreamsAreProviderFailures(t *testing.T) {
 	}
 
 	streams.answer("overloaded")
-	fixture.runReal(0, "--trust", "--no-tools", "first")
+	fixture.runReal(0, "--trust", "--tools=off", "first")
 	if failed, completed := attempts(); failed != 1 || completed != 1 {
 		t.Fatalf("an early failure must be retried once: %d failed, %d completed", failed, completed)
 	}
 
 	streams.answer("overloaded", "overloaded")
-	fixture.runReal(core.ExitProviderRetry, "--no-tools", "second")
+	fixture.runReal(core.ExitProviderRetry, "--tools=off", "second")
 	if failed, completed := attempts(); failed != 2 || completed != 0 {
 		t.Fatalf("the retry must happen once: %d failed, %d completed", failed, completed)
 	}
 
 	for _, way := range []string{"reset", "incomplete"} {
 		streams.answer(way, way)
-		fixture.runReal(core.ExitProviderRetry, "--no-tools", way)
+		fixture.runReal(core.ExitProviderRetry, "--tools=off", way)
 		if failed, completed := attempts(); failed+completed > 1 {
 			t.Fatalf("%s: a stream that failed after output must not be retried: %d failed, %d completed", way, failed, completed)
 		}

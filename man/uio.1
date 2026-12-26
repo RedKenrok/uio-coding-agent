@@ -28,14 +28,33 @@ uio \-\-edit\-file PATH
 Send a turn to the conversation attached to this shell. A one\-word prompt that
 is also a command word needs \-\-, for example: uio \-\- status
 
+Which conversation:
   \-\-new                 start a new conversation for this prompt only
   \-\-name NAME           continue or create the conversation named NAME
   \-c, \-\-conversation REF
                         use another conversation for this prompt only
-  \-\-model MODEL         use MODEL for this conversation from now on
-  \-\-effort LEVEL        reasoning effort for this conversation from now on
+
+Kept until another prompt changes them:
+  \-\-model MODEL         provider/model of this conversation
+  \-\-effort LEVEL        reasoning effort of this conversation
   \-\-subagent\-model MODEL, \-\-subagent\-effort LEVEL
-                        starting choice for subagents started during this run
+                        starting choice for the subagents of this conversation
+
+Kept for the whole conversation when they are on its first prompt, and for one
+prompt only on a later one:
+  \-\-tools               turn Bash on, whatever the settings or the first prompt
+                        chose (use \-\-tools=off to turn it off)
+  \-\-network             let sandboxed commands use the proxy network (use
+                        \-\-network=on for full access)
+  \-\-max\-steps N, \-\-max\-tokens N, \-\-timeout SECONDS
+                        bound each prompt
+  \-q, \-\-quiet           show only the final answer
+  \-v, \-\-verbose         show full commands, their output and timings
+  \-\-set KEY=VALUE       override one setting (repeatable), for example
+                        \-\-set checks.commands=; model and effort settings are
+                        kept like their flags, retention settings never
+
+For this prompt only:
   \-e, \-\-edit            write the prompt in VISUAL, EDITOR or the first
                         available of nano, pico, vim and vi, starting with
                         PROMPT when given; an empty file sends nothing and
@@ -46,31 +65,25 @@ is also a command word needs \-\-, for example: uio \-\- status
   \-\-references          attach @path or @{path with spaces}:N\-M, escape with @@
   \-\-no\-stdin            leave standard input unread, for example in a
                         while read loop
-  \-\-max\-steps N, \-\-max\-tokens N, \-\-timeout SECONDS
-                        bound this run
-  \-\-wait, \-\-wait=SECONDS
-                        wait up to SECONDS (default 60) for a busy conversation
-  \-\-output FILE         write the final answer atomically to FILE on exit 0;
-                        with \-\-json, a failed run prints its result to stdout
-  \-\-dry\-run             preview conversation, model, sources, attachments,
-                        sandbox, hooks, limits and trust without sending anything
-  \-\-no\-tools            disable Bash for this run
-  \-\-set KEY=VALUE       override one setting for this run only (repeatable),
-                        for example \-\-set checks.commands=
-  \-\-network             let sandboxed commands use the proxy network for this
-                        run (use \-\-network=on for full access)
-  \-\-trust               trust the directory and its settings file without asking
   \-\-schema FILE         end the run with one JSON value that matches the JSON
                         Schema in FILE, or inline when it starts with {; it
                         alone is printed on stdout, and a mismatch exits 7
-  \-q, \-\-quiet           show only the final answer
-  \-v, \-\-verbose         show full commands, their output and timings
+  \-\-output FILE         write the final answer atomically to FILE on exit 0;
+                        with \-\-json, a failed run prints its result to stdout
   \-\-json                print the result envelope as JSON
   \-\-json\-stream         print one JSON event per line while the run works,
                         ending with the same result (uio help json)
+  \-\-wait, \-\-wait=SECONDS
+                        wait up to SECONDS (default 60) for a busy conversation
+  \-\-dry\-run             preview conversation, model, sources, attachments,
+                        sandbox, hooks, limits and trust without sending anything
 
-Start the prompt with /skill:NAME to use a discovered skill. A busy
-conversation exits 3; run parallel work in separate named conversations:
+Remembered for the folder:
+  \-\-trust               trust the directory and its settings file without asking
+
+The output of uio status names what a conversation started with. Start the prompt
+with /skill:NAME to use a discovered skill. A busy conversation exits 3; run
+parallel work in separate named conversations:
   uio \-\-name lexer '...' & uio \-\-name parser '...' & wait
 .fi
 .SS status
@@ -82,7 +95,7 @@ uio status [\-c REF] \-\-requests [\-\-json]
 uio status [\-c REF] \-\-refresh [\-\-json]
 
 Show the conversation attached to this shell, or the one \-c names, including
-its estimated context use, instruction file state, token totals and cost. The
+the flags it started with, its estimated context use, instruction file state, token totals and cost. The
 report reads stored data only; it sends nothing to the provider.
 
   \-c, \-\-conversation REF  inspect this conversation instead of the attached one
@@ -222,7 +235,7 @@ after the inherited history, and requires trust for the new folder.
 Send the latest prompt again as a new run.
 .PP
 .nf
-uio retry [\-c REF] [\-\-repeat] [\-\-expect RUN_ID] [\-\-wait | \-\-wait=SECONDS] [\-\-output FILE] [\-\-trust] [\-\-no\-tools] [\-\-set KEY=VALUE] [\-\-network] [\-\-max\-steps N] [\-\-max\-tokens N] [\-\-timeout SECONDS] [\-\-json | \-\-json\-stream]
+uio retry [\-c REF] [\-\-repeat] [\-\-expect RUN_ID] [\-\-wait | \-\-wait=SECONDS] [\-\-output FILE] [\-\-trust] [\-\-tools | \-\-tools=off] [\-\-set KEY=VALUE] [\-\-network] [\-\-max\-steps N] [\-\-max\-tokens N] [\-\-timeout SECONDS] [\-\-json | \-\-json\-stream]
 
 Send the latest prompt of the attached conversation, or the one \-c names, again
 as a new run. It reuses the stored text, piped input, attached files and
@@ -242,8 +255,11 @@ stays in the history, so the model sees what it already did.
 Without \-\-repeat, retry only sends a prompt whose run failed, stopped or was
 interrupted before it ran anything. It keeps stricter limits of the earlier
 run: no tools, fewer steps, fewer tokens, a shorter timeout and less network.
-A one\-run \-\-network is not renewed. It never undoes files or reruns old tool
-calls. To change the model or the input, send a new prompt instead.
+\-\-tools and \-\-network give access back for this run. Extra access that a flag
+gave to the earlier run alone is not renewed. The values that the conversation
+started with apply as for a prompt, and flags of a retry never change them. It
+never undoes files or reruns old tool calls. To change the model or the input,
+send a new prompt instead.
 .fi
 .SS compact
 Compact the attached conversation now.
@@ -442,8 +458,9 @@ comma\-separated items and maps as name=value pairs, for example:
   uio settings add sandbox.allowed_domains api.example.com
 
 The prompt flags \-\-model, \-\-effort, \-\-subagent\-model, \-\-subagent\-effort,
-\-\-max\-steps, \-\-max\-tokens, \-\-timeout, \-\-no\-tools, \-\-set and \-\-network show the
-settings a prompt with those flags would use.
+\-\-max\-steps, \-\-max\-tokens, \-\-timeout, \-\-tools, \-\-set and \-\-network show
+the settings a prompt with those flags would use. With \-c REF, "conversation
+start" marks a value that a flag of its first prompt chose.
 .fi
 .SS doctor
 Check shell continuity, project, paths, credentials and Bash commands.
@@ -584,7 +601,7 @@ PAGER pipes uio history output when stdout is a terminal.
 uio \-\-edit runs VISUAL, or else EDITOR, or else the first available of nano,
 pico, vim and vi.
 
-uio does not read .env files. Choose a model for one prompt with a flag:
+uio does not read .env files. Choose a model for a new conversation with a flag:
   uio \-\-new \-\-model anthropic/claude\-sonnet\-5\-6 "review this diff"
 .fi
 .SH EXIT STATUS
@@ -672,7 +689,7 @@ the rest of your home folder, and cannot change Git hooks or settings files.
 They have no network unless you allow it. Repository files, skills and
 attached text can influence the commands the model runs. Where the sandbox
 cannot run, tool calls are refused.
-  uio \-\-network "PROMPT"                   allow the network for one prompt
+  uio \-\-network "PROMPT"                   allow the network (see below)
   uio settings set sandbox.write_paths ~/other\-repo
                                            allow another folder
   uio doctor                               show what this system enforces
@@ -688,8 +705,11 @@ uio exits 6.
   uio trust remove DIR       stop trusting DIR
 
 Without tools the model answers in text and cannot run commands:
-  uio \-\-no\-tools "explain this code"       for one run
+  uio \-\-tools=off "explain this code"
   uio settings set tools.enabled false     for every run
+
+\-\-network and \-\-tools stay for the whole conversation when they are on its first
+prompt. On a later prompt they count for that prompt only.
 
 Inside an agent run, uio only starts subagents and inspects; it cannot change
 settings, trust or the shell's conversation. A subagent can only inspect its

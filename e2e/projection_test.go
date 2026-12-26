@@ -121,7 +121,7 @@ func TestProjectionAcrossProcesses(t *testing.T) {
 		t.Fatal(count)
 	}
 	// Revoking tool access appends to the same epoch.
-	fixture.run(0, "--no-tools", "disabled")
+	fixture.run(0, "--tools=off", "disabled")
 	if err := database.QueryRow(`SELECT count(*) FROM projection_epochs`).Scan(&count); err != nil {
 		t.Fatal(err)
 	}

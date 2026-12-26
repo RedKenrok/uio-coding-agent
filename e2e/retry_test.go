@@ -40,7 +40,7 @@ func runWithInput(t *testing.T, fixture *testFixture, code int, input string, ar
 	return stdout.String(), stderr.String()
 }
 
-// TestRetryResendsTheStoredPrompt fails a prompt that carries piped input, an attached text file, an image and a schema, changes the file on disk and checks that uio retry sends the stored input unchanged as a new turn, keeps --no-tools, announces itself to the model and refuses to repeat a completed run without --repeat, all without a provider request for the refusals.
+// TestRetryResendsTheStoredPrompt fails a prompt that carries piped input, an attached text file, an image and a schema, changes the file on disk and checks that uio retry sends the stored input unchanged as a new turn, keeps --tools=off, announces itself to the model and refuses to repeat a completed run without --repeat, all without a provider request for the refusals.
 func TestRetryResendsTheStoredPrompt(t *testing.T) {
 	fixture := setup(t)
 	fakeProvider := newRecorder(t, "")
@@ -52,7 +52,7 @@ func TestRetryResendsTheStoredPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	schema := `{"type":"object","properties":{"retrymarker":{"type":"string"}},"required":["retrymarker"],"additionalProperties":false}`
-	first, _ := runWithInput(t, fixture, 10, "piped words\n", "--trust", "--no-tools", "--json", "--schema", schema, "-f", "note.txt", "-f", "shot.png", "summarize the input")
+	first, _ := runWithInput(t, fixture, 10, "piped words\n", "--trust", "--tools=off", "--json", "--schema", schema, "-f", "note.txt", "-f", "shot.png", "summarize the input")
 	var failed retryEnvelope
 	if err := json.Unmarshal([]byte(first), &failed); err != nil || failed.Status != "failed" || failed.RetryOf != nil {
 		t.Fatal(first, err)
@@ -102,7 +102,7 @@ func TestRetryResendsTheStoredPrompt(t *testing.T) {
 	}
 	var tools int
 	if err := fixture.database().QueryRow(`SELECT tools FROM runs WHERE id=?`, retried.Run).Scan(&tools); err != nil || tools != 0 {
-		t.Fatal("the retry must keep --no-tools of the earlier run", tools, err)
+		t.Fatal("the retry must keep --tools=off of the earlier run", tools, err)
 	}
 
 	// The retried run completed, so sending it again needs --repeat, and the refusal costs no request.
@@ -129,7 +129,7 @@ func TestRetryInAForkUsesTheInheritedPrompt(t *testing.T) {
 	fakeProvider := newRecorder(t, "")
 	fakeProvider.status = 401
 	fakeProvider.configure(fixture, "")
-	output, _ := fixture.runReal(10, "--trust", "--no-tools", "--name", "original", "--json", "inherited question")
+	output, _ := fixture.runReal(10, "--trust", "--tools=off", "--name", "original", "--json", "inherited question")
 	var failed retryEnvelope
 	if err := json.Unmarshal([]byte(output), &failed); err != nil {
 		t.Fatal(output, err)
@@ -188,7 +188,7 @@ func TestRetryRefusesAMovedProvider(t *testing.T) {
 	fakeProvider.status = 401
 	fakeProvider.configure(fixture, "")
 	writeProject(t, fixture, map[string]string{"note.txt": "attached note\n"})
-	fixture.runReal(10, "--trust", "--no-tools", "-f", "note.txt", "read the note")
+	fixture.runReal(10, "--trust", "--tools=off", "-f", "note.txt", "read the note")
 	// localhost reaches the same test server under another host name, which is what a changed base_url looks like.
 	path := filepath.Join(filepath.Dir(fixture.dataDirectory), "config", "uio", "config.toml")
 	content, err := os.ReadFile(path)
@@ -215,7 +215,7 @@ func TestRetryRefusesAMovedProvider(t *testing.T) {
 	fakeProvider.mutex.Lock()
 	fakeProvider.status = 401
 	fakeProvider.mutex.Unlock()
-	fixture.runReal(10, "--no-tools", "only text")
+	fixture.runReal(10, "--tools=off", "only text")
 	fakeProvider.mutex.Lock()
 	fakeProvider.status = 0
 	fakeProvider.mutex.Unlock()

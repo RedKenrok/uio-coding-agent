@@ -20,7 +20,7 @@ type Admission struct {
 	Message store.Message
 	// Initial is the discovery snapshot of a conversation's first message.
 	Initial *session.Context
-	// GrantedDiscovery carries the executable hints and skill catalog discovered when a conversation that started with --no-tools enables tools for the first time.
+	// GrantedDiscovery carries the executable hints and skill catalog discovered when a conversation that started with --tools=off enables tools for the first time.
 	GrantedDiscovery *session.Context
 	// Rules are the tool rules of this run. Only a first grant repeats them in a message; the system prompt holds them otherwise.
 	Rules Rules
@@ -64,10 +64,8 @@ func contextNotice(change Admission) string {
 	case justGranted && moved:
 		lines = append(lines, GrantedNotice)
 	case justGranted && change.GrantedDiscovery != nil:
-		lines = append(lines, GrantedNotice, change.Rules.Text())
-		if granted := change.GrantedDiscovery; len(granted.Skills) > 0 {
-			lines = append(lines, strings.TrimSuffix(formatSkillCatalog(granted.Dir, granted.SkillsPath, granted.GlobalSkillsPath, granted.Skills), "\n"))
-		}
+		granted := change.GrantedDiscovery
+		lines = append(lines, firstGrant(change.Rules, formatSkillCatalog(granted.Dir, granted.SkillsPath, granted.GlobalSkillsPath, granted.Skills))...)
 	case justGranted:
 		lines = append(lines, grantedAgainNotices(previous, message, admission)...)
 	case previous != nil && tools && !moved:
@@ -147,11 +145,7 @@ func toolChangeNotices(previous, current store.ContextSettings, admission core.A
 		}
 	}
 	if current.Sandbox != previous.Sandbox {
-		if current.Sandbox == "" {
-			lines = append(lines, SandboxOffNotice)
-		} else {
-			lines = append(lines, "Sandbox changed. "+current.Sandbox)
-		}
+		lines = append(lines, sandboxNotice(current.Sandbox))
 	}
 	if notice := bashVersionNotice(previous, current); notice != "" {
 		lines = append(lines, notice)
@@ -163,6 +157,58 @@ func toolChangeNotices(previous, current store.ContextSettings, admission core.A
 		lines = append(lines, "This model reads "+ReadableKinds(current.Images, current.PDFs)+". "+FileGuidance(current.Images, current.PDFs))
 	}
 	return lines
+}
+
+// sandboxNotice announces that summary describes the sandbox from now on, or that the sandbox is gone when it is empty.
+func sandboxNotice(summary string) string {
+	if summary == "" {
+		return SandboxOffNotice
+	}
+	return "Sandbox changed. " + summary
+}
+
+// firstGrant announces tool access to a model that never read the tool rules, with the rules and the skill catalog.
+func firstGrant(rules Rules, catalog string) []string {
+	lines := []string{GrantedNotice, rules.Text()}
+	if catalog != "" {
+		lines = append(lines, strings.TrimSuffix(catalog, "\n"))
+	}
+	return lines
+}
+
+// Access is the tool access of a conversation at one moment, for a comparison with what its frozen texts say.
+type Access struct {
+	Tools bool
+	// Rules are the tool rules in force, with the sandbox.
+	Rules Rules
+	// Discovery holds the paths and the automatic skills that a first grant names.
+	Discovery session.Context
+}
+
+// AccessChange returns the notices that a compacted start repeats: those about tool access and the sandbox that current needs because frozen, the system prompt with the opening notes of the first message, says something else. It is empty when frozen still holds, or when notes, the notices in front of the latest message, already say it.
+func AccessChange(frozen, notes string, current Access) string {
+	// A conversation from before the system prompt named missing tools has the notice of a revocation in its first message instead.
+	started := !strings.Contains(frozen, NoToolsGuidance) && !strings.Contains(frozen, RevokedNotice)
+	summary := current.Rules.Settings.Sandbox
+	var lines []string
+	switch {
+	case started && !current.Tools:
+		lines = []string{RevokedNotice}
+	case !started && current.Tools:
+		discovery := current.Discovery
+		// A message that grants the tools again repeats only some of the rules, so its notice alone is not enough.
+		if strings.Contains(notes, current.Rules.Text()) {
+			return ""
+		}
+		lines = firstGrant(current.Rules, formatSkillCatalog(discovery.Dir, discovery.SkillsPath, discovery.GlobalSkillsPath, discovery.Skills))
+	case current.Tools && summary == "" && strings.Contains(frozen, sandboxOpening), current.Tools && summary != "" && !strings.Contains(frozen, summary):
+		lines = []string{sandboxNotice(summary)}
+	}
+	text := strings.Join(lines, "\n")
+	if strings.Contains(notes, text) {
+		return ""
+	}
+	return text
 }
 
 // PatchRemovedNotice tells the model that apply_patch is gone, because the frozen system prompt may still ask for it.

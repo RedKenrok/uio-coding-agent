@@ -147,7 +147,7 @@ func TestHookTimeoutEndsRun(t *testing.T) {
 	}
 }
 
-// TestAfterRunHookOnlyObserves runs three after_run hooks: one reads its input and passes, the others try to write the project and a temporary index in the Git folder, which their sandbox blocks. A failure is a warning that leaves the run's result alone. --no-hooks and --no-tools run no hooks, and the JSON stream reports each hook.
+// TestAfterRunHookOnlyObserves runs three after_run hooks: one reads its input and passes, the others try to write the project and a temporary index in the Git folder, which their sandbox blocks. A failure is a warning that leaves the run's result alone. --no-hooks and --tools=off run no hooks, and the JSON stream reports each hook.
 func TestAfterRunHookOnlyObserves(t *testing.T) {
 	fixture := setup(t)
 	reader := `input=$(cat); case "$input" in *'"event":"after_run"'*'"paths":["a.txt"]'*'"status":"completed"'*) ;; *) exit 9 ;; esac`
@@ -172,7 +172,7 @@ func TestAfterRunHookOnlyObserves(t *testing.T) {
 	if strings.Count(stdout, `"type":"hook.finished"`) != 3 || !strings.Contains(stdout, `"hook":"after_run"`) {
 		t.Error("the stream must report each hook:", stdout)
 	}
-	for _, args := range [][]string{{"--set", "hooks.after_run="}, {"--no-tools"}} {
+	for _, args := range [][]string{{"--set", "hooks.after_run="}, {"--tools=off"}} {
 		if stdout, stderr = fixture.runReal(0, append(append([]string{"--trust", "--json"}, args...), "once more")...); len(decodeHooks(t, stdout).Hooks) != 0 || strings.Contains(stderr, "hook after_run") {
 			t.Error(args, "must run no hooks:", stdout, stderr)
 		}

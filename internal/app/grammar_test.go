@@ -15,7 +15,7 @@ func parse(arguments []string) (cli.Options, error) {
 
 // TestGrammar protects the basic accept and reject rules of the command line: prompt words need no quoting after --, a stray word is rejected rather than treated as a prompt, and flags that exclude each other are refused.
 func TestGrammar(t *testing.T) {
-	good := [][]string{{"hello world"}, {"--", "fix", "the", "tests"}, {"--name", "a", "hello"}, {"history", "-c", "thing", "--events"}, {"continue", "-"}, {"clear"}, {"--version", "--verbose"}, {"--no-tools", "hello"}, {"--set", "checks.commands=", "hello"}}
+	good := [][]string{{"hello world"}, {"--", "fix", "the", "tests"}, {"--name", "a", "hello"}, {"history", "-c", "thing", "--events"}, {"continue", "-"}, {"clear"}, {"--version", "--verbose"}, {"--tools=off", "hello"}, {"--set", "checks.commands=", "hello"}}
 	for _, arguments := range good {
 		if _, err := parse(arguments); err != nil {
 			t.Errorf("%q: %v", arguments, err)
@@ -128,7 +128,7 @@ func TestCompactGrammar(t *testing.T) {
 			t.Fatal(arguments, err)
 		}
 	}
-	for _, arguments := range [][]string{{"compact", "one", "two"}, {"compact", "--list"}, {"compact", "--show", "id"}, {"compact", "--accept", "id"}, {"compact", "--discard", "id"}, {"compact", "--at", "12"}, {"compact", "--model", "fake/echo"}, {"compact", "--effort", "low"}, {"compact", "--max-tokens", "10"}, {"compact", "--timeout", "60"}, {"compact", "--no-tools"}} {
+	for _, arguments := range [][]string{{"compact", "one", "two"}, {"compact", "--list"}, {"compact", "--show", "id"}, {"compact", "--accept", "id"}, {"compact", "--discard", "id"}, {"compact", "--at", "12"}, {"compact", "--model", "fake/echo"}, {"compact", "--effort", "low"}, {"compact", "--max-tokens", "10"}, {"compact", "--timeout", "60"}, {"compact", "--tools=off"}} {
 		if _, err := parse(arguments); err == nil {
 			t.Fatal("accepted", arguments)
 		}

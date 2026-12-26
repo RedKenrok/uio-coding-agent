@@ -30,17 +30,16 @@ type configFile struct {
 
 // settingsView is what "uio settings" shows, in its JSON form. The text form prints the same entries.
 type settingsView struct {
-	GlobalFolder             string               `json:"global_folder"`
-	GlobalSkills             string               `json:"global_skills"`
-	Discovery                *discovery.Paths     `json:"discovery"`
-	Selection                string               `json:"selection"`
-	UserConfig               configFile           `json:"user_config"`
-	ProjectConfig            configFile           `json:"project_config"`
-	ConversationID           *string              `json:"conversation_id"`
-	Settings                 []config.Entry       `json:"settings"`
-	Derived                  map[string]any       `json:"derived"`
-	Snapshot                 *store.LocalSettings `json:"snapshot"`
-	PinnedSandboxDifferences []string             `json:"pinned_sandbox_differences,omitempty"`
+	GlobalFolder   string               `json:"global_folder"`
+	GlobalSkills   string               `json:"global_skills"`
+	Discovery      *discovery.Paths     `json:"discovery"`
+	Selection      string               `json:"selection"`
+	UserConfig     configFile           `json:"user_config"`
+	ProjectConfig  configFile           `json:"project_config"`
+	ConversationID *string              `json:"conversation_id"`
+	Settings       []config.Entry       `json:"settings"`
+	Derived        map[string]any       `json:"derived"`
+	Snapshot       *store.LocalSettings `json:"snapshot"`
 }
 
 // inspected is the conversation whose settings are shown, and the project file it uses.
@@ -49,11 +48,10 @@ type inspected struct {
 	snapshot     *store.LocalSettings
 	historical   *store.SubagentChoice
 	// project is the selected project settings file; empty when there is none.
-	project            string
-	paths              *discovery.Paths
-	selection          string
-	workingDirectory   string
-	pinnedSandboxDiffs []string
+	project          string
+	paths            *discovery.Paths
+	selection        string
+	workingDirectory string
 }
 
 // handleSettings shows the settings a run would use, or writes one setting to the user or project file.
@@ -95,21 +93,17 @@ func handleSettings(invocation *invocation) error {
 			return err
 		}
 	}
-	// Apply the first message's pinned sandbox settings before CLI overrides so uio settings shows what runs in this conversation and reports when the file differs.
-	if target.conversation != nil && target.snapshot != nil {
-		firstSnapshot, err := invocation.store.FirstSettingsSnapshot(invocation.ctx, target.conversation.ID)
-		if err != nil {
-			return exitcode.With(core.ExitFailure, err)
-		}
-		if firstSnapshot != nil {
-			target.pinnedSandboxDiffs = catalog.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
-		}
-	}
-	if err = catalog.Override(options.Overrides); err != nil {
+	err = catalog.ResolveSettings(target.snapshot.StartValues(), options.Overrides)
+	showSettingsWarnings(catalog.Warnings)
+	if err != nil {
 		return exitcode.With(core.ExitUsage, err)
 	}
 	if conversation := target.conversation; conversation != nil {
 		model, effort, err := invocation.store.Choice(invocation.ctx, conversation.ID)
+		var carried store.Carried
+		if err == nil {
+			carried, err = invocation.store.Carried(invocation.ctx, conversation.ID)
+		}
 		if err != nil {
 			return exitcode.With(core.ExitFailure, err)
 		}
@@ -117,10 +111,10 @@ func handleSettings(invocation *invocation) error {
 		if conversation.Origin != "subagent" {
 			parent = nil
 		}
-		usecase.PrimaryChoice(&catalog.Loaded, options.Overrides, model, effort, conversation.ID, parent)
+		usecase.PrimaryChoice(&catalog.Loaded, options.Overrides, model, effort, carried.Subagents, conversation.ID, parent)
 	}
 	if invocation.parent != nil {
-		usecase.RootRestrictions(&catalog.Loaded, options.Overrides.Verbosity != "", invocation.parent)
+		usecase.RootRestrictions(&catalog.Loaded, invocation.parent)
 	}
 	view, err := settingsReport(invocation, catalog, target)
 	if err != nil {
@@ -199,7 +193,7 @@ func settingsLocks() string {
 func writeSetting(invocation *invocation, catalog models.Catalog, target *inspected) (models.Catalog, error) {
 	options := invocation.options
 	preview := catalog
-	if err := preview.Override(options.Overrides); err != nil {
+	if err := preview.ResolveSettings(target.snapshot.StartValues(), options.Overrides); err != nil {
 		return catalog, exitcode.With(core.ExitUsage, err)
 	}
 	// Command-line overrides apply to this invocation's own output too.
@@ -320,16 +314,15 @@ func settingsReport(invocation *invocation, catalog models.Catalog, target inspe
 	snapshot := target.snapshot
 	folder := filepath.Dir(catalog.Path)
 	view := settingsView{
-		GlobalFolder:             folder,
-		GlobalSkills:             filepath.Join(folder, "skills"),
-		Discovery:                target.paths,
-		Selection:                target.selection,
-		UserConfig:               configFile{catalog.Path, exists(catalog.Path)},
-		ProjectConfig:            configFile{target.project, exists(target.project)},
-		Settings:                 nil,
-		Derived:                  derived,
-		Snapshot:                 snapshot,
-		PinnedSandboxDifferences: target.pinnedSandboxDiffs,
+		GlobalFolder:  folder,
+		GlobalSkills:  filepath.Join(folder, "skills"),
+		Discovery:     target.paths,
+		Selection:     target.selection,
+		UserConfig:    configFile{catalog.Path, exists(catalog.Path)},
+		ProjectConfig: configFile{target.project, exists(target.project)},
+		Settings:      nil,
+		Derived:       derived,
+		Snapshot:      snapshot,
 	}
 	if target.conversation != nil {
 		view.ConversationID = &target.conversation.ID
@@ -426,9 +419,6 @@ func renderSettings(invocation *invocation, catalog models.Catalog, target inspe
 		if options.SettingsKey == "" {
 			invocation.presentation.Println("User settings: " + fileLabel(catalog.Path))
 			invocation.presentation.Println("Project settings: " + fileLabel(target.project))
-			if len(view.PinnedSandboxDifferences) > 0 {
-				invocation.presentation.Println("Sandbox pinned: " + strings.Join(view.PinnedSandboxDifferences, ", ") + " (differs from the settings file; pinned by the first message)")
-			}
 			invocation.presentation.Println("")
 		}
 		for _, entry := range view.Settings {
@@ -499,7 +489,7 @@ func describeSettings(presentation *output.Presentation, entries []config.Entry,
 func printSetting(presentation *output.Presentation, entry config.Entry, detailed bool) {
 	line := entry.Key + " = " + valueLabel(entry.Effective)
 	if entry.Source.Kind != "builtin" && entry.Source.Kind != "derived" {
-		line += "  (" + sourceLabel(entry.Source) + ")"
+		line += "  (" + sourceLabel(entry.Source) + hiddenLabel(entry) + ")"
 	}
 	presentation.Println(line)
 	if !detailed {
@@ -535,6 +525,22 @@ func printSetting(presentation *output.Presentation, entry config.Entry, detaile
 		presentation.Println("  " + config.Key(parts[:2]) + " does not exist yet; setting its fields creates it.")
 	}
 	presentation.Println("  example: " + settingExample(entry))
+}
+
+// hiddenLabel names the value in the settings files that a start value of the conversation hides, or is empty when they agree or no file sets the key. A person who edits a file would otherwise not see why the conversation does not follow it.
+func hiddenLabel(entry config.Entry) string {
+	if entry.Source.Kind != "conversation_start" {
+		return ""
+	}
+	for _, layer := range []struct{ kind, name string }{{"project_config", "project"}, {"user_config", "user"}} {
+		if configured := entry.Configured[layer.kind]; configured != nil {
+			if valueLabel(configured) == valueLabel(entry.Effective) {
+				return ""
+			}
+			return ", hides " + valueLabel(configured) + " in the " + layer.name + " settings"
+		}
+	}
+	return ""
 }
 
 // settingExamples are values of keys whose type alone does not suggest a valid value, keyed by the full key of a setting or the field name of a record.
@@ -653,8 +659,8 @@ func sourceLabel(origin core.SettingOrigin) string {
 		return "flag " + origin.Detail
 	case "conversation":
 		return "this conversation"
-	case "pinned":
-		return "pinned"
+	case "conversation_start":
+		return "conversation start " + origin.Detail
 	case "root_run":
 		return "parent run"
 	case "provider":

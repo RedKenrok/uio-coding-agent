@@ -5,15 +5,20 @@ subagent starts without this conversation, so give it every fact it needs. Its
 answer is printed on stdout; progress and errors go to stderr.
 
   --model MODEL, --effort LEVEL
-                        choose the subagent's model and reasoning effort
+                        choose the subagent's model and reasoning effort, which
+                        it keeps until another prompt changes them
   -f, --file PATH       attach PATH, PATH:N or PATH:N-M (repeatable)
   --references          attach @path or @{path with spaces}:N-M, escape with @@
   --max-steps N, --max-tokens N, --timeout SECONDS
-                        bound the subagent; it can only lower this run's limits
-  --no-tools            run the subagent without Bash
+                        bound each prompt of the subagent; it can only lower
+                        this run's limits
+  --tools=off, --tools  run the subagent without or with Bash
   --schema FILE         make the answer one JSON value that matches the JSON
                         Schema in FILE, or inline when it starts with {
   --json                print the result envelope as JSON
+
+Limits and --tools on the first prompt of NAME stay for its later prompts; on
+a later prompt they count once.
 
 Run subagents in parallel with separate names:
   uio --name lexer "..." & uio --name parser "..." & wait

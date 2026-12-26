@@ -30,7 +30,7 @@ func TestSearch(t *testing.T) {
 	base := fixture.status()
 	fixture.run(0, "fork", "alt")
 	alternative := fixture.status()
-	fixture.run(0, "--no-tools", "try a token bucket")
+	fixture.run(0, "--tools=off", "try a token bucket")
 	search := func(query ...string) searchResult {
 		t.Helper()
 		output, _ := fixture.run(0, append(append([]string{"search"}, query...), "--json")...)
@@ -77,7 +77,7 @@ func TestSearch(t *testing.T) {
 		t.Fatal("a fork before the first run must hold none of its events:", history)
 	}
 
-	fixture.run(0, "--new", "--no-tools", "a secret plan")
+	fixture.run(0, "--new", "--tools=off", "a secret plan")
 	if result = search("secret"); result.Total != 1 {
 		t.Fatalf("%+v", result)
 	}
