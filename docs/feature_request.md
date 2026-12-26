@@ -25,6 +25,28 @@ These ideas need a concrete use case or a design decision before they become pla
 - **Automatic provider fallback.** Allow an explicit fallback after availability failures. Require prior consent for each destination that can receive history and attachments. Account for different capabilities, prices and duplicate requests.
 - **Prompt cache inspection.** Explain which parts of the next request are likely to reuse the cache. Distinguish local evidence from provider cache state that uio cannot observe. `uio usage cache` already describes past requests.
 
+### A Bash session that keeps its state
+
+Each Bash command starts a fresh shell, so its variables, functions and working directory are gone in the next one. The model must write a result to a file or compute it again. With a session, it could load data once, look at a small part and decide the next step, while the full data stays out of the context.
+
+The session could be a command on `PATH`, like `apply_patch`, so the Bash tool and the prompt cache stay unchanged:
+
+```sh
+bash_session <<'EOF'
+files=$(rg -l 'retryPolicy' internal)
+wc -l <<<"$files"
+EOF
+```
+
+A later `bash_session` could then use `files`. There are two ways to build it:
+
+- **Saved state.** Each call starts a new Bash, restores the variables, functions and working directory from a file, runs the script and saves them again. No process stays alive, so timeouts, output limits and the sandbox work as they do now. A prototype worked with the Bash 3.2 of macOS and with Bash 5.3. A call took under 20 ms with little state, and up to 70 ms with a variable of 1 MB. Open files and background jobs are not kept. A script that is killed, or that sets its own `EXIT` trap, does not save its changes.
+- **A live process.** One Bash stays open until the run ends and keeps everything. Design it together with [background processes](#background-processes-during-a-run), because supervision ends each process group with its command.
+
+Saved state is the simpler first candidate. OpenCode [reports](https://anoma.ly/notes/codemode/) 15 to 20% fewer input tokens from keeping values between scripts, but in JavaScript and by its own measurement. Whether large models gain the same from Bash is unknown, so compare both arms with `tools/eval` on several model sizes. First add tasks that need the same data in several steps.
+
+Decide what happens when two sessions run at the same time, how large the state may grow, whether it may last beyond the run, how secrets in variables are protected, and whether each subagent gets its own session.
+
 ## Deferred
 
 These ideas are not prioritised. Each one keeps its open questions until it is picked up again.
@@ -60,12 +82,6 @@ A sandboxed command can use all memory and start processes until the user's own 
 ### Background processes during a run
 
 Every Bash command ends its process group, so a dev server started in one step is gone in the next. Today a single command can start a server, wait, test and stop it. A process that leaves its group with `setsid` survives, because macOS cannot hand such a process to the supervisor; that is a known gap, not a mechanism to rely on. The lightest design keeps the existing Bash tool: a field such as `background: true` that keeps a command's group alive until the run ends and writes its output to a file in the private temporary folder for `tail`. It changes the tool definition once, so pair it with another renderer epoch.
-
-### A persistent REPL for the agent
-
-Each Bash command starts a fresh shell, so its variables are gone in the next one. The model must write a result to a file or compute it again. A command such as `uio agent repl` could send code to a session that keeps its variables until the run ends. The model could then load data once, look at a small part and decide the next step, while the full data stays out of the context. As a command it would leave the Bash tool and the prompt cache unchanged.
-
-It needs a process that lives as long as the run, so design it together with [background processes](#background-processes-during-a-run). Today, files in the private temporary folder, SQLite or one longer script do part of this work. Deferred until stored runs show how often agents read or compute the same data again. Decide which language it uses without adding a dependency, how it stays inside the sandbox, how time and output limits apply to each call, what the model learns when the session is lost, and whether each subagent gets its own session.
 
 ### Enterprise sign-in
 
