@@ -96,6 +96,9 @@ type Outlook struct {
 	KeptBy string
 }
 
+// emptyGrace is how long, in milliseconds, an unnamed conversation without a message is kept. A prompt with --new creates its conversation just before it takes the lease that protects it.
+const emptyGrace = 60_000
+
 // eligibleAt returns when the age rules expire a conversation, by the same rules as eligible, or nil for a subagent's conversation.
 func (policy Policy) eligibleAt(conversation store.RetentionConversation) *int64 {
 	var moment int64
@@ -105,14 +108,14 @@ func (policy Policy) eligibleAt(conversation store.RetentionConversation) *int64
 	case conversation.Deleted:
 		moment = conversation.DeletedAt + int64(policy.DeletedHours)*hour
 	case !conversation.HasUserMessage && !conversation.Named:
-		moment = conversation.LastActiveAt
+		moment = conversation.LastActiveAt + emptyGrace
 	default:
 		moment = conversation.LastActiveAt + int64(policy.InactiveHours)*hour
 	}
 	return &moment
 }
 
-// eligible reports whether the age rules expire a conversation. Protection is decided separately, because a protected conversation stays eligible and goes once it is released. A conversation that never had a user message expires at once when it is unnamed, because clear and --new leave many of them behind; a name is a deliberate choice, so an empty named conversation waits for the inactivity period like any other.
+// eligible reports whether the age rules expire a conversation. Protection is decided separately, because a protected conversation stays eligible and goes once it is released. A conversation that never had a user message expires after emptyGrace when it is unnamed, because clear and --new leave many of them behind; a name is a deliberate choice, so an empty named conversation waits for the inactivity period like any other.
 func (policy Policy) eligible(conversation store.RetentionConversation, clock int64) bool {
 	if conversation.Origin == "subagent" {
 		return false
@@ -121,7 +124,7 @@ func (policy Policy) eligible(conversation store.RetentionConversation, clock in
 		return conversation.DeletedAt <= clock-int64(policy.DeletedHours)*hour
 	}
 	if !conversation.HasUserMessage && !conversation.Named {
-		return true
+		return conversation.LastActiveAt <= clock-emptyGrace
 	}
 	return conversation.LastActiveAt <= clock-int64(policy.InactiveHours)*hour
 }

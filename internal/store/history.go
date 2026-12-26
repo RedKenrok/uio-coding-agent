@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
@@ -128,7 +129,11 @@ func historyThrough(ctx context.Context, querier reader, id string, through int6
 		return nil, err
 	}
 	if replay && marker != nil {
-		events, from = append(events, *marker), tail
+		inherited, err := inheritedTail(ctx, querier, id, tail)
+		if err != nil {
+			return nil, err
+		}
+		events, from = append(append(events, *marker), inherited...), tail
 	} else {
 		var parent sql.NullString
 		var boundary sql.NullInt64
@@ -180,6 +185,27 @@ func historyThrough(ctx context.Context, querier reader, id string, through int6
 		events[i].Payload = encoded
 	}
 	return events, nil
+}
+
+// inheritedTail returns the steps that a marker of the fork id kept verbatim but that belong to an ancestor: every inherited event from tail up to the fork boundary, without the markers that the new one replaces. It is empty when the first kept event is the fork's own.
+func inheritedTail(ctx context.Context, querier reader, id string, tail int64) ([]core.Event, error) {
+	var parent, owner sql.NullString
+	var boundary sql.NullInt64
+	if err := querier.QueryRowContext(ctx, `SELECT CASE WHEN origin='fork' THEN parent_id END,fork_event_id,(SELECT conversation_id FROM events WHERE id=?) FROM conversations WHERE id=?`, tail, id).Scan(&parent, &boundary, &owner); err != nil {
+		return nil, err
+	}
+	if !parent.Valid || !owner.Valid || owner.String == id {
+		return nil, nil
+	}
+	inherited, err := historyThrough(ctx, querier, parent.String, boundary.Int64, false, "", nil, map[string]bool{id: true}, false)
+	if err != nil {
+		return nil, err
+	}
+	start := slices.IndexFunc(inherited, func(event core.Event) bool { return event.ID == tail })
+	if start < 0 {
+		return nil, nil
+	}
+	return slices.DeleteFunc(inherited[start:], func(event core.Event) bool { return event.Kind == core.EventContextCompacted }), nil
 }
 
 // eventColumns lists the columns scanEvent reads, in order.

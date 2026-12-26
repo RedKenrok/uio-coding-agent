@@ -253,6 +253,15 @@ func (outputFile *atomicOutput) commit() error {
 	return nil
 }
 
+// content returns what was written so far, or nothing when it cannot be read. It reads by path, because the delivery of the answer can have closed the file.
+func (outputFile *atomicOutput) content() string {
+	written, err := os.ReadFile(outputFile.tempPath)
+	if err != nil {
+		return ""
+	}
+	return string(written)
+}
+
 // abort closes and removes the temporary file, leaving target untouched.
 func (outputFile *atomicOutput) abort() {
 	_ = outputFile.file.Close()
@@ -334,8 +343,16 @@ func runPresented(arguments []string, presentation *output.Presentation, recorde
 				return exitcode.With(core.ExitFailure, commitErr)
 			}
 		} else {
+			// The JSON result of a failed run names its run, cause and usage, so it goes to the real stdout instead of being lost with the file.
+			result := ""
+			if options.JSON {
+				result = outputFile.content()
+			}
 			outputFile.abort()
 			presentation.SetStdout(os.Stdout, false)
+			if result != "" {
+				_ = presentation.Print(result)
+			}
 		}
 	}
 	return err

@@ -385,10 +385,10 @@ func TestCleanupSnapshotIsNotPurgeAuthority(t *testing.T) {
 			}
 		})
 	}
-	// An empty unnamed conversation expires at once, but a name given after planning makes it wait for the inactivity period like any other.
+	// An empty unnamed conversation expires after a minute, but a name given after planning makes it wait for the inactivity period like any other.
 	t.Run("name", func(t *testing.T) {
 		seedConversation(t, testStore, "empty", "new", "", "", false)
-		if _, err := testStore.DB.Exec(`UPDATE conversations SET last_active_at_ms=? WHERE id='empty'`, now()); err != nil {
+		if _, err := testStore.DB.Exec(`UPDATE conversations SET last_active_at_ms=? WHERE id='empty'`, now()-emptyGrace); err != nil {
 			t.Fatal(err)
 		}
 		policy := Policy{InactiveHours: 30 * 24, DeletedHours: 7 * 24}

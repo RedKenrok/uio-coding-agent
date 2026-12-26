@@ -32,7 +32,7 @@ The payload of the marker (`store.Compacted`) has these fields:
 
 The payload names events by key, not by local number. Because of this, it stays valid in a copy of the conversation in another database. The usage, cost and cache miss reason of the summary request are in the request journal. There, `provider_requests.event_id` points at the marker.
 
-Every rebuild respects the marker. `history(..., replay=true)` in `internal/store/history.go` starts at the latest `context_compacted` event of a conversation. It returns the marker, then the events from `tail_from` on, without earlier markers. These rebuilds use it, so they all render the compacted history:
+Every rebuild respects the marker. `history(..., replay=true)` in `internal/store/history.go` starts at the latest `context_compacted` event of a conversation. It returns the marker, then the events from `tail_from` on, without earlier markers. In a fork, `tail_from` can name an event of an ancestor. `inheritedTail` then adds the inherited events from there up to the fork boundary. These rebuilds use it, so they all render the compacted history:
 
 - admission after a model switch
 - reasoning resets

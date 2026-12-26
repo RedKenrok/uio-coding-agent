@@ -60,7 +60,7 @@ Nothing cleans up on its own, because uio has no daemon. Without cleanup the dat
 | Data | Removed when |
 |---|---|
 | Shell attachment rows | The verifiable shell owner is gone (the boot, PID or start identity differs). For live owners, all rows except the two newest. Rows of a `UIO_SHELL_KEY` key have no owner, because the key is the identity: like a live owner, all rows except the two newest. Rows whose owner cannot be inspected are kept. |
-| Empty conversations | The conversation has no user message in local or inherited history, no name and no lease. It is outside active budget trees, no surviving fork depends on it and no attachment protects it. This usually happens after `clear`. An empty named conversation waits for `retention.inactive_days` instead, because a name is a deliberate choice. |
+| Empty conversations | The conversation has no user message in local or inherited history, no name and no lease. It is outside active budget trees, no surviving fork depends on it and no attachment protects it. This usually happens after `clear`. It expires one minute after its last activity (`emptyGrace`), because `--new` creates a conversation just before it takes the lease that protects it. An empty named conversation waits for `retention.inactive_days` instead, because a name is a deliberate choice. |
 | Stale leases | Cleanup never deletes them. The next run, fork, delete or explicit `cleanup` recovers a lease whose owner is gone, through the finaliser ([interrupted runs](#interrupted-runs)). Recovery first stops any tracked tools. |
 | Inactive conversations | The conversation has had no new turn for `retention.inactive_days` (default 30), whether it has a name or not. It is not leased and not in an active budget tree. It is not the current attachment of a live shell, of a `UIO_SHELL_KEY` key or of an owner that cannot be inspected. No surviving fork depends on it. This includes `new` conversations. |
 | Subagent conversations | Only together with their parent. Purging a conversation purges the subagent conversations it started, in the same transaction. They never expire on their own. |
@@ -364,7 +364,7 @@ Opening keeps its `BEGIN IMMEDIATE` schema check, and SQLite keeps its default p
   - It holds a maintenance lease. It refuses if any surviving fork depends on the conversation, directly or through retained ancestors.
   - It purges the subagent conversations that the conversation started. It purges them first, by the same procedure, in the same transaction.
   - The `provider_requests` of the whole group stay, with their links to the purged rows cleared.
-  - The delete order per conversation is: `request_segments`, `projection_epochs`, `tool_processes`, tool lifecycle events (`tool_started`, `tool_result`), `tool_calls`, remaining events, the lease, `runs` (a request in `compaction_requests` cascades), and finally the conversation (attachments cascade).
+  - The delete order per conversation is: `request_segments`, `projection_epochs`, `file_restores` (which link to user messages), `tool_processes`, tool lifecycle events (`tool_started`, `tool_result`), `tool_calls`, remaining events, the lease, `file_changes`, `conversation_media`, `runs` (a request in `compaction_requests` cascades), and finally the conversation (attachments cascade). A queued instruction refresh in `meta` goes too.
   - Active budget trees are never touched. A conversation with an unfinished run in its tree is skipped.
 - Direct SQL inspection is supported. Manual SQL writes are outside the guarantees.
 
