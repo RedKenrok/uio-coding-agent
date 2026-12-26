@@ -62,7 +62,7 @@ func TestDelegationInstructions(t *testing.T) {
 
 // TestSystemPromptLengths protects the fixed system prompt: it holds the shared guidance, Bash process rules and apply_patch edit guidance without duplicating them in the first user message.
 func TestSystemPromptLengths(t *testing.T) {
-	for _, required := range []string{SharedGuidance, BashProcessGuidance, ShellEditGuidance} {
+	for _, required := range []string{SharedGuidance, BashProcessGuidance(true), ShellEditGuidance} {
 		if !strings.Contains(System, required) {
 			t.Fatalf("system prompt missing %q:\n%s", required, System)
 		}
@@ -169,11 +169,22 @@ func TestSandboxText(t *testing.T) {
 	}
 }
 
+// TestBashProcessGuidance protects the Bash rules of the system prompt: bash_session follows the rule it makes an exception to, and a run without the command does not read about it.
+func TestBashProcessGuidance(t *testing.T) {
+	const with = "Use Bash. Each command starts fresh in the pinned directory. To keep variables, functions and cd for later commands, run scripts with bash_session <<'EOF', one at a time. Stdin is /dev/null. Verify current files.\n"
+	const without = "Use Bash. Each command starts fresh in the pinned directory. Stdin is /dev/null. Verify current files.\n"
+	for session, want := range map[bool]string{true: with, false: without} {
+		if text := ContractFor(8, "none", session).System; !strings.Contains(text, want) {
+			t.Errorf("session %t: %s", session, text)
+		}
+	}
+}
+
 // TestEditFormatGuidance protects the edit guidance: the system prompt carries the initial format, the first user message does not duplicate it, and a switch to a model with another format announces the new guidance while an unchanged format adds nothing.
 func TestEditFormatGuidance(t *testing.T) {
 	settings := store.ContextSettings{Model: "openai/model", EditFormat: "apply_patch"}
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
-	if text := SystemText("apply_patch"); !strings.Contains(text, EditGuidance("apply_patch")) || !strings.Contains(text, "*** Begin Patch") {
+	if text := SystemText("apply_patch", true); !strings.Contains(text, EditGuidance("apply_patch")) || !strings.Contains(text, "*** Begin Patch") {
 		t.Fatal("system prompt lacks the edit guidance", text)
 	}
 	first := Admission{Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}, Initial: &session.Context{Dir: "/repo"}, Settings: admission, Tools: true}
@@ -194,7 +205,7 @@ func TestEditFormatGuidance(t *testing.T) {
 
 // TestEditFormatNone protects a run without apply_patch: its system prompt does not mention the command, a conversation that had it is told that it is gone, also when tools are granted in the same message, and one that gets it back receives the guidance.
 func TestEditFormatNone(t *testing.T) {
-	if text := ContractFor(8, "none").System; strings.Contains(text, "apply_patch") {
+	if text := ContractFor(8, "none", true).System; strings.Contains(text, "apply_patch") {
 		t.Fatal("the system prompt names apply_patch", text)
 	}
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}

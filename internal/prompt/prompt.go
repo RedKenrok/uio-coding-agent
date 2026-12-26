@@ -14,14 +14,14 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
-// System is the system prompt text of a conversation with the default settings, which leave out apply_patch.
-var System = SystemText(string(applypatch.FormatNone))
+// System is the system prompt text of a conversation with the default settings, which leave out apply_patch and include bash_session.
+var System = SystemText(string(applypatch.FormatNone), true)
 
-// SystemText builds the fixed harness guidance placed in the system role: shared behavior rules, Bash execution rules, and how to edit files, which is the model's apply_patch format or, without apply_patch, the use of git apply and sed. Project-specific context stays in the first user message.
-func SystemText(editFormat string) string {
+// SystemText builds the fixed harness guidance placed in the system role: shared behavior rules, Bash execution rules, which explain bash_session when session is true, and how to edit files, which is the model's apply_patch format or, without apply_patch, the use of git apply and sed. Project-specific context stays in the first user message.
+func SystemText(editFormat string, session bool) string {
 	lines := []string{
 		SharedGuidance,
-		"Use Bash. " + BashProcessGuidance,
+		"Use Bash. " + BashProcessGuidance(session),
 	}
 	if guidance := EditGuidance(editFormat); guidance != "" {
 		lines = append(lines, guidance)
@@ -49,14 +49,14 @@ func ToolSchema(limit int) string {
 }
 
 // Contract is the prompt that new conversations freeze with the default settings, with the command list limit of the run that admits their first message.
-func Contract(limit int) store.Prompt { return ContractFor(limit, string(applypatch.FormatNone)) }
+func Contract(limit int) store.Prompt { return ContractFor(limit, string(applypatch.FormatNone), true) }
 
-// ContractFor builds the frozen prompt contract for a conversation with the given command list limit and apply_patch edit format. Subagents use the same shape with their own model's edit format.
-func ContractFor(limit int, editFormat string) store.Prompt {
+// ContractFor builds the frozen prompt contract for a conversation with the given command list limit and apply_patch edit format. Session says whether the run has bash_session. Subagents use the same shape with their own model's edit format.
+func ContractFor(limit int, editFormat string, session bool) store.Prompt {
 	if editFormat == "" {
 		editFormat = "apply_patch"
 	}
-	return store.Prompt{System: SystemText(editFormat), Tools: ToolSchema(limit)}
+	return store.Prompt{System: SystemText(editFormat, session), Tools: ToolSchema(limit)}
 }
 
 // ErrFrozenTools marks a conversation whose frozen tool declaration this build cannot honor. The caller adds the remedy, because only it knows who reads the error.

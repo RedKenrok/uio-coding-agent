@@ -259,7 +259,7 @@ The same limit therefore shows an OpenAI model more bytes than a Claude model. O
 
 ## bash_session
 
-Every command starts in a fresh shell. `bash_session` runs a Bash script that keeps its variables, functions and working directory for later scripts of the same run. The first message of a conversation explains it to the model. `tools.bash_session = false` turns it off.
+Every command starts in a fresh shell. `bash_session` runs a Bash script that keeps its variables, functions and working directory for later scripts of the same run. The system prompt explains it to the model. `tools.bash_session = false` turns it off.
 
 ```sh
 bash_session <<'EOF'

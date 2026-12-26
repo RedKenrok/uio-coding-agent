@@ -265,7 +265,7 @@ One fault remains: with newer versions of Bash, `exit` in a function also saves 
 
 **Why only the model gets it.** The state is a script that a sandboxed command can change. A user's `after_edit` hook runs outside the sandbox, so with the session it would run that code with all permissions of the user. So checks, hooks and subagents do not get the variable, and `Tool.environment` drops an inherited one. uio itself never runs or prints the state.
 
-**The guidance.** `prompt.BashGuidance` adds `SessionGuidance` when the list of commands names `bash_session`. That list is frozen with the conversation, so later requests repeat the same bytes. A conversation from before the setting changed keeps its text.
+**The guidance.** `prompt.BashProcessGuidance` adds `SessionGuidance` to the system prompt when `tools.bash_session` is `true`. It follows the rule that each command starts fresh, because it is the exception to that rule. The system prompt is frozen with the conversation, so later requests repeat the same bytes. A conversation from before the setting changed keeps its text.
 
 A call with a small state takes about 12 ms more than `bash -c` ([measurements](performance/findings.md#bash_session)).
 

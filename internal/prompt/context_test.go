@@ -24,7 +24,7 @@ func TestLabeledContextAndRelativePaths(t *testing.T) {
 			t.Fatal(expected, text)
 		}
 	}
-	if strings.Contains(text, SharedGuidance) || strings.Contains(text, BashProcessGuidance) {
+	if strings.Contains(text, SharedGuidance) || strings.Contains(text, SessionGuidance) || strings.Contains(text, BashProcessGuidance(true)) {
 		t.Fatal("fixed harness guidance must live in the system prompt, not the user context", text)
 	}
 	if strings.Contains(text, "<session>") || strings.Count(text, "If relevant read the file") != 1 {
@@ -90,7 +90,7 @@ func TestShellEditGuidance(t *testing.T) {
 		t.Fatal("the default system prompt lacks the shell guidance or names apply_patch", System)
 	}
 	for _, format := range []string{"apply_patch", "search_replace"} {
-		if text := SystemText(format); strings.Contains(text, "git apply") || strings.Contains(text, "sed -i") {
+		if text := SystemText(format, true); strings.Contains(text, "git apply") || strings.Contains(text, "sed -i") {
 			t.Fatal(format, text)
 		}
 	}

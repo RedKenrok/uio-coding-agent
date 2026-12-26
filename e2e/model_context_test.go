@@ -107,10 +107,10 @@ func TestSystemRoleAndGlobalMonorepoAgents(t *testing.T) {
 	}
 	systemText, _ := messages[0].(map[string]any)["content"].(string)
 	userText, _ := messages[1].(map[string]any)["content"].(string)
-	if !strings.Contains(systemText, "Follow project instructions.") || !strings.Contains(systemText, "Calls start fresh") || !strings.Contains(systemText, "git apply --recount") {
+	if !strings.Contains(systemText, "Follow project instructions.") || !strings.Contains(systemText, "Each command starts fresh") || !strings.Contains(systemText, "git apply --recount") {
 		t.Fatalf("expected fixed guidance in system message, got %q", systemText)
 	}
-	if strings.Contains(userText, "Follow project instructions.") || strings.Contains(userText, "Calls start fresh") {
+	if strings.Contains(userText, "Follow project instructions.") || strings.Contains(userText, "Each command starts fresh") {
 		t.Fatalf("fixed guidance should not repeat in user message: %q", userText)
 	}
 	if strings.Count(userText, "ROOT_MARKER") != 1 {

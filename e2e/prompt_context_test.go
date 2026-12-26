@@ -66,7 +66,7 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 			t.Fatal("disabled variant contains", forbidden, system, first.Text)
 		}
 	}
-	if !strings.Contains(system, prompt.SharedGuidance) || !strings.Contains(system, prompt.BashProcessGuidance) {
+	if !strings.Contains(system, prompt.SharedGuidance) || !strings.Contains(system, prompt.BashProcessGuidance(true)) {
 		t.Fatal("system prompt missing fixed guidance", system)
 	}
 	if !strings.Contains(first.Text, "\nPinned working directory:") || !strings.Contains(first.Text, prompt.RevokedNotice) || first.Context.Tools {
@@ -116,10 +116,10 @@ func TestInitialInstructionsPlacement(t *testing.T) {
 	fixture.run(0, "--trust", "first")
 	system, _, _ := frozenPrompt(fixture)
 	text := latestMessage(fixture).Text
-	if !strings.Contains(system, prompt.SharedGuidance) || !strings.Contains(system, prompt.BashProcessGuidance) {
+	if !strings.Contains(system, prompt.SharedGuidance) || !strings.Contains(system, prompt.BashProcessGuidance(true)) {
 		t.Fatal("fixed guidance missing from system role", system)
 	}
-	if strings.Contains(text, prompt.SharedGuidance) || strings.Contains(text, prompt.BashProcessGuidance) || strings.Contains(text, "Tool access: enabled") {
+	if strings.Contains(text, prompt.SharedGuidance) || strings.Contains(text, prompt.BashProcessGuidance(true)) || strings.Contains(text, "Tool access: enabled") {
 		t.Fatal("instructions duplicated in user message or redundant tool-access line", system, text)
 	}
 	commands := strings.Index(text, "Non-exhaustive list of available Bash commands:")
@@ -129,7 +129,7 @@ func TestInitialInstructionsPlacement(t *testing.T) {
 	if commands < 0 || delegate <= commands || agents <= delegate {
 		t.Fatal("instruction sections are out of order", text)
 	}
-	if strings.Contains(text[:agents], "---") || strings.Contains(text[:agents], "\n\n") || strings.Count(system, prompt.SharedGuidance) != 1 || strings.Count(system, prompt.BashProcessGuidance) != 1 {
+	if strings.Contains(text[:agents], "---") || strings.Contains(text[:agents], "\n\n") || strings.Count(system, prompt.SharedGuidance) != 1 || strings.Count(system, prompt.BashProcessGuidance(true)) != 1 {
 		t.Fatal("instructions are fenced, spaced or duplicated", system, text)
 	}
 }
@@ -274,7 +274,7 @@ func TestNativeContextNoticesAndEffectiveSettings(t *testing.T) {
 			if len(requests) != 7 {
 				t.Fatal(len(requests))
 			}
-			if bytes.Count(requests[0], []byte(prompt.SharedGuidance)) != 1 || bytes.Count(requests[0], []byte(prompt.BashProcessGuidance)) != 1 || bytes.Count(requests[1], []byte(prompt.BashProcessGuidance)) != 1 {
+			if bytes.Count(requests[0], []byte(prompt.SharedGuidance)) != 1 || bytes.Count(requests[0], []byte(prompt.BashProcessGuidance(true))) != 1 || bytes.Count(requests[1], []byte(prompt.BashProcessGuidance(true))) != 1 {
 				t.Fatal("native requests duplicate or omit initial instructions")
 			}
 			// Tool access changes append notices; only the model change at request 5 rebuilds.

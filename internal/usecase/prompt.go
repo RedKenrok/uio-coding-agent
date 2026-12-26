@@ -159,8 +159,8 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	runContext, cancelRun := context.WithTimeout(ctx, runTimeout)
 	defer cancelRun()
 	initial := configureTurnContext(dependencies, &currentTurn, catalog, plan, runTimeout)
-	// Freeze the system prompt with the selected model's edit format before admitting a new conversation.
-	conversationStore.UsePrompt(prompt.ContractFor(catalog.Tools.MaxParallel, currentTurn.message.Context.Settings.EditFormat))
+	// Freeze the system prompt with the selected model's edit format and the bash_session setting before admitting a new conversation.
+	conversationStore.UsePrompt(prompt.ContractFor(catalog.Tools.MaxParallel, currentTurn.message.Context.Settings.EditFormat, catalog.Tools.BashSession))
 	admissionDone := measure.Begin(ctx, "admission")
 	run, err := admit(runContext, conversationStore, admission, heldLease.owner, currentTurn.message, initial, currentTurn.grantedDiscovery, catalog.Tools.Enabled)
 	admissionDone()
