@@ -60,9 +60,8 @@ func TestLazyFileTrackingAndLargeGitLimit(t *testing.T) {
 		"f3.txt": "3\n",
 		"f4.txt": "4\n",
 	})
-	largeProvider := newRecorder(t, "")
+	largeProvider := newRecorder(t, "echo edited > f1.txt")
 	largeProvider.configure(largeFixture, "")
-	largeProvider.command = "echo edited > f1.txt"
 	runWithLimit := func(arguments ...string) string {
 		t.Helper()
 		command := largeFixture.real(arguments...)
