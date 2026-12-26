@@ -40,7 +40,7 @@ var commandTable = []command{
 	{Spec: cli.Spec{Name: "clear", Summary: "attach this shell to a new, empty conversation", Flags: cli.With("--json"), Args: cli.NoArgs, Help: embeddedHelpText("clear")}, prepare: openStorage, run: handleClear},
 	{Spec: cli.Spec{Name: "continue", Summary: "attach this shell to a conversation", Flags: cli.With("--last", "--json"), Words: []string{"-"}, Args: cli.ContinueArgs, Help: embeddedHelpText("continue")}, prepare: openStorage, run: handleList},
 	{Spec: cli.Spec{Name: "list", Summary: "list conversations or active runs", Flags: cli.With("--active", "--name", "--project", "--json"), Args: cli.ListArgs, Help: embeddedHelpText("list")}, agent: agentAllowed, agentHelp: embeddedHelpText("list.agent"), prepare: openList, run: handleList},
-	{Spec: cli.Spec{Name: "agent", Hidden: true, Summary: "live inspection of the current agent run", Flags: cli.With("--dry-run", "--stat", "--name-only", "--json"), Words: []string{"checks", "usage", "diff"}, Args: cli.AgentArgs, Help: embeddedHelpText("agent")}, agent: agentAllowed, agentHelp: embeddedHelpText("agent.agent"), subagent: subagentLiveRun, subagentHelp: embeddedHelpText("agent.subagent"), prepare: openInspection, run: handleAgent},
+	{Spec: cli.Spec{Name: "agent", Hidden: true, Summary: "inspect or compact the current agent run", Flags: cli.With("--dry-run", "--stat", "--name-only", "--json"), Words: []string{"checks", "usage", "diff", "compact"}, Args: cli.AgentArgs, Help: embeddedHelpText("agent")}, agent: agentAllowed, agentHelp: embeddedHelpText("agent.agent"), subagent: subagentLiveRun, subagentHelp: embeddedHelpText("agent.subagent"), prepare: openInspection, run: handleAgent},
 	{Spec: cli.Spec{Name: "history", Summary: "print a conversation's turns, events or runs", Flags: cli.With("--conversation", "--events", "--runs", "--reasoning", "--settings", "--run", "--after", "--limit", "--json"), Args: cli.HistoryArgs, Help: embeddedHelpText("history")}, agent: agentAllowed, agentHelp: embeddedHelpText("history.agent"), subagent: agentAllowed, subagentHelp: embeddedHelpText("history.subagent"), prepare: openReports, run: handleHistory},
 	{Spec: cli.Spec{Name: "last", Summary: "print the last successful answer", Flags: cli.With("--conversation", "--run", "--json"), Args: cli.NoArgs, Unique: true, Help: embeddedHelpText("last")}, agent: agentAllowed, agentHelp: embeddedHelpText("last.agent"), prepare: openInspection, run: handleLast},
 	{Spec: cli.Spec{Name: "usage", Summary: "total tokens and cost across conversations", Flags: cli.With("--by", "--since", "--json"), Words: []string{"cache"}, Args: cli.UsageArgs, Help: embeddedHelpText("usage")}, agent: agentUsage, agentHelp: embeddedHelpText("usage.agent"), prepare: openReports, run: handleUsage},
@@ -168,9 +168,9 @@ func agentSearch(options cli.Options) error {
 	return nil
 }
 
-// subagentLiveRun is the subagent policy of "uio agent". A subagent may read its own limits. Checks and file changes belong to the primary run, so their inspection stays there.
+// subagentLiveRun is the subagent policy of "uio agent". A subagent may read its own limits and compact its own history. Checks and file changes belong to the primary run, so their inspection stays there.
 func subagentLiveRun(options cli.Options) error {
-	if options.AgentCommand != "usage" {
+	if options.AgentCommand != "usage" && options.AgentCommand != "compact" {
 		return exitcode.With(core.ExitRefused, subagentRefusal("uio agent "+options.AgentCommand))
 	}
 	return nil

@@ -4,10 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/compaction"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/exitcode"
 	"github.com/RedKenrok/uio-coding-agent/internal/report"
@@ -18,7 +22,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/usecase"
 )
 
-// handleAgent runs the hidden live inspection subcommands: checks, usage and diff. It requires a verified agent run, never an ambient shell key or a caller-supplied run ID.
+// handleAgent runs the hidden subcommands about the live run: checks, usage, diff and compact. It requires a verified agent run, never an ambient shell key or a caller-supplied run ID.
 func handleAgent(invocation *invocation) error {
 	ctx, options, parent := invocation.ctx, invocation.options, invocation.parent
 	if parent == nil {
@@ -47,6 +51,8 @@ func handleAgent(invocation *invocation) error {
 			}
 			return invocation.presentation.Print(text)
 		})
+	case "compact":
+		return requestCompaction(invocation)
 	case "diff":
 		conversation, err := fileConversation(invocation, "")
 		if err != nil {
@@ -64,7 +70,51 @@ func handleAgent(invocation *invocation) error {
 		}
 		return usecase.PreviewChecks(ctx, invocation.dependencies(), conversation, settings.Checks)
 	}
-	return exitcode.With(core.ExitUsage, errors.New("agent expects checks, usage or diff"))
+	return exitcode.With(core.ExitUsage, errors.New("agent expects checks, usage, diff or compact"))
+}
+
+// requestCompaction reads the summary the agent wrote from stdin and leaves it for the agent's own run, which starts its next model request from it. Only that run can change its history, because it holds the lease.
+func requestCompaction(invocation *invocation) error {
+	info, err := os.Stdin.Stat()
+	if err != nil {
+		return exitcode.With(core.ExitFailure, err)
+	}
+	missing := exitcode.With(core.ExitUsage, errors.New("agent compact needs a summary on stdin: uio agent compact < FILE"))
+	if info.Mode()&os.ModeCharDevice != 0 {
+		return missing
+	}
+	content, err := io.ReadAll(io.LimitReader(os.Stdin, compaction.MaximumDocumentBytes+1))
+	if err != nil {
+		return exitcode.With(core.ExitFailure, err)
+	}
+	if len(content) > compaction.MaximumDocumentBytes {
+		return exitcode.With(core.ExitUsage, errors.New("the summary exceeds "+textutil.Size(compaction.MaximumDocumentBytes)))
+	}
+	if !utf8.Valid(content) {
+		return exitcode.With(core.ExitUsage, errors.New("the summary is not UTF-8 text"))
+	}
+	summary := strings.TrimSpace(textutil.Clean(string(content)))
+	if summary == "" {
+		return missing
+	}
+	// The parent run was verified on a read-only connection, and only this step writes.
+	_ = invocation.store.Close()
+	invocation.store = nil
+	if err = openDatabase(invocation, store.Prompt{}); err != nil {
+		return err
+	}
+	if err = invocation.store.RequestCompaction(invocation.ctx, *invocation.parent, summary); err != nil {
+		return exitcode.With(core.ExitFailure, err)
+	}
+	result := struct {
+		Run    string `json:"run_id"`
+		Status string `json:"status"`
+		Bytes  int    `json:"summary_bytes"`
+	}{invocation.parent.Run, "requested", len(summary)}
+	return invocation.reporter().Write(result, func() error {
+		invocation.presentation.Println("Compaction requested. Your next step starts from this summary, the user's latest message and the current step.")
+		return nil
+	})
 }
 
 // buildStatusContext computes the context usage report embedded in uio status (and detailed by --files and --instructions). Inside an agent run inspecting its own conversation it reads the live projection and hides hidden-file names; otherwise it reads the committed projection from storage.

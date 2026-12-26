@@ -110,6 +110,6 @@ uio diff --all --stat
 uio undo --dry-run -- README.md
 ```
 
-Agents cannot switch conversations, inspect hidden files, write settings, or apply real restores. Subagents can only inspect themselves, with `uio agent usage`, `uio status`, `uio history`, `uio search` and `uio help` ([invocation constraints](reference/commands.md#invocation-constraints)). uio does not tell a subagent about these commands, so name them in the task when they are useful. Ctrl+C stops provider requests and tracked tool groups ([recovery](data-and-recovery.md)).
+Agents cannot switch conversations, inspect hidden files, write settings, or apply real restores. Subagents can only inspect themselves, with `uio agent usage`, `uio status`, `uio history`, `uio search` and `uio help`, and [compact their own history](compaction.md#let-the-agent-compact-itself) ([invocation constraints](reference/commands.md#invocation-constraints)). uio does not tell a subagent about these commands, so name them in the task when they are useful. Ctrl+C stops provider requests and tracked tool groups ([recovery](data-and-recovery.md)).
 
 [User documentation](README.md) | [Implementation](technical/tools-and-supervision.md)

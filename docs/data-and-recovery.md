@@ -72,6 +72,6 @@ Keep backups private (`0600`) and do not distribute `credentials.json`. To resto
 
 ## Upgrades
 
-When a new uio version upgrades the database schema (supported from schema version 32 onward), it first saves a copy as `uio.db.before-vN` (kept for 7 days until `uio cleanup` expires it) and refuses to upgrade while another `uio` process is running. To roll back within 7 days, stop all `uio` processes, delete `uio.db`, `uio.db-wal` and `uio.db-shm`, rename `uio.db.before-vN` to `uio.db`, and reinstall the previous version. Settings files remain forwards- and backwards-compatible ([configuration](configuration.md#locations-and-precedence)).
+When a new uio version upgrades the database schema (supported from the schema of v0.1.0 onward), it first saves a copy as `uio.db.before-vN` (kept for 7 days until `uio cleanup` expires it) and refuses to upgrade while another `uio` process is running. To roll back within 7 days, stop all `uio` processes, delete `uio.db`, `uio.db-wal` and `uio.db-shm`, rename `uio.db.before-vN` to `uio.db`, and reinstall the previous version. Settings files remain forwards- and backwards-compatible ([configuration](configuration.md#locations-and-precedence)).
 
 [User documentation](README.md) | [Implementation](technical/storage.md)

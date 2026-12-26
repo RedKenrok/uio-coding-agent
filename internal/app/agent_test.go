@@ -217,6 +217,7 @@ func TestSubagentPolicy(t *testing.T) {
 		{cli.Options{Command: "search"}, false},
 		{cli.Options{Command: "search", Conversation: "other"}, true},
 		{cli.Options{Command: "agent", AgentCommand: "usage"}, false},
+		{cli.Options{Command: "agent", AgentCommand: "compact"}, false},
 		{cli.Options{Command: "agent", AgentCommand: "checks"}, true},
 		{cli.Options{Command: "agent", AgentCommand: "diff"}, true},
 	} {

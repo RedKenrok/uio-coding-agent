@@ -115,7 +115,7 @@ func (store *Store) SummaryNeeded(ctx context.Context, admission core.Admission)
 	return compacted.checkpointName(), nil
 }
 
-// CompactEpoch records a compaction and starts its epoch in one transaction: it settles the summary request with the turn's usage, appends the context_compacted marker and creates an epoch that starts with the marker and the steps it kept, under the frozen system and tool segments of the current epoch. A kill before the commit leaves the old epoch, after it the new one; nothing in between is visible. boundary is the local number of the latest event the summary request saw; a later one would be missing from the compacted history. It returns the marker's key.
+// CompactEpoch records a compaction and starts its epoch in one transaction: it settles the summary request with the turn's usage, unless the run names no request because the agent wrote the summary itself, appends the context_compacted marker and creates an epoch that starts with the marker and the steps it kept, under the frozen system and tool segments of the current epoch. A kill before the commit leaves the old epoch, after it the new one; nothing in between is visible. boundary is the local number of the latest event the summary request saw; a later one would be missing from the compacted history. It returns the marker's key.
 func (store *Store) CompactEpoch(ctx context.Context, run core.Run, compacted Compacted, boundary int64, turn core.Turn) (core.Run, string, error) {
 	var marker int64
 	var markerKey string
