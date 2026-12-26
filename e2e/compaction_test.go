@@ -395,7 +395,9 @@ func newChatServer(t *testing.T, reply func(count int, model, last string) chatR
 			text, _ := textutil.EncodeJSON(document)
 			answer = chatReply{text: string(text)}
 		} else {
+			crossProcessBoundary()
 			answer = server.reply(count, payload.Model, last)
+			crossProcessBoundary()
 		}
 		if answer.status != 0 {
 			responseWriter.WriteHeader(answer.status)
