@@ -124,7 +124,7 @@ func newProvider(dependencies Dependencies, catalog models.Catalog, run core.Run
 }
 
 // newTool builds the Bash tool of a run. A run of the fake provider uses the dependencies' fake tool instead when there is one.
-func newTool(dependencies Dependencies, prepared preparedRun, linkDirectory, workDirectory string, shell *bash.Sandbox) core.Tool {
+func newTool(dependencies Dependencies, prepared preparedRun, linkDirectory, workDirectory string, shell *bash.Sandbox, files *bash.OutputFiles) core.Tool {
 	if prepared.plan.Provider == models.FakeProvider && dependencies.FakeTool != nil {
 		return dependencies.FakeTool
 	}
@@ -150,6 +150,28 @@ func newTool(dependencies Dependencies, prepared preparedRun, linkDirectory, wor
 		Sandbox:       shell,
 		KeyVariables:  keyVariables(catalog.Settings),
 		Secrets:       func() []textutil.Secret { return prepared.keys.with(secrets()) },
+		Files:         files,
+	}
+}
+
+// outputFiles opens the folder for the whole output of a run's commands, and returns it with the folder itself, for the sandbox policy, and the cleanup that removes it once the commands have ended. A run without tools has none. A folder that cannot be made only means that results name no file, so it is not an error of the run.
+func outputFiles(dependencies Dependencies, catalog models.Catalog, run core.Run) (*bash.OutputFiles, string, func()) {
+	if !catalog.Tools.Enabled || dependencies.DataDirectory == "" {
+		return nil, "", func() {}
+	}
+	folder, path, err := sandbox.MakeOutput(dependencies.DataDirectory, run.ID)
+	if err != nil {
+		return nil, "", func() {}
+	}
+	remove := func() { _ = sandbox.RemoveOutput(folder, path) }
+	files, err := bash.NewOutputFiles(path, catalog.Limits.OutputFiles)
+	if err != nil {
+		remove()
+		return nil, "", func() {}
+	}
+	return files, folder, func() {
+		_ = files.Close()
+		remove()
 	}
 }
 
@@ -181,7 +203,7 @@ func keyVariables(settings config.Settings) []string {
 }
 
 // shellSandbox builds the shell sandbox of a run when the settings turn it on, with the cleanup that removes the run's temporary folder once its commands have ended. When the sandbox cannot run here, the returned sandbox carries the problem, so every tool call is refused instead of running without it, and the user sees why at once.
-func shellSandbox(dependencies Dependencies, catalog models.Catalog, run core.Run, linkDirectory string) (*bash.Sandbox, func()) {
+func shellSandbox(dependencies Dependencies, catalog models.Catalog, run core.Run, linkDirectory, outputFolder string) (*bash.Sandbox, func()) {
 	settings := catalog.Sandbox
 	if !settings.Enabled || !catalog.Tools.Enabled || dependencies.DataDirectory == "" {
 		return nil, func() {}
@@ -201,7 +223,7 @@ func shellSandbox(dependencies Dependencies, catalog models.Catalog, run core.Ru
 		}
 		if err == nil {
 			options := settings.Options(run.WorkDir, dependencies.DataDirectory)
-			options.Run, options.Executable, options.LinkDirectory, options.ProxyPort = run.ID, executable, linkDirectory, proxyPort
+			options.Run, options.Output, options.Executable, options.LinkDirectory, options.ProxyPort = run.ID, outputFolder, executable, linkDirectory, proxyPort
 			options.ProviderKeyEnvs = keyVariables(catalog.Settings)
 			options.UserPassEnvExact = catalog.UserPassEnv()
 			policy, err = sandbox.Build(options)

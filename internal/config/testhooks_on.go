@@ -43,6 +43,8 @@ func (limits *Limits) lowerLimits(pairs string) {
 			limits.ToolStore = int(value)
 		case "tool_output_total_bytes":
 			limits.ToolTotal = value
+		case "output_files_bytes":
+			limits.OutputFiles = value
 		case "instructions_bytes":
 			limits.Instructions = int(value)
 		case "provider_response_bytes":

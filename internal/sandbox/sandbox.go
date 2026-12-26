@@ -59,7 +59,7 @@ type Policy struct {
 	GitWritable    []string
 	// GitReadable are the Git directories outside the project that belong to it, as for a linked work tree or a submodule, which commands may read.
 	GitReadable []string
-	// Private are uio's own data and settings folders, which stay out of reach whatever the other lists say. PrivateReadable and PrivateWritable are the parts of them that commands use: the uio links, the global skills, and the private home and temporary folder.
+	// Private are uio's own data and settings folders, which stay out of reach whatever the other lists say. PrivateReadable and PrivateWritable are the parts of them that commands use: the uio links, the output of the run, the global skills, and the private home and temporary folder.
 	Private         []string
 	PrivateReadable []string
 	PrivateWritable []string
@@ -227,6 +227,8 @@ type Options struct {
 	SettingsDirectory string
 	// Run names the run's temporary folder.
 	Run string
+	// Output is the folder with the whole output of the run's commands, which commands may read but not change. Empty when the run keeps none.
+	Output string
 	// Executable is the uio binary and LinkDirectory the folder of its apply_patch links; commands must be able to run both.
 	Executable    string
 	LinkDirectory string
@@ -323,7 +325,7 @@ func Build(options Options) (Policy, error) {
 		}
 	}
 	home, _ := os.UserHomeDir()
-	readable := collectReadablePaths(home, options.Executable, options.LinkDirectory, options.ReadPaths)
+	readable := append(collectReadablePaths(home, options.Executable, options.LinkDirectory, options.ReadPaths), options.Output)
 	for _, path := range readable {
 		if resolved, err := filepath.EvalSymlinks(path); err == nil && path != "" && !slices.Contains(policy.ReadRoots, resolved) {
 			policy.ReadRoots = append(policy.ReadRoots, resolved)
@@ -367,10 +369,10 @@ func Build(options Options) (Policy, error) {
 	return policy, nil
 }
 
-// privateParts lists what commands may read and write inside uio's own folders: the uio links and the global skills to read, the private home, the temporary folder and a project inside the skills folder to write.
+// privateParts lists what commands may read and write inside uio's own folders: the uio links, the output of the run and the global skills to read, the private home, the temporary folder and a project inside the skills folder to write.
 func privateParts(policy Policy, options Options) ([]string, []string) {
 	var readable []string
-	for _, path := range []string{options.LinkDirectory, options.Executable} {
+	for _, path := range []string{options.LinkDirectory, options.Executable, options.Output} {
 		if resolved, err := filepath.EvalSymlinks(path); path != "" && err == nil {
 			readable = append(readable, resolved)
 		}
@@ -427,7 +429,7 @@ func ProjectFolder(dataDirectory, root string) string {
 	return filepath.Join(dataDirectory, "sandbox", hex.EncodeToString(digest[:8]))
 }
 
-// Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary folder of a run older than the longest a run may last, which a run that crashed left behind, and the copies of changed protected paths that a run kept for the user, after the same time. A link to a private home or a temporary folder that is gone is listed too.
+// Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary folder of a run older than the longest a run may last, which a run that crashed left behind, and the copies of changed protected paths that a run kept for the user, after the same time. The output folder of a run of that age is listed as well, and so is a link to a private home, a temporary folder or an output folder that is gone.
 func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.Duration, now time.Time) []string {
 	used := map[string]bool{}
 	for _, directory := range workDirectories {
@@ -444,21 +446,52 @@ func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.D
 	}
 	base := filepath.Join(dataDirectory, "sandbox")
 	projects, _ := os.ReadDir(base)
-	leftovers := unusedLinks(dataDirectory)
+	leftovers := append(unusedLinks(dataDirectory), expiredRuns(outputFolders(dataDirectory), runTimeout, now)...)
 	for _, project := range projects {
 		folder := filepath.Join(base, project.Name())
 		if !used[folder] {
 			leftovers = append(leftovers, folder)
 			continue
 		}
-		runs, _ := os.ReadDir(filepath.Join(folder, "tmp"))
-		for _, run := range runs {
-			if info, err := run.Info(); err == nil && info.ModTime().Before(now.Add(-runTimeout)) {
-				leftovers = append(leftovers, filepath.Join(folder, "tmp", run.Name()))
-			}
-		}
+		leftovers = append(leftovers, expiredRuns(filepath.Join(folder, "tmp"), runTimeout, now)...)
 	}
 	return leftovers
+}
+
+// expiredRuns lists the folders in parent, one for each run, that are older than the longest a run may last.
+func expiredRuns(parent string, runTimeout time.Duration, now time.Time) []string {
+	var expired []string
+	runs, _ := os.ReadDir(parent)
+	for _, run := range runs {
+		if info, err := run.Info(); err == nil && info.ModTime().Before(now.Add(-runTimeout)) {
+			expired = append(expired, filepath.Join(parent, run.Name()))
+		}
+	}
+	return expired
+}
+
+// outputFolders is the folder that holds the output folder of each run. It lies outside the folders of the projects, because a run without the sandbox has one too.
+func outputFolders(dataDirectory string) string { return filepath.Join(dataDirectory, "output") }
+
+// MakeOutput creates the folder for the whole output of a run's commands. It returns the folder and the path that commands get, which has no space, so a command that leaves out the quotes still works. The caller removes both with RemoveOutput.
+func MakeOutput(dataDirectory, run string) (folder, path string, err error) {
+	folder = filepath.Join(outputFolders(dataDirectory), run)
+	if err = os.MkdirAll(folder, 0o700); err != nil {
+		return "", "", err
+	}
+	home, _ := os.UserHomeDir()
+	if path = linkWithoutSpace(home, outputLinks, folder); strings.ContainsAny(path, " \t") {
+		return "", "", errors.Join(errors.New("no path without a space leads to the output folder"), Remove(folder))
+	}
+	return folder, path, nil
+}
+
+// RemoveOutput removes the output folder of a run and the link to it, if there is one.
+func RemoveOutput(folder, path string) error {
+	if path != folder {
+		_ = os.Remove(path)
+	}
+	return Remove(folder)
 }
 
 // Remove deletes a sandbox folder. Tools sometimes leave read-only folders in a private home, which a plain removal cannot empty, so a failed removal makes every folder writable and tries again.
@@ -758,7 +791,7 @@ func javaBuildVariables(variables []string, policy Policy, home string) []string
 	if info, err := os.Stat(filepath.Join(caches, "modules-2")); err == nil && info.IsDir() && passed("GRADLE_RO_DEP_CACHE") < 0 {
 		variables = append(variables, "GRADLE_RO_DEP_CACHE="+caches)
 	}
-	settings := []string{"-Duser.home=" + pathWithoutSpace(home, policy.Home)}
+	settings := []string{"-Duser.home=" + linkWithoutSpace(home, homeLinks, policy.Home)}
 	repository := filepath.Join(home, ".m2", "repository")
 	if info, err := os.Stat(repository); err == nil && info.IsDir() {
 		settings = append(settings, "-Dmaven.repo.local.tail="+repository)
@@ -777,21 +810,22 @@ func javaBuildVariables(variables []string, policy Policy, home string) []string
 	return append(variables, "MAVEN_OPTS="+options)
 }
 
-// homeLinks and temporaryLinks are the folders of the links that pathWithoutSpace and shortTemporary make, below the user's home folder. Commands cannot write there.
+// homeLinks, outputLinks and temporaryLinks are the folders of the links that linkWithoutSpace and shortTemporary make, below the user's home folder. Commands cannot write there.
 const (
 	homeLinks      = "Library/Caches/uio/homes"
+	outputLinks    = "Library/Caches/uio/o"
 	temporaryLinks = "Library/Caches/uio/t"
 )
 
-// pathWithoutSpace returns another path to a private home whose own path has a space, as below ~/Library/Application Support, for tools that split their options at spaces: a link in the user's cache folder. It returns the path itself when that has no space, or when the link cannot be made.
-func pathWithoutSpace(home, privateHome string) string {
-	if home == "" || !strings.ContainsAny(privateHome, " \t") {
-		return privateHome
+// linkWithoutSpace returns another path to a folder whose own path has a space, as below ~/Library/Application Support, for tools that split their options at spaces and for commands without quotes: a link in links, one of the folders in the user's cache folder. It returns the path itself when that has no space, or when the link cannot be made.
+func linkWithoutSpace(home, links, folder string) string {
+	if home == "" || !strings.ContainsAny(folder, " \t") {
+		return folder
 	}
-	digest := sha256.Sum256([]byte(privateHome))
-	link := filepath.Join(home, homeLinks, hex.EncodeToString(digest[:8]))
-	if !linkTo(link, privateHome) {
-		return privateHome
+	digest := sha256.Sum256([]byte(folder))
+	link := filepath.Join(home, links, hex.EncodeToString(digest[:8]))
+	if !linkTo(link, folder) {
+		return folder
 	}
 	return link
 }
@@ -831,7 +865,7 @@ func (policy Policy) RemoveTemporary() error {
 	return Remove(policy.Temporary)
 }
 
-// unusedLinks lists the links of pathWithoutSpace and shortTemporary to folders in this data folder that no longer exist.
+// unusedLinks lists the links of linkWithoutSpace and shortTemporary to folders in this data folder that no longer exist.
 func unusedLinks(dataDirectory string) []string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -841,7 +875,7 @@ func unusedLinks(dataDirectory string) []string {
 		dataDirectory = resolved
 	}
 	var unused []string
-	for _, folder := range []string{filepath.Join(home, homeLinks), filepath.Join(home, temporaryLinks)} {
+	for _, folder := range []string{filepath.Join(home, homeLinks), filepath.Join(home, outputLinks), filepath.Join(home, temporaryLinks)} {
 		entries, _ := os.ReadDir(folder)
 		for _, entry := range entries {
 			link := filepath.Join(folder, entry.Name())

@@ -14,7 +14,7 @@ func TestSandboxCleanupRemovesReadOnlyFolders(t *testing.T) {
 	dependencies.DataDirectory = t.TempDir()
 	catalog := dependencies.Catalog
 	catalog.Tools.Enabled, catalog.Sandbox.Enabled = true, true
-	shell, cleanup := shellSandbox(dependencies, catalog, core.Run{ID: "run", WorkDir: t.TempDir()}, t.TempDir())
+	shell, cleanup := shellSandbox(dependencies, catalog, core.Run{ID: "run", WorkDir: t.TempDir()}, t.TempDir(), "")
 	if shell == nil || shell.Problem != "" {
 		t.Skip("the shell sandbox cannot run here")
 	}

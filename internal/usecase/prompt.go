@@ -196,9 +196,11 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	answer := dependencies.Presentation.NewAnswer(runContext, options)
 	defer answer.Close()
 	linkDirectory := linkApplyPatch(dependencies, dependencies.Catalog)
-	shell, removeSandbox := shellSandbox(dependencies, dependencies.Catalog, run, linkDirectory)
+	files, outputFolder, removeOutput := outputFiles(dependencies, dependencies.Catalog, run)
+	defer removeOutput()
+	shell, removeSandbox := shellSandbox(dependencies, dependencies.Catalog, run, linkDirectory, outputFolder)
 	defer removeSandbox()
-	loop := newLoop(dependencies, newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, shell), admission, catalog, plan)
+	loop := newLoop(dependencies, newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, shell, files), admission, catalog, plan)
 	if tracker != nil {
 		if shell != nil && shell.Problem == "" {
 			tracker.policy = &shell.Policy
@@ -216,12 +218,9 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 			loop.CheckResults = func() []core.CheckResult { return checks.results }
 		}
 		loop.HookResults = checks.hookList
-		var unsandboxedTool core.Tool
-		if (len(checks.afterEdit) > 0 && checks.userAfterEdit) || (len(checks.afterRun) > 0 && checks.userAfterRun) {
-			unsandboxedTool = newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, nil)
-		}
 		if len(checks.afterEdit) > 0 && checks.userAfterEdit {
-			checks.afterEditTool = unsandboxedTool
+			// The model fixes what an after_edit hook reports, so it can read the whole output. No model reads that of an after_run hook.
+			checks.afterEditTool = newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, nil, files)
 		}
 		if checks.checksAfterAnswers() {
 			loop.Check, loop.CheckAttempts, loop.CheckAfterLimit = checks.check, catalog.Checks.Attempts, checks.checkAfterLimit
@@ -229,10 +228,10 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 		if len(checks.afterRun) > 0 {
 			if checks.userAfterRun {
 				// User-configured after_run hooks run with the user's normal permissions (outside the sandbox) so notifiers and log writers work.
-				checks.readOnly = unsandboxedTool
+				checks.readOnly = newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, nil, nil)
 			} else {
 				// Project-configured after_run hooks only observe inside the sandbox so they can read the project without writing it or reaching the network.
-				checks.readOnly = newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, &bash.Sandbox{Policy: shell.Policy.ReadOnly(), Proxy: shell.Proxy})
+				checks.readOnly = newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, &bash.Sandbox{Policy: shell.Policy.ReadOnly(), Proxy: shell.Proxy}, nil)
 			}
 			loop.AfterRun = checks.afterRunHooks
 		}

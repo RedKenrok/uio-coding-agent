@@ -27,6 +27,18 @@ func TestEnvironmentLinksAndEditFormat(t *testing.T) {
 	}
 }
 
+// TestEnvironmentNamesOutputFolder protects the folder with whole outputs: a command gets the folder of its own run, and a run without one does not pass on the folder of its parent.
+func TestEnvironmentNamesOutputFolder(t *testing.T) {
+	inherited := []string{"UIO_OUTPUT=/parent"}
+	files := newTestOutputFiles(t, 1)
+	if variables := (Tool{Files: files}).environment(core.Run{}, core.Call{ID: "call"}, inherited); !slices.Contains(variables, "UIO_OUTPUT="+files.Folder()) || slices.Contains(variables, "UIO_OUTPUT=/parent") {
+		t.Fatal(strings.Join(variables, "\n"))
+	}
+	if variables := (Tool{}).environment(core.Run{}, core.Call{ID: "call"}, inherited); strings.Contains(strings.Join(variables, "\n"), "UIO_OUTPUT") {
+		t.Fatal(strings.Join(variables, "\n"))
+	}
+}
+
 // TestEnvironmentKeepsPolicyPath protects the PATH of a sandboxed command: the policy leaves out folders the command cannot read, so uio's own PATH must not come back, or a program there would shadow a working one and fail.
 func TestEnvironmentKeepsPolicyPath(t *testing.T) {
 	t.Setenv("PATH", "/unreadable:/usr/bin")
