@@ -7,6 +7,7 @@ Build a release executable with bundled SQLite using `make darwin-arm64`. Compil
 | `skill` | Explicitly request `/skill:global-0000` from the frozen global catalogue | 1 |
 | `tools` | Execute Bash `printf benchmark-tool`, then return its result | 2 |
 | `tool-large` | Produce 256 KiB of synthetic output, retaining the configured model projection (32 KiB unless `--tool-output-model-bytes` says otherwise) | 2 |
+| `tool-flood` | Produce just under 16 MiB of synthetic output, which uio also writes to a file for the model | 2 |
 | `tool-repeat` | Perform three sequential large-output calls with stable call IDs | 4 |
 | `fork` | Fork a closed source with `--turns 1,100` | 0 |
 | `epoch` | Enable tools on a closed source seeded without tools, `--turns 1,100`; with `--storage-growth` a new epoch fails the sample | 1 |

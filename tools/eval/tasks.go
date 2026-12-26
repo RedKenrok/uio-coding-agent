@@ -38,7 +38,7 @@ type TaskOutput struct {
 	Output   json.RawMessage
 }
 
-// BuiltinTasks returns the ten reproducible evaluation tasks in a stable order.
+// BuiltinTasks returns the twelve reproducible evaluation tasks in a stable order.
 func BuiltinTasks() []Task {
 	return []Task{
 		{
@@ -303,7 +303,66 @@ test "$(sh ./formatter.sh footer End)" = "--- End ---"
 			AllowedFiles: []string{"formatter.sh"},
 			CheckCommand: `sh ./test.sh`,
 		},
+		{
+			ID:    "long-log-cause",
+			Title: "Find the cause of a failure in the middle of a long log",
+			Files: map[string]string{
+				"prices.txt": longLogPrices("12,50"),
+				"check.sh": `#!/bin/sh
+# Checks every price in prices.txt. The report goes to standard output, and a wrong price does not stop it.
+awk '
+  $2 ~ /^[0-9]+\.[0-9][0-9]$/ { print "checked " $1 ", price " $2 ", " substr("within the usual range of this supplier", NR % 11 + 1, 14); next }
+  { print "checked " $1 ", price " $2 ", not a decimal number"; wrong++ }
+  END { print NR " prices checked"; if (wrong) { print "the price list is not valid"; exit 1 } }
+' prices.txt
+`,
+			},
+			Prompt:       "sh ./check.sh fails. Find the cause in its report, correct the wrong entry in prices.txt, and verify with sh ./check.sh. Change nothing else.",
+			AllowedFiles: []string{"prices.txt"},
+			CheckCommand: `sh ./check.sh >/dev/null && test "$(grep -c '' prices.txt)" -eq 4000 && grep -q '^bolt-2137 12\.50$' prices.txt`,
+		},
+		{
+			ID:    "large-json-two-parts",
+			Title: "Answer a question from two distant parts of a large JSON output",
+			Files: map[string]string{
+				"orders.sh": `#!/bin/sh
+# Prints the order report as JSON. Building the report takes a few seconds.
+sleep 3
+awk 'BEGIN {
+  count = split("Abel Bakker Cohen Dijkstra Evers Fokker Groot Hendriks Ibsen Jansen Kuiper", names, " ")
+  print "["
+  for (order = 1; order <= 2400; order++) {
+    printf "  {\n    \"order\": %d,\n    \"customer\": \"%s\",\n    \"total\": \"%d.%02d\",\n    \"note\": \"%s\"\n  }%s\n", order, names[order * 7 % count + 1], order * 37 % 9000 / 100, order * 37 % 100, substr("leave the parcel with the neighbors when nobody opens the door", order % 13 + 1, 40), (order < 2400 ? "," : "")
+  }
+  print "]"
+}'
+`,
+			},
+			Prompt: "Run sh ./orders.sh, which prints a report. Which customer placed order 812, and what is the total of order 1590? Do not edit any files.",
+			CheckAnswer: func(result TaskOutput) error {
+				if !strings.Contains(result.Response, "Ibsen") {
+					return fmt.Errorf("answer did not name the customer of order 812")
+				}
+				if !strings.Contains(result.Response, "48.30") {
+					return fmt.Errorf("answer did not give the total of order 1590")
+				}
+				return nil
+			},
+		},
 	}
+}
+
+// longLogPrices is a price list of 4000 entries, in which entry 2137 has the given price and every other entry a valid one.
+func longLogPrices(price string) string {
+	var builder strings.Builder
+	for entry := 1; entry <= 4000; entry++ {
+		if entry == 2137 {
+			fmt.Fprintf(&builder, "bolt-%d %s\n", entry, price)
+			continue
+		}
+		fmt.Fprintf(&builder, "bolt-%d %d.%02d\n", entry, entry%90+1, entry*7%100)
+	}
+	return builder.String()
 }
 
 // prepareWorkspace creates a temporary Git repository with a deterministic fixed commit for task, applies any DirtyFiles after committing, and returns the repository path, the fixed commit hash, and a snapshot of the baseline file contents.

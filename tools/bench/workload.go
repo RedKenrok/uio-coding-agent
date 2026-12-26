@@ -9,7 +9,7 @@ import (
 // validOperation reports whether the benchmark knows the operation, so a typo in the flag fails before any measurement starts.
 func validOperation(operation string) bool {
 	switch operation {
-	case "prompt", "skill", "compact", "fork", "epoch", "tools", "tool-large", "tool-repeat", "near-limit", "refusal", "retry", "cancel", "task", "fork-prompt", "setting", "summary-prompt":
+	case "prompt", "skill", "compact", "fork", "epoch", "tools", "tool-large", "tool-flood", "tool-repeat", "near-limit", "refusal", "retry", "cancel", "task", "fork-prompt", "setting", "summary-prompt":
 		return true
 	}
 	return false
@@ -22,7 +22,7 @@ func operationArguments(operation string, arguments []string) []string {
 		return []string{"-v", "--trust", "/skill:global-0000 hello"}
 	case "fork":
 		return []string{"fork"}
-	case "epoch", "tools", "tool-large", "tool-repeat":
+	case "epoch", "tools", "tool-large", "tool-flood", "tool-repeat":
 		return []string{"-v", "--trust", "hello"}
 	case "near-limit":
 		return []string{"-v", "--no-tools", "hello " + strings.Repeat("x", 5000)}
@@ -44,7 +44,7 @@ func expectedRequests(operation, network string) int {
 	switch operation {
 	case "fork", "refusal":
 		return 0
-	case "tools", "tool-large", "retry":
+	case "tools", "tool-large", "tool-flood", "retry":
 		return 2
 	case "tool-repeat":
 		return 4
@@ -57,8 +57,12 @@ func expectedRequests(operation, network string) int {
 // toolFixture builds the scripted response that asks the model to run one benchmark Bash command. Each synthetic call has a stable ID and command so matched arms can compare complete requests.
 func toolFixture(protocol, operation string, step int, lists bool) (string, error) {
 	command := "printf benchmark-tool"
-	if operation == "tool-large" || operation == "tool-repeat" {
+	switch operation {
+	case "tool-large", "tool-repeat":
 		command = "head -c 262144 /dev/zero | tr '\\000' x"
+	case "tool-flood":
+		// Just below the 16 MiB at which uio stops a command.
+		command = "head -c 16700000 /dev/zero | tr '\\000' x"
 	}
 	return callResponse(protocol, []fixtureCall{{id: fmt.Sprintf("benchmark-call-%d", step), commands: []string{command}}}, lists)
 }

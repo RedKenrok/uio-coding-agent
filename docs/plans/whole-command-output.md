@@ -4,10 +4,9 @@ uio keeps the output of a command in a file when the model does not see all of i
 
 ## Measure the effect
 
-- Add two tasks to `tools/eval`: a failing test whose cause is in the middle of a long log, and a question about a large JSON output that needs two different parts of it.
-- Add a count of commands that run again with the same text after their output was cut. `analyzeHistoryEvents` already reads the calls and results that this needs.
-- Run `tools/eval -compare` with at least one large and one small model, several times for each arm. The baseline is a build from before the files. Judge cost per solved task, not tokens alone.
-- Measure a command with small output and one with 16 MiB of output with `tools/bench`. Record the results in the [findings](../technical/performance/findings.md).
+- Run `tools/eval -compare` with at least one large and one small model, several times for each arm. The baseline is a build from before the files. This costs money with a hosted model.
+- Compare the tasks `long-log-cause` and `large-json-two-parts` first, and then the whole suite. Judge the cost per solved task, not tokens alone. The column `Repeats` counts commands that ran again because their output was cut.
+- Record the results in the [findings](../technical/performance/findings.md#whole-output-files). Then remove this plan and its line in the [plan index](README.md).
 
 ## Acceptance
 
