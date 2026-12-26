@@ -17,11 +17,19 @@ type document struct {
 	// eol is the ending of new lines.
 	eol          string
 	finalNewline bool
+	// mark is the byte order mark at the start of the file, or empty. It is kept apart from the first line, because nobody sees it there.
+	mark string
 }
+
+// byteOrderMark is the invisible character with which some editors start a text file, in UTF-8.
+const byteOrderMark = "\xef\xbb\xbf"
 
 // parseDocument splits file content into lines and their endings.
 func parseDocument(content string) document {
 	parsed := document{eol: "\n", finalNewline: true}
+	if rest, found := strings.CutPrefix(content, byteOrderMark); found {
+		parsed.mark, content = byteOrderMark, rest
+	}
 	for rest := content; rest != ""; {
 		index := strings.IndexByte(rest, '\n')
 		if index < 0 {
@@ -49,6 +57,7 @@ func parseDocument(content string) document {
 // String joins the lines again. Only the last line may lack an ending, and it has one exactly when the file ends with a newline.
 func (file document) String() string {
 	var builder strings.Builder
+	builder.WriteString(file.mark)
 	for index, line := range file.lines {
 		builder.WriteString(line)
 		ending := file.endings[index]
@@ -370,10 +379,16 @@ func blankLinesAt(file document, lines []Line, position int) ([]Line, bool) {
 			rewritten = append(rewritten, pending...)
 			index += count
 		default:
+			// The added lines keep their side of the blank lines.
+			before := slices.IndexFunc(pending, func(line Line) bool { return line.Kind == ' ' })
+			if before < 0 {
+				before = len(pending)
+			}
+			rewritten = append(rewritten, pending[:before]...)
 			for offset := range fileCount {
 				rewritten = append(rewritten, Line{Kind: ' ', Text: file.lines[index+offset]})
 			}
-			for _, line := range pending {
+			for _, line := range pending[before:] {
 				if line.Kind == '+' {
 					rewritten = append(rewritten, line)
 				}
@@ -590,8 +605,37 @@ func placeLoose(file document, lines []Line, start int, anchored bool) (placemen
 	return placement{position: positions[0], step: blankLines}, rewrites[0], nil, true
 }
 
+// withoutMark drops the byte order mark from the first old and the first new line of a hunk for a file that starts with one, because git prints it as a part of the line. It reports whether the hunk removes the mark from the file.
+func (file document) withoutMark(lines []Line) ([]Line, bool) {
+	if file.mark == "" {
+		return lines, false
+	}
+	lines = slices.Clone(lines)
+	firstOld := slices.IndexFunc(lines, func(line Line) bool { return line.Kind != '+' })
+	firstNew := slices.IndexFunc(lines, func(line Line) bool { return line.Kind != '-' })
+	marked := func(index int) bool { return index >= 0 && strings.HasPrefix(lines[index].Text, file.mark) }
+	removes := marked(firstOld) && !marked(firstNew)
+	for _, index := range []int{firstOld, firstNew} {
+		if index >= 0 {
+			lines[index].Text = strings.TrimPrefix(lines[index].Text, file.mark)
+		}
+	}
+	return lines, removes
+}
+
 // placeHunk places one hunk of an apply_patch or unified diff change, in order after the previous hunk.
 func (current *state) placeHunk(path string, hunk Hunk) (edit, error) {
+	lines, removesMark := current.file.withoutMark(hunk.Lines)
+	hunk.Lines = lines
+	result, err := current.placeLines(path, hunk)
+	if err == nil && !result.skipped && removesMark {
+		current.file.mark = ""
+	}
+	return result, err
+}
+
+// placeLines is placeHunk for lines without a byte order mark.
+func (current *state) placeLines(path string, hunk Hunk) (edit, error) {
 	old, new := sides(hunk.Lines)
 	start, anchored := current.cursor, len(hunk.Anchors) > 0
 	for _, anchor := range hunk.Anchors {
