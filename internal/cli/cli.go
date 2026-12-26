@@ -390,8 +390,8 @@ func InitArgs(options *Options, arguments []string) error {
 
 // AgentArgs validates the hidden "uio agent" primary-agent inspection subcommands: checks, usage, and diff.
 func AgentArgs(options *Options, arguments []string) error {
-	if len(arguments) != 1 || !slices.Contains([]string{"checks", "usage", "diff"}, arguments[0]) {
-		return errors.New("agent expects checks, usage or diff")
+	if len(arguments) != 1 || !slices.Contains([]string{"checks", "usage", "diff", "compact"}, arguments[0]) {
+		return errors.New("agent expects checks, usage, diff or compact")
 	}
 	options.AgentCommand = arguments[0]
 	switch options.AgentCommand {
@@ -399,9 +399,9 @@ func AgentArgs(options *Options, arguments []string) error {
 		if options.Stat || options.NameOnly || len(options.Paths) > 0 {
 			return errors.New("agent checks accepts only --dry-run and --json")
 		}
-	case "usage":
+	case "usage", "compact":
 		if options.DryRun || options.Stat || options.NameOnly || len(options.Paths) > 0 {
-			return errors.New("agent usage accepts only --json")
+			return fmt.Errorf("agent %s accepts only --json", options.AgentCommand)
 		}
 	case "diff":
 		if options.DryRun {

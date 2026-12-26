@@ -50,7 +50,15 @@ const (
 	CompactManualCause    = "manual"
 	// CompactSwitchCause writes a readable summary of a history whose latest compaction only the provider can read, before the conversation continues with another model.
 	CompactSwitchCause = "switch"
+	// CompactRequestedCause starts from a summary that the agent wrote itself and handed over with "uio agent compact", so it sends no summary request.
+	CompactRequestedCause = "requested"
 )
+
+// CompactionRequest is a compaction the agent asked for during its own run. Summary replaces the history before Turn, the local event number of the assistant turn whose command asked. That turn and everything after it stay verbatim, because the agent wrote the summary before it saw their results.
+type CompactionRequest struct {
+	Turn    int64
+	Summary string
+}
 
 // RequestIntent tells a model request that continues the run apart from one that only summarizes its history. Both are journaled, budgeted and billed as requests of the run.
 type RequestIntent string
@@ -198,6 +206,8 @@ type Compactor interface {
 	Request(ctx context.Context, run Run, segments []Segment, estimate, limit int64) (SummaryRequest, error)
 	// Commit validates the summary in turn and starts the compacted epoch, which the returned run uses. An invalid summary returns an *InvalidSummaryError.
 	Commit(ctx context.Context, run Run, turn Turn, compaction Compaction) (Run, Compaction, error)
+	// Requested starts the compacted epoch from a summary the agent wrote, without a summary request. segments is the history the next request would send. A start that does not fit or saves nothing returns a *LimitError of kind LimitContext and changes nothing.
+	Requested(ctx context.Context, run Run, segments []Segment, request CompactionRequest, compaction Compaction) (Run, Compaction, error)
 }
 
 // InvalidSummaryError reports a generated summary that cannot be used, so the loop may generate it once more.
@@ -330,6 +340,35 @@ func (loop Loop) compact(ctx context.Context, state *runState, segments []Segmen
 		return nil
 	}
 	return &LimitError{Kind: LimitContext, Message: "context window full and compaction failed: " + lastErr.Error()}
+}
+
+// requested applies the compaction that a command of the run asked for since the previous request, if any. It costs no model request, so it does not count toward MaxCompactions, and the automatic compaction stays available after it. One that cannot be applied leaves the history as it is and tells the model why, because the run can still continue.
+func (loop Loop) requested(ctx context.Context, state *runState) error {
+	request, found, err := loop.Store.TakeCompaction(ctx, state.run)
+	if err != nil || !found {
+		return err
+	}
+	if loop.Compactor == nil || loop.Window <= 0 {
+		return loop.Store.CompactionSkipped(ctx, state.run, "the model's context window is unknown")
+	}
+	segments, _, estimate, err := loop.projection(ctx, state)
+	if err != nil {
+		return err
+	}
+	run := state.run
+	// The run still names its latest request, which already settled with its own turn.
+	run.RequestID = 0
+	run, done, err := loop.Compactor.Requested(ctx, run, segments, request, Compaction{Cause: CompactRequestedCause, EstimateBefore: estimate, Window: loop.Window, WindowAssumed: loop.WindowAssumed})
+	var limit *LimitError
+	if errors.As(err, &limit) && limit.Kind == LimitContext {
+		return loop.Store.CompactionSkipped(ctx, state.run, limit.Message)
+	}
+	if err != nil {
+		return err
+	}
+	state.run, state.base, state.previousBytes = run, ContextBase{}, 0
+	loop.observer().Compacted(done)
+	return nil
 }
 
 // checkpoint asks the provider for its own compaction of the history the summary request covers. A failed or unusable answer returns the reason the compaction continues without it; only an ended context or the run's token limit returns an error, because those stop the compaction as well.

@@ -20,6 +20,18 @@ context 67% of 66k; compacted (summary 1.1k tokens, kept the last 2 steps)
 
 A summary is written by the model and can lose fine detail from old tool output. Restate critical constraints in your latest prompt, or ask for a handoff note and start fresh with `uio clear`.
 
+## Let the agent compact itself
+
+An agent can replace its own history with a summary that it writes itself. uio does not tell the model about this. Mention it in your prompt or in `AGENTS.md` when you want it:
+
+```text
+When you finish a phase and its details no longer matter, run "uio agent compact" with a summary of what the rest of the task needs on stdin.
+```
+
+The next step then starts from that summary, your latest message and the step that ran the command. No summary request is sent, so it costs only the tokens of the summary. The next request does miss the prompt cache for the replaced part, so it pays off at the end of a phase, not after every step. The agent decides what the summary keeps, and uio checks only its size (at most 64 KiB). When the summary would not make the history smaller, uio leaves the history as it is and tells the model.
+
+Subagents can compact their own history in the same way. The automatic compaction below stays active in both cases ([exact behaviour](reference/commands.md#invocation-constraints)).
+
 ## Provider compaction
 
 Models whose record sets `compaction = "native"` (the built-in `openai` and `anthropic` records) ask the provider for a native compaction block in one request instead of writing uio's own summary ([settings reference](reference/settings.md#additional-setting-leaves)):

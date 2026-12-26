@@ -108,6 +108,25 @@ type compactStore struct {
 	budgetStore
 	rejected int
 	resets   []string
+	// asked is the compaction a command asked for, which is taken once, and skipped the reasons given to the model.
+	asked   *CompactionRequest
+	skipped []string
+}
+
+// TakeCompaction returns the scripted request once.
+func (store *compactStore) TakeCompaction(context.Context, Run) (CompactionRequest, bool, error) {
+	if store.asked == nil {
+		return CompactionRequest{}, false, nil
+	}
+	request := *store.asked
+	store.asked = nil
+	return request, true, nil
+}
+
+// CompactionSkipped records why a requested compaction was not applied.
+func (store *compactStore) CompactionSkipped(_ context.Context, _ Run, reason string) error {
+	store.skipped = append(store.skipped, reason)
+	return nil
 }
 
 // RejectRequest counts a summary request that produced no compaction.
@@ -144,6 +163,20 @@ type scriptedCompactor struct {
 	// turns and received keep what each commit was given.
 	turns    []Turn
 	received []Compaction
+	// refusal is returned for a compaction the agent asked for; asked keeps the runs that such a compaction was given.
+	refusal error
+	asked   []Run
+}
+
+// Requested accepts the agent's summary, or refuses it with the scripted error, and moves the run to a new epoch.
+func (compactor *scriptedCompactor) Requested(_ context.Context, run Run, _ []Segment, _ CompactionRequest, done Compaction) (Run, Compaction, error) {
+	compactor.asked = append(compactor.asked, run)
+	compactor.received = append(compactor.received, done)
+	if compactor.refusal != nil {
+		return run, done, compactor.refusal
+	}
+	run.Epoch++
+	return run, done, nil
 }
 
 // Reserve reports a small summary instruction size, and an earlier history unless the script marks the first message.
@@ -181,6 +214,50 @@ func (provider *summaryProvider) Next(context.Context, Request, func(string)) (T
 // compactLoop builds a loop over a 100000 token window that compacts with the given doubles.
 func compactLoop(compactor *scriptedCompactor, store *compactStore) Loop {
 	return Loop{Store: store, Provider: &cacheMissProvider{}, SummaryProvider: &summaryProvider{}, Tool: budgetTool{}, Window: 100000, Limits: LoopLimits{MaxOutput: 1000}, Compactor: compactor, Pause: func(context.Context, string) error { return nil }}
+}
+
+// TestRequestedCompaction protects a compaction the agent asked for: it sends no summary request, does not count toward the run's cap, names no settled request and moves the run to the new epoch. One that cannot be applied tells the model why and lets the run go on; another failure ends the run.
+func TestRequestedCompaction(t *testing.T) {
+	ctx := context.Background()
+	for _, testCase := range []struct {
+		name    string
+		window  int64
+		refusal error
+		epoch   int64
+		skipped string
+		fails   bool
+	}{
+		{name: "applied", window: 100000, epoch: 5},
+		{name: "too large", window: 100000, refusal: &LimitError{Kind: LimitContext, Message: "too large"}, epoch: 4, skipped: "too large"},
+		{name: "store failure", window: 100000, refusal: errors.New("disk"), epoch: 4, fails: true},
+		{name: "unknown window", epoch: 4, skipped: "the model's context window is unknown"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			compactor, store := &scriptedCompactor{refusal: testCase.refusal}, &compactStore{asked: &CompactionRequest{Turn: 7, Summary: "notes"}}
+			loop := compactLoop(compactor, store)
+			loop.Window = testCase.window
+			state := &runState{run: Run{Epoch: 4, RequestID: 9}, late: newLate(), base: ContextBase{Input: 10}, previousBytes: 10}
+			err := loop.requested(ctx, state)
+			if (err != nil) != testCase.fails || state.run.Epoch != testCase.epoch || state.compactions != 0 || state.compactedSinceStep || loop.SummaryProvider.(*summaryProvider).calls != 0 {
+				t.Fatal(err, state)
+			}
+			if strings.Join(store.skipped, ";") != testCase.skipped {
+				t.Fatal(store.skipped)
+			}
+			for index, run := range compactor.asked {
+				if run.RequestID != 0 || compactor.received[index].Cause != CompactRequestedCause {
+					t.Fatal(run, compactor.received)
+				}
+			}
+			if testCase.epoch == 5 && (state.base != ContextBase{} || state.previousBytes != 0) {
+				t.Fatal("the new epoch kept the old input", state)
+			}
+			// The request was taken, so the next step asks for nothing.
+			if err = loop.requested(ctx, state); err != nil || state.run.Epoch != testCase.epoch {
+				t.Fatal(err, state.run.Epoch)
+			}
+		})
+	}
 }
 
 // TestFirstMessageThatFitsIsNotCompacted protects a fresh conversation: its first message is sent as it is when only the room for a summary request is missing. The same request with an earlier history compacts, and so does a first message that does not fit.

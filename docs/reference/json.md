@@ -55,7 +55,7 @@ The fields mean the following:
 
 - `compactions` lists each [compaction](../compaction.md) of the run in order. It is `[]` when the run did not compact. Each entry has:
   - `event_id`: the ID of its `context_compacted` event.
-  - `cause`: `threshold`, `overflow` or `manual`. A `context_compacted` event can also hold `switch`, the summary written before another model continues.
+  - `cause`: `threshold`, `overflow`, `manual`, or `requested` for a summary that the agent wrote with `uio agent compact`. A `context_compacted` event can also hold `switch`, the summary written before another model continues.
   - `estimate_before` and `estimate_after`: the estimated input tokens before and after the compaction.
   - For a model with native [provider compaction](../compaction.md#provider-compaction), `checkpoint_bytes`: the size of the provider's compaction that the new history starts with.
   - `checkpoint_reason` (`failed`, `invalid`, `oversized` or `rejected`) instead of `checkpoint_bytes`, when the run compacted without a provider compaction.
@@ -273,7 +273,7 @@ History keeps every event of a compacted conversation. A `context_compacted` eve
 - `text`: the start text that replaced the earlier history.
 - `through` and `tail_from`: the IDs of the latest summarised event and of the first event kept verbatim.
 - `kept_steps`, `cause` and the estimates.
-- `usage`: the usage of its summary request.
+- `usage`: the usage of its summary request. A `requested` compaction has no summary request, and its `document` holds only `objective`, the text the agent wrote.
 
 With [provider compaction](../compaction.md#provider-compaction), the event adds these fields:
 
@@ -535,6 +535,7 @@ These forms use `schema_version: 1`. Human reports keep their normal shapes. A s
 - History pages for agents and people return `events`, `has_more` and `last_event_id` (`null` when the page is empty). Each row has `conversation_id`, `run_id`, `event_id` and `kind`, and optional `text` and `status`. Use `last_event_id` as the next `--after` cursor. Inherited matches identify the visible fork.
 - `uio agent checks --dry-run --json` returns `run_id`, `checks` (the command names) and `status`. That status is `disabled`, `would_run`, `no_visible_changes` or `unavailable`.
 - `uio agent usage --json` returns `run_id`, `sampled_at_ms`, `step_limit`, `steps_used`, `steps_remaining`, `deadline_ms`, `remaining_ms`, `token_limit`, `billed_tokens`, `remaining_tokens` and `pending_requests`. A null limit means unlimited. Unknown or pending billing makes the two token counters null. Zero remaining means the budget is exhausted. The counters for child runs are `child_limit`, `active_children`, `available_slots`, `child_token_limit`, `child_spent_or_reserved` and `child_remaining_tokens`. A subagent's result leaves them out.
+- `uio agent compact --json` returns `run_id`, `status` (always `requested`) and `summary_bytes`. The run applies the summary later, so the result does not say whether it was applied.
 - `status --json` includes the [context report](#context) under `conversation.context` for the run's own conversation. Names that the run's hidden-file rules cover are left out of every list.
 - `uio agent diff --json` returns `run_id`, `files` (path and status), `patch` and `warning`. It has no completed restore state. Paths after `--` limit `files` and `patch`.
 
@@ -542,7 +543,7 @@ These forms use `schema_version: 1`. Human reports keep their normal shapes. A s
 
 - `trust list --json` emits `{"schema_version":1,"directories":["/project"]}`. `trust remove DIR --json` emits `{"schema_version":1,"directory":"/project","trusted":false}`.
 - `login --json` and `logout --json` emit `{"schema_version":1,"provider":"chatgpt","signed_in":true,"account":"user@example.com"}`. `account` is `null` after logout or when the sign-in names none.
-- `--version --json` emits `{"schema_version":1,"version":"1.0.0","revision":"abc1234","target":"darwin/arm64","go":"1.27.4","sqlite":"3.53.4","database_schema":32,"renderer":2,"tool_schema":3}`.
+- `--version --json` emits `{"schema_version":1,"version":"1.0.0","revision":"abc1234","target":"darwin/arm64","go":"1.27.4","sqlite":"3.53.4","database_schema":33,"renderer":2,"tool_schema":3}`.
 
 ## Exit codes
 

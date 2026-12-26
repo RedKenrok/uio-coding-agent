@@ -254,6 +254,17 @@ CREATE TABLE tool_processes (
 -- authorized at a time, so the partial index stays small.
 CREATE INDEX tool_processes_authorized ON tool_processes(boot_id) WHERE state = 'authorized';
 
+-- A summary that an agent wrote with uio agent compact while its run was active. The run
+-- takes the row before its next model request, and finishing the run removes it.
+-- turn_event_id is the assistant turn whose command asked: the summary covers what came
+-- before that turn. The process that writes the row holds no lease, so this is not an event.
+CREATE TABLE compaction_requests (
+    run_id           TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    turn_event_id    INTEGER NOT NULL,
+    summary          TEXT NOT NULL,
+    requested_at_ms  INTEGER NOT NULL
+);
+
 -- A projection epoch fixes everything that shapes request bytes, so requests
 -- within it only append and keep reading the provider's prompt cache.
 -- A fork's first epoch reuses its parent's segments up to inherit_through.
