@@ -26,6 +26,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
+	"github.com/RedKenrok/uio-coding-agent/internal/bashsession"
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/delegate"
@@ -70,6 +71,8 @@ type Tool struct {
 	KeyVariables []string
 	// Secrets returns the values removed from command output before it is recorded, so neither the model nor the stored conversation holds them; nil removes none.
 	Secrets func() []textutil.Secret
+	// Session is the folder of the run's bash_session, or empty when the commands of this tool have none.
+	Session string
 	// Files keeps the whole output of commands whose excerpt leaves something out; nil keeps none.
 	Files *OutputFiles
 }
@@ -100,7 +103,7 @@ func (shell *Sandbox) refusedPosition() int {
 	return position
 }
 
-// environment is the environment of a command: inherited, which is uio's own environment or the sandbox policy's, with settings that keep output plain and non-interactive, the identity of the calling run so a nested uio invocation can find its parent, the folder with whole outputs, and the apply_patch links first on PATH. Replaced variables are dropped from the copy first, so a variable never appears twice.
+// environment is the environment of a command: inherited, which is uio's own environment or the sandbox policy's, with settings that keep output plain and non-interactive, the identity of the calling run so a nested uio invocation can find its parent, the folders with whole outputs and the bash_session, and the apply_patch links first on PATH. Replaced variables are dropped from the copy first, so a variable never appears twice.
 func (tool Tool) environment(run core.Run, call core.Call, inherited []string) []string {
 	changes := map[string]string{"NO_COLOR": "1", "CLICOLOR": "0", "TERM": "dumb", "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "PAGER": "cat", "UIO_PARENT": run.Conversation + ":" + run.ID + ":" + call.ID, "UIO_TOOLS": "1"}
 	if !run.Tools {
@@ -114,6 +117,12 @@ func (tool Tool) environment(run core.Run, call core.Call, inherited []string) [
 	} else {
 		// A subagent inherits the variable of its parent, whose files it cannot read.
 		inherited = withoutVariables(inherited, []string{OutputVariable})
+	}
+	if tool.Session != "" {
+		changes[bashsession.FolderVariable] = tool.Session
+	} else {
+		// Neither a subagent nor a hook may run the scripts that the commands of another run saved.
+		inherited = withoutVariables(inherited, []string{bashsession.FolderVariable})
 	}
 	// The PATH of the given environment is extended, not uio's own, because the sandbox policy leaves out the folders that a command cannot read.
 	inheritedPath := ""

@@ -8,8 +8,8 @@ var (
 	RequiredHints = []string{"bash"}
 	// CoreHints are the commands the model's habits rely on and that a working system has, so a missing one is worth a doctor warning.
 	CoreHints = []string{"cat", "head", "tail", "find", "grep", "patch", "sed", "awk"}
-	// ProvidedHints are commands uio itself links to its own binary, first on the PATH of every run with tools, so they are named without a PATH lookup and always exist. Linking uio makes subagents run the same build as their parent. apply_patch is named but not explained; its --help explains the formats to a model that tries it. Hints leaves it out unless tools.apply_patch is true.
-	ProvidedHints = []string{"uio", "apply_patch"}
+	// ProvidedHints are commands uio itself links to its own binary, first on the PATH of every run with tools, so they are named without a PATH lookup and always exist. Linking uio makes subagents run the same build as their parent. apply_patch is named but not explained; its --help explains the formats to a model that tries it. The first message explains bash_session in one line. Hints leaves out a command whose setting is false.
+	ProvidedHints = []string{"uio", "apply_patch", "bash_session"}
 	// OptionalHints improve the model's work when present but are often missing, so their absence is listed without raising doctor's status. There is one tool per job (content search, file search, replacement, structural edits, JSON, processes): overlapping tools only make the model switch between them, and every name here adds to the Missing line of doctor on systems without it.
 	OptionalHints = []string{"rg", "fd", "sd", "ast-grep", "jq", "pgrep"}
 )
@@ -43,10 +43,9 @@ func (loaded Loaded) Hints() []Hint {
 	add(HintRequired, RequiredHints)
 	if loaded.Tools.BuiltinHints {
 		add(HintCore, CoreHints)
-		provided := ProvidedHints
-		if !loaded.Tools.ApplyPatch {
-			provided = slices.DeleteFunc(slices.Clone(provided), func(name string) bool { return name == "apply_patch" })
-		}
+		provided := slices.DeleteFunc(slices.Clone(ProvidedHints), func(name string) bool {
+			return name == "apply_patch" && !loaded.Tools.ApplyPatch || name == "bash_session" && !loaded.Tools.BashSession
+		})
 		add(HintProvided, provided)
 		add(HintOptional, OptionalHints)
 	}

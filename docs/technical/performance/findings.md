@@ -199,6 +199,19 @@ A cut tool output keeps a quarter of its budget from the start and three quarter
 
 uio writes the [whole output](../tools-and-supervision.md#whole-output) of a command to a file when the model does not see all of it. A command with small output creates no file. Such a run takes about 88 ms with and without the feature, because the folder of the run costs less than the variation between samples. With just under 16 MiB of output, the fastest of six rounds took 541 ms with the file and 533 ms without it. Other work on the machine made single rounds up to 300 ms slower, so the cost of about 10 ms is a rough value. Measure again with the `tools` and `tool-flood` operations of `bench`, in alternating rounds of a binary from before the feature and one with it. The effect on solved tasks and their cost is [not measured yet](../../plans/whole-command-output.md).
 
+### bash_session
+
+A script in [`bash_session`](../tools-and-supervision.md#bash_session) restores and saves all state of the session, so its cost grows with the state. These are times per call, as the mean of 20 calls:
+
+| State | Bash 3.2 of macOS | Bash 5.3 |
+| --- | --- | --- |
+| `bash -c true`, for comparison | 1 ms | 4 ms |
+| Little state | 12 ms | 15 ms |
+| One text of 1 MB | 64 ms | 43 ms |
+| An array of 20,000 numbers | 295 ms | 84 ms |
+
+The time for the array is the reason for the limit of 1 MiB. The effect on solved tasks and their cost is [not measured yet](../../plans/bash-session.md).
+
 ### Bash output transforms
 
 [Bash output minification](../tools-and-supervision.md#tools) keeps a transform only when it saves measured tokens. The corpus in `tools/tokencount/testdata/corpus` holds real command outputs. `go run ./tools/tokencount` counts every transform on it with `o200k_base` and with cached Claude counts. The decisions that hold:

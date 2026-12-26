@@ -259,7 +259,7 @@ The first message also records the operating system and architecture (`darwin/ar
 
 With tools enabled, the first message includes the [executable hints](../reference/settings.md#additional-setting-leaves) that resolve as executables on the initial PATH, in the order the settings reference gives.
 - Discovery uses Go's `exec.LookPath`. It does not execute the candidates or load shell profiles.
-- `uio` and, when `tools.apply_patch` is `true`, `apply_patch` are the exceptions. A run puts them first on the commands' `PATH` itself, so uio names them without a lookup.
+- `uio`, `bash_session` (unless `tools.bash_session` is `false`) and `apply_patch` (when `tools.apply_patch` is `true`) are the exceptions. A run puts them first on the commands' `PATH` itself, so uio names them without a lookup.
 - Aliases and shell functions are not included.
 - The candidate list names tools the model may not assume are installed. It leaves out utilities that every system has, such as `cp` and `mv`. It also leaves out `timeout` and `parallel`, because `timeout_seconds` and the command list cover their main uses, and the model knows both programs where they exist.
 - The lists and the merge live in `internal/config/hints.go` (`Loaded.Hints`). Both prompt admission and `uio doctor` read them, so doctor checks exactly the list the model receives. The core and optional groups only matter to doctor. A missing core or added command is a warning there, and a missing optional one is not.

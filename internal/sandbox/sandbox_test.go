@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// TestLeftovers protects what cleanup removes: the folder of a project that no conversation works in, and a temporary or output folder older than a run may last, while a used project's home and young run folders stay.
+// TestLeftovers protects what cleanup removes: the folder of a project that no conversation works in, and a temporary, output or session folder older than a run may last, while a used project's home and young run folders stay.
 func TestLeftovers(t *testing.T) {
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -28,18 +28,21 @@ func TestLeftovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, run := range []string{"young", "old"} {
+		if err := os.MkdirAll(SessionFolder(data, run), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.MkdirAll(filepath.Join(data, "output", run), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	old := time.Now().Add(-2 * time.Hour)
-	for _, folder := range []string{filepath.Join(ProjectFolder(data, used), "tmp", "old"), filepath.Join(data, "output", "old")} {
+	for _, folder := range []string{filepath.Join(ProjectFolder(data, used), "tmp", "old"), filepath.Join(data, "output", "old"), SessionFolder(data, "old")} {
 		if err := os.Chtimes(folder, old, old); err != nil {
 			t.Fatal(err)
 		}
 	}
 	leftovers := Leftovers(data, []string{used}, time.Hour, time.Now())
-	want := []string{ProjectFolder(data, gone), filepath.Join(ProjectFolder(data, used), "tmp", "old"), filepath.Join(data, "output", "old")}
+	want := []string{ProjectFolder(data, gone), filepath.Join(ProjectFolder(data, used), "tmp", "old"), filepath.Join(data, "output", "old"), SessionFolder(data, "old")}
 	slices.Sort(leftovers)
 	slices.Sort(want)
 	if !slices.Equal(leftovers, want) {

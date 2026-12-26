@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
+	"github.com/RedKenrok/uio-coding-agent/internal/bashsession"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/session"
 )
@@ -101,11 +102,17 @@ func BashGuidance(commands []string, _ string, _ string, images, documents bool)
 	if len(commands) > 0 {
 		lines = append(lines, "Non-exhaustive list of available Bash commands: "+strings.Join(commands, ", ")+".")
 	}
+	if slices.Contains(commands, bashsession.Name) {
+		lines = append(lines, SessionGuidance)
+	}
 	if guidance := FileGuidance(images, documents); guidance != "" {
 		lines = append(lines, guidance)
 	}
 	return strings.Join(lines, "\n")
 }
+
+// SessionGuidance tells the model what bash_session is for. The list of commands decides whether it is shown, and that list is frozen with the conversation, so a later request repeats the same bytes.
+const SessionGuidance = "To keep variables, functions and cd for later commands of this run, run scripts with bash_session <<'EOF', one at a time; for example, load data once and look at it in steps."
 
 // ImageGuidance tells a model that reads images how to look at image files. Any whole image in a command's output reaches the model, with the text around it kept, so one short line is enough. The formats are left out: binary output in another format gets a note that names them, so they cost tokens only when they matter.
 const ImageGuidance = "To see image files, print them with cat."

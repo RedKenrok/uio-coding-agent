@@ -238,6 +238,34 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 
 **Failures.** A file that cannot be written, or that does not fit the limit of the run (`Limits.OutputFiles`, 256 MiB), is removed whole. The result then names no file. A failure never changes the outcome of the command.
 
+### bash_session
+
+`bash_session` (`internal/bashsession`) runs scripts that share their variables, functions and working directory. The uio binary answers to this name, as it does to `apply_patch`. No process stays alive between two scripts, so timeouts, output limits, cleanup and the sandbox work as for every command.
+
+**One call.** `session.run` starts the `bash` on `PATH` with the script of `wrapper` and stays its parent:
+1. It takes a file lock, which refuses a second script at the same time. The system frees the lock when the process ends.
+2. The wrapper writes the variables of the fresh shell to a pipe. Then it sources the saved state and the script of the model at top level.
+3. When the shell exits, an `EXIT` trap writes the variables, functions and directory to the pipe.
+4. `readDump` leaves out every variable that the fresh shell had with the same value. So a secret from the environment does not reach the disk. It also leaves out `UIO_` variables, which name things of one command.
+5. `store` replaces the state in one step. An incomplete dump, or a state over 1 MiB, leaves the earlier state in place.
+
+**The pipe.** It has a number from 100, because scripts use low numbers themselves and a `uio` in a script reaches its parent through descriptor 3. The exec package would close the descriptors below it, so `inheritablePipe` duplicates the writing end without close-on-exec.
+
+**Bash 3.2.** The Bash of macOS shapes how values are written:
+- `declare -p` doubles the control characters `\x01` and `\x7f`, so a state with one of them would double with every call. `printf %q` writes them correctly. `declare -p` gives only the attributes.
+- An array that is assigned as a whole has the same fault, so every element is assigned on its own. When a script makes such an array itself, Bash damages the value before uio sees it.
+- A subshell for each variable would make a call about six times slower, so the wrapper uses only builtins.
+
+One fault remains: with newer versions of Bash, `exit` in a function also saves the local variables of that function.
+
+**The folder.** `usecase.withSession` puts it in the private temporary folder of the run, or in `<data>/session/<run ID>` with the sandbox off. Commands get it as `UIO_SESSION`.
+
+**Why only the model gets it.** The state is a script that a sandboxed command can change. A user's `after_edit` hook runs outside the sandbox, so with the session it would run that code with all permissions of the user. So checks, hooks and subagents do not get the variable, and `Tool.environment` drops an inherited one. uio itself never runs or prints the state.
+
+**The guidance.** `prompt.BashGuidance` adds `SessionGuidance` when the list of commands names `bash_session`. That list is frozen with the conversation, so later requests repeat the same bytes. A conversation from before the setting changed keeps its text.
+
+A call with a small state takes about 12 ms more than `bash -c` ([measurements](performance/findings.md#bash_session)).
+
 ### Command lists
 
 `core.Loop.runTools` runs the calls of a turn in order. `runCall` runs the commands of one call at the same time. The tool validates the whole call first (`core.Tool.Commands`), so an invalid entry never leaves the others running.
@@ -289,10 +317,10 @@ Delivery events are rendered once. So a rebuilt epoch replays them in the same r
 
 When `tools.apply_patch` is `true`, the model edits files with [`apply_patch`](../reference/apply-patch.md). This is a shell command, so uio keeps its single Bash tool. The setting is `false` by default. The rest of this section describes a run with the setting on, unless it says otherwise.
 
-`applypatch.Link` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable. Without the setting, it only makes `uio`. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
+`usecase.makeLinks` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable, and `bash_session` unless [its setting](#bash_session) is off. Without `tools.apply_patch`, it leaves out the patch names. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
 - A directory per executable means that an installed uio and a development build never repoint each other's links. No per-session directories or cleanup are needed.
 - Each link is created under a temporary name and renamed into place. So a concurrent run sees the old or the new link.
-- When `tools.apply_patch` is `false`, only `uio` is linked, in `bin/<digest>-uio`. A separate directory keeps the links of runs with other settings in place.
+- Each choice of settings has a directory of its own, which keeps the links of runs with other settings in place. The name ends in `-uio` without `apply_patch`, and then in `-session` with `bash_session`. So the default is `bin/<digest>-uio-session`.
 - The directory goes first on the commands' `PATH`, once, even when a subagent inherits it.
 - The `uio` link means that the model can always run uio, also when the user's `PATH` has none. A subagent always runs the same build as its parent.
 - A failure only prints a warning, because a `uio` on the user's `PATH` still works.

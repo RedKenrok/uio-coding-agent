@@ -222,6 +222,8 @@ type Settings struct {
 		Enabled bool `toml:"enabled"`
 		// ApplyPatch gives the model the apply_patch command, which is off by default: its guidance, its place in the command list and its links on PATH.
 		ApplyPatch bool `toml:"apply_patch"`
+		// BashSession gives the model the bash_session command, whose scripts share their variables: its guidance, its place in the command list and its link on PATH.
+		BashSession bool `toml:"bash_session"`
 		// ExecutableHints adds commands to the built-in hint list.
 		ExecutableHints []string `toml:"executable_hints"`
 		BuiltinHints    bool     `toml:"-"`
@@ -308,6 +310,7 @@ func Defaults() Settings {
 	settings.Tools.Enabled = true
 	settings.Sandbox.Enabled = true
 	settings.Sandbox.Network = "off"
+	settings.Tools.BashSession = true
 	settings.Tools.MinifyOutput = "auto"
 	settings.Output.Verbosity = "tools"
 	settings.Output.Theme = "terminal"

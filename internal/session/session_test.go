@@ -54,7 +54,7 @@ func TestFullExecutableSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const expected = "bash, cat, head, tail, find, grep, patch, sed, awk, uio, rg, fd, sd, ast-grep, jq, pgrep"
+	const expected = "bash, cat, head, tail, find, grep, patch, sed, awk, uio, bash_session, rg, fd, sd, ast-grep, jq, pgrep"
 	if strings.Join(discovered.Commands, ", ") != expected {
 		t.Fatal("missing or duplicate executable hints", discovered.Commands)
 	}
@@ -63,7 +63,7 @@ func TestFullExecutableSnapshot(t *testing.T) {
 	}
 }
 
-// TestEnvironmentSnapshot protects the environment part of the snapshot: operating system, architecture and only the executable hints that exist and are executable, plus uio and apply_patch, which no PATH lookup decides; and no hints with tools disabled.
+// TestEnvironmentSnapshot protects the environment part of the snapshot: operating system, architecture and only the executable hints that exist and are executable, plus uio and bash_session, which no PATH lookup decides; and no hints with tools disabled.
 func TestEnvironmentSnapshot(t *testing.T) {
 	directory := t.TempDir()
 	t.Setenv("PATH", directory)
@@ -85,7 +85,7 @@ func TestEnvironmentSnapshot(t *testing.T) {
 			t.Fatal(discovered.OS, discovered.Arch)
 		}
 		if tools {
-			if strings.Join(discovered.Commands, ", ") != "head, tail, uio, rg" {
+			if strings.Join(discovered.Commands, ", ") != "head, tail, uio, bash_session, rg" {
 				t.Fatal(discovered.Commands)
 			}
 		} else if len(discovered.Commands) != 0 {

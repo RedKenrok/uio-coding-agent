@@ -39,6 +39,17 @@ func TestEnvironmentNamesOutputFolder(t *testing.T) {
 	}
 }
 
+// TestEnvironmentNamesSession protects the bash_session of a run: only a tool with a session passes one on, and never that of the parent, because its state is a script that other commands wrote.
+func TestEnvironmentNamesSession(t *testing.T) {
+	inherited := []string{"UIO_SESSION=/parent"}
+	if variables := (Tool{Session: "/own"}).environment(core.Run{}, core.Call{ID: "call"}, inherited); !slices.Contains(variables, "UIO_SESSION=/own") || slices.Contains(variables, "UIO_SESSION=/parent") {
+		t.Fatal(strings.Join(variables, "\n"))
+	}
+	if variables := (Tool{}).environment(core.Run{}, core.Call{ID: "call"}, inherited); strings.Contains(strings.Join(variables, "\n"), "UIO_SESSION") {
+		t.Fatal(strings.Join(variables, "\n"))
+	}
+}
+
 // TestEnvironmentKeepsPolicyPath protects the PATH of a sandboxed command: the policy leaves out folders the command cannot read, so uio's own PATH must not come back, or a program there would shadow a working one and fail.
 func TestEnvironmentKeepsPolicyPath(t *testing.T) {
 	t.Setenv("PATH", "/unreadable:/usr/bin")

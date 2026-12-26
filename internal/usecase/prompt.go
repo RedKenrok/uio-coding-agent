@@ -195,23 +195,27 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	emitTurnNotices(dependencies, catalog, plan, currentTurn.prepared.autoModelNote, run)
 	answer := dependencies.Presentation.NewAnswer(runContext, options)
 	defer answer.Close()
-	linkDirectory := linkApplyPatch(dependencies, dependencies.Catalog)
+	linkDirectory := linkCommands(dependencies, dependencies.Catalog)
 	files, outputFolder, removeOutput := outputFiles(dependencies, dependencies.Catalog, run)
 	defer removeOutput()
 	shell, removeSandbox := shellSandbox(dependencies, dependencies.Catalog, run, linkDirectory, outputFolder)
 	defer removeSandbox()
-	loop := newLoop(dependencies, newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, shell, files), admission, catalog, plan)
+	tool := newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, shell, files)
+	modelTool, removeSession := withSession(dependencies, dependencies.Catalog, run, shell, tool)
+	defer removeSession()
+	loop := newLoop(dependencies, modelTool, admission, catalog, plan)
 	if tracker != nil {
 		if shell != nil && shell.Problem == "" {
 			tracker.policy = &shell.Policy
 		}
 		loop.Tool = trackedTool{Tool: loop.Tool, tracker: tracker}
+		tool = trackedTool{Tool: tool, tracker: tracker}
 		loop.BeforeFinish = func() {
 			_ = dependencies.at(context.Background(), "before_after_snapshot")
 			tracker.finish(dependencies.Presentation)
 		}
 	}
-	checks := newChecker(dependencies, catalog.Loaded, loop.Tool, tracker, shell)
+	checks := newChecker(dependencies, catalog.Loaded, tool, tracker, shell)
 	if checks != nil {
 		// A run without checks keeps check_results out of its record, as before hooks existed.
 		if len(checks.commands) > 0 {

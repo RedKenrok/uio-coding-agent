@@ -450,7 +450,7 @@ The fields mean the following:
 - `wal_pending` is `true` when another process was reading as the pass ended. Then the database file has not shrunk to `bytes_after` yet, and the write-ahead log still holds removed content until a later `uio cleanup`.
 - `sandbox_folders` lists the folders of commands removed. With `--dry-run`, it lists those that would be removed. It is `[]` when there are none. These kinds qualify:
   - The folder of a project that no stored conversation works in any more, with its private home.
-  - The temporary folder and the [output folder](bash-tool.md#whole-output) of a run older than `limits.timeout_seconds`, which a run that crashed left behind.
+  - The temporary folder, the [output folder](bash-tool.md#whole-output) and the [session folder](bash-tool.md#bash_session) of a run older than `limits.timeout_seconds`, which a run that crashed left behind.
   - A link in `~/Library/Caches/uio` whose folder is gone.
 - `snapshot_bytes` is the size of the file snapshots that `uio undo` restores from, across all projects, after the pass dropped those of purged conversations.
 - `upgrade_copy` is the copy of the database that the last upgrade kept. It is `null` when there is none. It has these fields:
