@@ -1,6 +1,10 @@
 package config
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+	"strings"
+)
 
 // The built-in executable hints name commands worth telling the model about. Utilities every system has, such as cp or mv, are left out because naming them costs prompt tokens without changing what the model does. timeout and parallel are left out too: the Bash tool's timeout_seconds and command list do their main jobs with separate results and enforced limits, and naming the programs would steer the model past those.
 var (
@@ -30,7 +34,7 @@ type Hint struct {
 	Source string
 }
 
-// Hints is the effective hint list: the built-in commands followed by the configured tools.executable_hints in order, without duplicates. The configured names are labeled with the settings file they came from, so doctor can say where to remove one.
+// Hints is the effective hint list in alphabetical order: the built-in commands and the configured tools.executable_hints, without duplicates. A name on both lists counts as built in. The configured names are labeled with the settings file they came from, so doctor can say where to remove one.
 func (loaded Loaded) Hints() []Hint {
 	var hints []Hint
 	add := func(source string, names []string) {
@@ -54,6 +58,9 @@ func (loaded Loaded) Hints() []Hint {
 		source = HintProject
 	}
 	add(source, loaded.Tools.ExecutableHints)
+	slices.SortFunc(hints, func(left, right Hint) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(left.Name), strings.ToLower(right.Name)), cmp.Compare(left.Name, right.Name))
+	})
 	return hints
 }
 

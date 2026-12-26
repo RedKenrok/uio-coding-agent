@@ -15,19 +15,19 @@ func hintText(hints []Hint) string {
 	return strings.Join(parts, " ")
 }
 
-// TestHintsMergeBuiltinUserAndProject protects how the built-in executable hints combine with the user and project lists: order, duplicates, replacement by the project list and the switch that turns the built-in commands off.
+// TestHintsMergeBuiltinUserAndProject protects how the built-in executable hints combine with the user and project lists: alphabetical order, duplicates, replacement by the project list and the switch that turns the built-in commands off.
 func TestHintsMergeBuiltinUserAndProject(t *testing.T) {
 	directory := t.TempDir()
 	user := filepath.Join(directory, "user.toml")
 	project := filepath.Join(directory, "project.toml")
-	builtin := "bash:required cat:core head:core tail:core find:core grep:core patch:core sed:core awk:core uio:provided bash_session:provided rg:optional fd:optional sd:optional ast-grep:optional jq:optional pgrep:optional"
+	builtin := "ast-grep:optional awk:core bash:required bash_session:provided cat:core fd:optional find:core grep:core head:core jq:optional patch:core pgrep:optional rg:optional sd:optional sed:core tail:core uio:provided"
 	for _, test := range []struct {
 		name, user, project, want string
 	}{
 		{"defaults", "", "", builtin},
-		{"user additions after built-in, duplicates dropped", "[tools]\nexecutable_hints = ['git', 'rg', 'gh']\n", "", builtin + " git:user gh:user"},
-		{"project list replaces user list", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = ['gh']\n", builtin + " gh:project"},
-		{"with apply_patch", "[tools]\napply_patch = true\n", "", strings.Replace(builtin, " uio:provided", " uio:provided apply_patch:provided", 1)},
+		{"user additions sorted in, duplicates dropped", "[tools]\nexecutable_hints = ['git', 'rg', 'gh', 'Rscript']\n", "", strings.NewReplacer(" grep:core", " gh:user git:user grep:core", " sd:optional", " Rscript:user sd:optional").Replace(builtin)},
+		{"project list replaces user list", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = ['gh']\n", strings.Replace(builtin, " grep:core", " gh:project grep:core", 1)},
+		{"with apply_patch", "[tools]\napply_patch = true\n", "", "apply_patch:provided " + builtin},
 		{"without bash_session", "[tools]\nbash_session = false\n", "", strings.Replace(builtin, " bash_session:provided", "", 1)},
 		{"empty project list adds nothing", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = []\n", builtin},
 	} {

@@ -364,7 +364,7 @@ var scalars = []Entry{
 		Summary:     "Commands added to the built-in ones that the first message names when they are on PATH.",
 		Type:        "array",
 		Scope:       "context",
-		Details:     "Added after the built-in commands without duplicates; uio doctor warns when one is missing. Captured once without executing candidates.",
+		Details:     "Added to the built-in commands without duplicates, in alphabetical order; uio doctor warns when one is missing. Captured once without executing candidates.",
 		Constraints: map[string]any{"max_items": maxHints, "unique_items": true, "min_name_bytes": 1, "max_name_bytes": maxHintBytes, "pattern": "[A-Za-z0-9" + hintPunctuation + "]+", "forbidden_names": []string{".", ".."}, "forbidden_prefix": "-"},
 		value:       func(settings *Settings) any { return settings.Tools.ExecutableHints },
 	},
