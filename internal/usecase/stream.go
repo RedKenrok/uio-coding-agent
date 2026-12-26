@@ -163,7 +163,7 @@ func commandLabel(command core.Command, secrets ...string) string {
 		}
 	}
 	if firstLine == "" {
-		if command.Call.Name != "" && command.Call.Name != "bash" {
+		if command.Call.Name != "" && !bashcall.RunsInBash(command.Call.Name) {
 			return textutil.Clean(textutil.Redact(command.Call.Name, secrets...))
 		}
 		return ""

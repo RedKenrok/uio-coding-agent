@@ -136,6 +136,11 @@ func (tool *gateTool) Commands(call Call) ([]string, error) {
 // Read is the lenient reading, which for this tool is the same as Commands.
 func (tool *gateTool) Read(call Call) []string { return listed(call) }
 
+// InOrder queues the commands whose text starts with "session".
+func (tool *gateTool) InOrder(command Command) bool {
+	return strings.HasPrefix(command.Text, "session")
+}
+
 // listed reads the commands array of a call's arguments, the one shape the test calls use, or nil.
 func listed(call Call) []string {
 	var arguments struct{ Commands []string }
@@ -388,6 +393,146 @@ func TestInterruptionStopsEveryRunningCommand(t *testing.T) {
 				t.Fatal("running commands kept the run alive")
 			}
 		})
+	}
+}
+
+// startedCommands logs the start and the end of each command as a display sees them.
+type startedCommands struct {
+	NoObserver
+	store *listStore
+}
+
+// ToolStarted logs the text of a command that starts.
+func (observer startedCommands) ToolStarted(command Command) {
+	observer.store.add("began " + command.Text)
+}
+
+// ToolFinished logs the text of a command that ended.
+func (observer startedCommands) ToolFinished(finished Finished, _ error) {
+	observer.store.add("ended " + finished.Command.Text)
+}
+
+// awaitText waits until the command with the given text runs, and fails when another one starts first.
+func awaitText(t *testing.T, tool *gateTool, text string) {
+	t.Helper()
+	select {
+	case started := <-tool.running:
+		if started != text {
+			t.Fatalf("%s started, want %s", started, text)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal(text, "did not start")
+	}
+}
+
+// nothingStarts fails when a command starts within a short time.
+func nothingStarts(t *testing.T, tool *gateTool) {
+	t.Helper()
+	select {
+	case started := <-tool.running:
+		t.Fatal(started, "did not wait for its turn")
+	case <-time.After(30 * time.Millisecond):
+	}
+}
+
+// TestOrderedCommandsRunOneAfterAnother protects the order of commands that share state: each waits for the one before, shows as started only then, and leaves the other commands of the list alone.
+func TestOrderedCommandsRunOneAfterAnother(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("session one", "session two", "plain")}}, tool, false)
+	loop.Observer = startedCommands{store: store}
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); done <- code }()
+	awaitRunning(t, tool, 2)
+	nothingStarts(t, tool)
+	tool.release("plain")
+	awaitLine(t, store, "ended plain", 1)
+	tool.release("session one")
+	awaitLine(t, store, "began session two", 1)
+	awaitText(t, tool, "session two")
+	tool.release("session two")
+	if code := <-done; code != ExitSuccess {
+		t.Fatal(code)
+	}
+	want := "request|began session one|began plain|exit 2|ended plain|exit 0|ended session one|began session two|exit 1|result 2,0,1 running |ended session two|request"
+	if got := strings.Join(store.lines(), "|"); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// TestOrderHoldsAcrossCalls protects the order when a call returned while its command still runs: the ordered command of the next call waits for it, and an ordinary one does not.
+func TestOrderHoldsAcrossCalls(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("session one", "fast"), listCall("session two", "plain")}}, tool, true)
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); done <- code }()
+	awaitRunning(t, tool, 2)
+	tool.release("fast")
+	awaitText(t, tool, "plain")
+	nothingStarts(t, tool)
+	tool.release("session one")
+	awaitText(t, tool, "session two")
+	tool.release("session two")
+	tool.release("plain")
+	if code := <-done; code != ExitSuccess {
+		t.Fatal(code)
+	}
+}
+
+// TestInterruptionDropsWaitingCommands protects the end of a run while commands wait for their turn, in the same call and in a later one: the run ends and none of them starts.
+func TestInterruptionDropsWaitingCommands(t *testing.T) {
+	for _, early := range []bool{false, true} {
+		t.Run(fmt.Sprint("early=", early), func(t *testing.T) {
+			store, tool := &listStore{}, newGateTool()
+			turns := []Turn{listCall("session one", "session two", "fast")}
+			if early {
+				turns = append(turns, listCall("session three"))
+			}
+			loop := listLoop(store, &listProvider{turns: turns}, tool, early)
+			ctx, cancel := context.WithCancel(context.Background())
+			done := make(chan int)
+			go func() { code, _ := runCode(withSteps(loop, 5), ctx, Run{Tools: true}); done <- code }()
+			awaitRunning(t, tool, 2)
+			if early {
+				tool.release("fast")
+				awaitLine(t, store, "request", 2)
+			}
+			cancel()
+			select {
+			case code := <-done:
+				if code != ExitInterrupted || store.started != 2 {
+					t.Fatal(code, store.started)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("waiting commands kept the run alive")
+			}
+			nothingStarts(t, tool)
+		})
+	}
+}
+
+// deadlineTool is a gate tool whose commands return a result at the run's deadline, as the Bash tool does.
+type deadlineTool struct{ *gateTool }
+
+// Launch turns the end of the deadline into a result.
+func (tool deadlineTool) Launch(ctx context.Context, run Run, command Command, authorize func(Process) error, pause func(string) error) (Result, error) {
+	result, err := tool.gateTool.Launch(ctx, run, command, authorize, pause)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return Result{Status: ToolDeadline}, nil
+	}
+	return result, err
+}
+
+// TestDeadlineKeepsResultsNextToWaitingCommands protects the output of a command that ran until the run's deadline: a command that still waited for its turn does not start and does not cost the others their results.
+func TestDeadlineKeepsResultsNextToWaitingCommands(t *testing.T) {
+	store, tool := &listStore{}, deadlineTool{newGateTool()}
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("session one", "session two", "plain")}}, tool, false)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if code, _ := runCode(withSteps(loop, 5), ctx, Run{Tools: true}); code == ExitSuccess || store.started != 2 {
+		t.Fatal(code, store.started)
+	}
+	if lines := strings.Join(store.lines(), "|"); !strings.Contains(lines, "shown 0") || !strings.Contains(lines, "shown 1") || !strings.Contains(lines, "shown 2") || !strings.Contains(lines, "result ") {
+		t.Fatal(lines)
 	}
 }
 

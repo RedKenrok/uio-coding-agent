@@ -13,5 +13,5 @@ const Schema = 33
 // Renderer is the version of the code that turns stored history into provider requests. Changing it makes stored projections rebuild.
 const Renderer = 2
 
-// ToolSchema is the version of the tool definitions sent to providers. Changing it invalidates cached prompts, so it only moves with the definitions.
+// ToolSchema is the version of the tool definitions sent to providers. A conversation of another version cannot run tools, so it only moves when the meaning of a declared tool changes. An added tool keeps it.
 const ToolSchema = 3

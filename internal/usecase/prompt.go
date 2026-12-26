@@ -198,7 +198,7 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	shell, removeSandbox := shellSandbox(dependencies, dependencies.Catalog, run, linkDirectory, outputFolder)
 	defer removeSandbox()
 	tool := newTool(dependencies, currentTurn.prepared, linkDirectory, run.WorkDir, shell, files)
-	modelTool, removeSession := withSession(dependencies, dependencies.Catalog, run, shell, tool)
+	modelTool, removeSession := forModel(dependencies, dependencies.Catalog, run, shell, tool)
 	defer removeSession()
 	loop := newLoop(dependencies, modelTool, admission, catalog, plan)
 	if tracker != nil {
@@ -239,6 +239,7 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	}
 	loop.Provider = newProvider(dependencies, dependencies.Catalog, run, currentTurn.prepared, plan.MaxOutput, readyNotice(dependencies.Presentation, request.Started, catalog.Settings), connectionNotice(dependencies.Presentation, catalog.Settings))
 	notices := automaticCompaction(dependencies, &loop, run, currentTurn.prepared)
+	describeSession(&loop, modelTool)
 	var observer core.Observer = answerObserver{Answer: answer, notices: notices, checks: checks}
 	var streamer *streamObserver
 	if dependencies.Stream != nil {
@@ -307,7 +308,7 @@ func admitTurn(ctx context.Context, dependencies Dependencies, admission core.Ad
 	recordBash(ctx, currentTurn, previous)
 	rules := turnRules(currentTurn, pinned)
 	// Only the first message of a conversation freezes the prompt; later ones leave it alone.
-	conversationStore.UsePrompt(prompt.ContractFor(currentTurn.catalog.Tools.MaxParallel, tools, rules))
+	conversationStore.UsePrompt(prompt.ContractFor(prompt.ToolSchema(currentTurn.catalog.Tools.MaxParallel, currentTurn.catalog.Tools.BashSession), tools, rules))
 	initial := currentTurn.initial
 	if currentTurn.movedFork && initial != nil {
 		sandboxed := previous != nil && previous.Context.Settings.Sandbox != ""
@@ -325,7 +326,7 @@ func admitTurn(ctx context.Context, dependencies Dependencies, admission core.Ad
 
 // turnRules collects what the tool rules of the turn depend on. The available commands are known only to a turn that discovered them, which is every turn whose rules reach the model in full.
 func turnRules(currentTurn *turn, pinned core.Admission) prompt.Rules {
-	rules := prompt.Rules{Directory: pinned.WorkDir, Settings: currentTurn.message.Context.Settings, Role: pinned.Role, Subagents: pinned.SubagentSettings, Session: currentTurn.catalog.Tools.BashSession}
+	rules := prompt.Rules{Directory: pinned.WorkDir, Settings: currentTurn.message.Context.Settings, Role: pinned.Role, Subagents: pinned.SubagentSettings}
 	if discovered := currentTurn.discovered(); discovered != nil {
 		rules.Commands = discovered.Commands
 	}

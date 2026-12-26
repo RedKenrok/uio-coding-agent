@@ -222,7 +222,7 @@ type Settings struct {
 		Enabled bool `toml:"enabled"`
 		// ApplyPatch gives the model the apply_patch command, which is off by default: its guidance, its place in the command list and its links on PATH.
 		ApplyPatch bool `toml:"apply_patch"`
-		// BashSession gives the model the bash_session command, whose scripts share their variables: its guidance, its place in the command list and its link on PATH.
+		// BashSession gives the model the bash_session tool, whose scripts share their variables: its declaration and the link on PATH to the command that runs them.
 		BashSession bool `toml:"bash_session"`
 		// ExecutableHints adds commands to the built-in hint list.
 		ExecutableHints []string `toml:"executable_hints"`

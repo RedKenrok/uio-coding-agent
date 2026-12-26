@@ -36,7 +36,7 @@ const help = `bash_session runs a Bash script that keeps its variables, function
   bash_session --list       show the names in the session, without values
   bash_session --reset      start again with an empty state
 
-Run one script at a time. Shell options, traps, open files and background jobs are not kept. Keep data over 1 MiB in a file in $TMPDIR.
+Shell options, traps, open files and background jobs are not kept. Keep data over 1 MiB in a file in $TMPDIR.
 `
 
 // Main runs bash_session and returns its exit code, which is that of the script when one ran.

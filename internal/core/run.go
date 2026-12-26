@@ -105,7 +105,7 @@ type Observer interface {
 	Text(delta string)
 	// Turn receives the text of each completed turn after it is stored. final is true for the turn that ends the run: it calls no tools and no late result is pending. An error fails the run, because the answer could not be shown.
 	Turn(text string, final bool) error
-	// ToolStarted is called for each command of a call just before the commands launch.
+	// ToolStarted is called for each command of a call just before the commands launch. For a command that waits for its turn, it is called once the command has started, or with a later request when the call returned before that.
 	ToolStarted(Command)
 	// ToolFinished is called for each command that exits, once its result is recorded, including a command whose result arrives late with a later request. It is also called for a command that could not run (err is set) and for a call answered without running anything; neither has a recorded process result.
 	ToolFinished(Finished, error)
@@ -235,6 +235,8 @@ type runState struct {
 	checkpointFailed string
 	// late follows commands that still run after their call was delivered.
 	late *late
+	// queue is closed once the last command that must run in order has ended, or nil before the first one.
+	queue <-chan struct{}
 	// corrected is set once a final answer was rejected and the model was asked again.
 	corrected bool
 	// calledTools is set once the run made a tool call, and checkAttempts counts the failed checks sent back to the model.

@@ -73,11 +73,18 @@ type Compactor struct {
 	requested bool
 	// focus is an optional user note added to manual summary requests via "uio compact FOCUS".
 	focus string
+	// session describes the state that the commands of the run keep outside the history, or is nil when there is none.
+	session func() string
 }
 
 // SetFocus attaches an optional user focus note to the summary request built by this compactor.
 func (compactor *Compactor) SetFocus(focus string) {
 	compactor.focus = strings.TrimSpace(focus)
+}
+
+// SetSession attaches the description of the state that the run's commands keep between calls. The summary may leave it out, and an encrypted checkpoint cannot be checked for it, so every compacted start repeats it.
+func (compactor *Compactor) SetSession(session func() string) {
+	compactor.session = session
 }
 
 // NewCompactor returns the compactor for a run, whose requests render with the run's protocol and must fit window tokens, estimated with the density of the model's tokenizer.
@@ -354,7 +361,7 @@ type compactedStart struct {
 	checkpointEstimate int64
 }
 
-// start renders the compacted start: the conversation's project context, the header, the summary, the latest user message and the latest steps. Earlier user messages are left to the summary, because they often carry attachments and instructions that no longer apply, and repeating them would cost input on every later request. The project context is the same bytes that open every first message in the directory, so the provider can read it from its prompt cache. When the result exceeds half the window, the kept steps shrink, and when it still does not fit, the compaction fails; with a checkpoint it fails as an invalid summary, so the loop retries with uio's own summary. rendered is the summary, or empty for an encrypted checkpoint, and checkpoint is the provider's compaction or nil.
+// start renders the compacted start: the conversation's project context, the header, the summary, the state of the run's session, the latest user message and the latest steps. Earlier user messages are left to the summary, because they often carry attachments and instructions that no longer apply, and repeating them would cost input on every later request. The project context is the same bytes that open every first message in the directory, so the provider can read it from its prompt cache. When the result exceeds half the window, the kept steps shrink, and when it still does not fit, the compaction fails; with a checkpoint it fails as an invalid summary, so the loop retries with uio's own summary. rendered is the summary, or empty for an encrypted checkpoint, and checkpoint is the provider's compaction or nil.
 func (compactor *Compactor) start(rendered string, checkpoint json.RawMessage) (compactedStart, error) {
 	users := compactor.history.Users
 	if len(users) == 0 {
@@ -396,8 +403,14 @@ func (compactor *Compactor) start(rendered string, checkpoint json.RawMessage) (
 	if compactor.requested {
 		header = requestedHeader
 	}
+	session := ""
+	if compactor.session != nil {
+		if note := compactor.session(); note != "" {
+			session = "\n---\n" + note
+		}
+	}
 	for {
-		closing := latestMessage(latestKey, latestText)
+		closing := session + latestMessage(latestKey, latestText)
 		if len(tail) > 0 {
 			closing += "\n---\nThe latest steps of the task follow verbatim.\n"
 		}

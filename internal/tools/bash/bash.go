@@ -73,6 +73,8 @@ type Tool struct {
 	Secrets func() []textutil.Secret
 	// Session is the folder of the run's bash_session, or empty when the commands of this tool have none.
 	Session string
+	// Declared returns the names of the tools that the conversation declares, for the answer to a call of an unknown one; nil declares bash alone.
+	Declared func() []string
 	// Files keeps the whole output of commands whose excerpt leaves something out; nil keeps none.
 	Files *OutputFiles
 }
@@ -183,12 +185,16 @@ var schemaTypes = map[string]string{
 	"verbatim":        "true, false or null",
 }
 
-// invalidArguments builds the refusal of a call whose arguments do not match the schema. The text names the problem and repeats the expected shape, because a model that sent the wrong shape once tends to repeat it unless it sees the right one.
-func invalidArguments(problem string) *core.ArgumentError {
-	return &core.ArgumentError{Message: "Invalid bash arguments: " + problem + ". Nothing ran. Send a JSON object such as {\"commands\":[\"first command\",\"second command\"],\"timeout_seconds\":null,\"verbatim\":null}."}
+// invalidArguments builds the refusal of a call to the named tool whose arguments do not match the schema. The text names the problem and repeats the expected shape, because a model that sent the wrong shape once tends to repeat it unless it sees the right one.
+func invalidArguments(name, problem string) *core.ArgumentError {
+	tool, example := "bash", `{"commands":["first command","second command"],"timeout_seconds":null,"verbatim":null}`
+	if bashcall.IsSessionTool(name) {
+		tool, example = name, `{"script":"cd sub\nls","timeout_seconds":null,"verbatim":null}`
+	}
+	return &core.ArgumentError{Message: "Invalid " + tool + " arguments: " + problem + ". Nothing ran. Send a JSON object such as " + example + "."}
 }
 
-// decode parses the arguments of a call and refuses unknown fields. A call to apply_patch as a tool with a patch (see bashcall.Patch) becomes the one command that runs the patch, with the timeout and verbatim setting of the call when it has them. A string in commands is accepted (see bashcall.List); any other field of the wrong JSON type is reported with the type the schema expects, so the model learns the right shape.
+// decode parses the arguments of a call and refuses unknown fields. A call to apply_patch as a tool with a patch (see bashcall.Patch) becomes the one command that runs the patch, with the timeout and verbatim setting of the call when it has them. The scripts of a call to bash_session become its commands. A string in commands is accepted (see bashcall.List); any other field of the wrong JSON type is reported with the type the schema expects, so the model learns the right shape.
 func decode(call core.Call) (arguments, error) {
 	var parsed arguments
 	decoder := json.NewDecoder(bytes.NewReader(bashcall.Arguments(call)))
@@ -197,53 +203,102 @@ func decode(call core.Call) (arguments, error) {
 	if err == nil {
 		return parsed, nil
 	}
+	refuse := func(problem string) (arguments, error) { return parsed, invalidArguments(call.Name, problem) }
 	var typeError *json.UnmarshalTypeError
 	if errors.As(err, &typeError) {
 		// A wrong element type reports a path such as "commands.0"; the schema describes the top-level field.
 		field, _, _ := strings.Cut(typeError.Field, ".")
 		if field == "" {
-			return parsed, invalidArguments("the arguments must be a JSON object")
+			return refuse("the arguments must be a JSON object")
 		}
 		if expected, ok := schemaTypes[field]; ok {
 			// Go names the JSON type bool; the model knows it as boolean.
 			received := strings.Replace(typeError.Value, "bool", "boolean", 1)
-			return parsed, invalidArguments(fmt.Sprintf("%s holds a JSON %s, but it must be %s", field, received, expected))
+			if field == "commands" && bashcall.IsSessionTool(call.Name) {
+				return refuse("script must be a non-empty string")
+			}
+			return refuse(fmt.Sprintf("%s holds a JSON %s, but it must be %s", field, received, expected))
 		}
 	}
-	return parsed, invalidArguments(strings.TrimPrefix(err.Error(), "json: "))
+	return refuse(strings.TrimPrefix(err.Error(), "json: "))
 }
 
-// Commands validates a call before any of its commands starts, so an invalid entry never leaves the others running. Every problem with the call itself is an *core.ArgumentError, which the loop answers as a refused call; an undeclared tool name counts too, because it is the model's mistake and the model can correct it in the same run. A call to apply_patch as a tool runs as Bash: its patch through apply_patch, or its commands when it has Bash arguments.
+// Commands validates a call before any of its commands starts, so an invalid entry never leaves the others running. Every problem with the call itself is an *core.ArgumentError, which the loop answers as a refused call; an undeclared tool name counts too, because it is the model's mistake and the model can correct it in the same run. A call to apply_patch as a tool runs as Bash: its patch through apply_patch, or its commands when it has Bash arguments. A call to bash_session yields its scripts, and Launch gives each one to the session.
 func (tool Tool) Commands(call core.Call) ([]string, error) {
 	if !tool.Enabled {
 		return nil, errors.New("tools are disabled")
 	}
 	patchCall := bashcall.IsPatchTool(call.Name) && tool.EditFormat != string(applypatch.FormatNone)
-	if call.Name != "bash" && !patchCall {
-		return nil, &core.ArgumentError{Message: fmt.Sprintf("Unknown tool %q. Nothing ran. The only tool is bash.", call.Name)}
+	sessionCall := bashcall.IsSessionTool(call.Name)
+	if call.Name != "bash" && !patchCall && !sessionCall {
+		return nil, &core.ArgumentError{Message: fmt.Sprintf("Unknown tool %q. Nothing ran. %s", call.Name, tool.toolList())}
 	}
 	if problem := tool.Sandbox.problem(); problem != "" {
 		return nil, &core.ArgumentError{Message: "Commands cannot run: the shell sandbox is on, but " + problem + ". Nothing ran. Answer without running commands; the user can turn the sandbox off with: uio settings set sandbox.enabled false"}
+	}
+	if sessionCall {
+		if problem := tool.sessionProblem(); problem != "" {
+			return nil, &core.ArgumentError{Message: problem + " Nothing ran. The tool bash still works; each of its commands starts fresh, so put steps that share state in one command."}
+		}
 	}
 	parsed, err := decode(call)
 	if err != nil {
 		return nil, err
 	}
+	if sessionCall && (len(parsed.Commands) == 0 || slices.ContainsFunc(parsed.Commands, func(script string) bool { return strings.TrimSpace(script) == "" })) {
+		return nil, invalidArguments(call.Name, "script must hold the text of a script")
+	}
 	if len(parsed.Commands) == 0 || slices.Contains(parsed.Commands, "") {
-		return nil, invalidArguments("commands must list at least one command and no command may be empty")
+		return nil, invalidArguments(call.Name, "commands must list at least one command and no command may be empty")
 	}
 	// A program argument cannot hold a NUL character, so the supervisor could not start and the run would end.
 	if slices.ContainsFunc(parsed.Commands, func(text string) bool { return strings.ContainsRune(text, 0) }) {
-		return nil, invalidArguments("a command must not contain a NUL character, the one with code zero; let the program that prints it make it instead, such as printf with a backslash and 000")
+		subject := "a command"
+		if sessionCall {
+			subject = "script"
+		}
+		return nil, invalidArguments(call.Name, subject+" must not contain a NUL character, the one with code zero; let the program that prints it make it instead, such as printf with a backslash and 000")
 	}
 	if _, err = commandTimeout(tool.Timeout, parsed.Timeout); err != nil {
-		return nil, invalidArguments("timeout_seconds must be " + schemaTypes["timeout_seconds"])
+		return nil, invalidArguments(call.Name, "timeout_seconds must be "+schemaTypes["timeout_seconds"])
 	}
 	return []string(parsed.Commands), nil
 }
 
 // Read is the lenient reading of a call, for a call that will not run: whatever commands its arguments name, in any shape a model sends them, or nil. Commands is the strict reading that execution uses.
 func (Tool) Read(call core.Call) []string { return bashcall.Commands(call) }
+
+// InOrder reports whether a command uses the session of the run, whose scripts must see the state that the one before left. A command that only mentions the name counts too: that costs it some waiting, while a missed call would run at a random moment.
+func (tool Tool) InOrder(command core.Command) bool {
+	return tool.Session != "" && (bashcall.IsSessionTool(command.Call.Name) || strings.Contains(command.Text, bashcall.SessionTool))
+}
+
+// toolList names the tools of the conversation that a call can use, for the answer to a call of an unknown tool.
+func (tool Tool) toolList() string {
+	if tool.Declared != nil && tool.Session != "" && slices.Contains(tool.Declared(), bashcall.SessionTool) {
+		return "The tools are bash and " + bashcall.SessionTool + "."
+	}
+	return "The only tool is bash."
+}
+
+// sessionProblem is why a call to bash_session cannot run, or empty when it can. The declaration is frozen with the conversation, so the model can call the tool after the user turned it off.
+func (tool Tool) sessionProblem() string {
+	if tool.Session == "" {
+		return bashcall.SessionTool + " is turned off."
+	}
+	if tool.LinkDirectory == "" {
+		return bashcall.SessionTool + " is not available in this run, because uio could not link its command."
+	}
+	return ""
+}
+
+// commandText is the text that Bash runs for a command. The command of a call to bash_session is the script, as displays, labels and the history show it, so the call to the session is added only here.
+func commandText(command core.Command) string {
+	if bashcall.IsSessionTool(command.Call.Name) {
+		return bashcall.SessionCommand(command.Text)
+	}
+	return command.Text
+}
 
 // Launch runs one command in a supervisor process and returns its captured result. The supervisor starts in its own process group, which is authorized (recorded durably) before the command is released, so a crash at any point leaves a process that can be found and stopped. Four pipes connect the processes: "proceed" releases the supervisor, "liveness" tells it that this process is still alive, "report" carries its start signal and the exit status, and "output" carries the command's combined output. Output is captured in bounded memory. A flood or the command's own timeout stops the command and still returns a result with the output so far; a lost supervisor or a canceled run returns an error instead.
 func (tool Tool) Launch(ctx context.Context, run core.Run, command core.Command, authorize func(core.Process) error, pause func(string) error) (core.Result, error) {
@@ -470,9 +525,10 @@ func (tool Tool) await(ctx context.Context, run string, group int, timeout time.
 
 // supervisor prepares the supervisor process of one command: the shell, wrapped by the sandbox when there is one, in a process group of its own, and returns the encoded delegation payload to send over the private proceed pipe so environment variables never appear in process argv.
 func (tool Tool) supervisor(run core.Run, command core.Command, executable string) (*exec.Cmd, []byte, error) {
-	shell := []string{"bash", "-c", command.Text}
+	text := commandText(command)
+	shell := []string{"bash", "-c", text}
 	if tool.Sandbox != nil {
-		shell = sandbox.Wrap(tool.Sandbox.Policy, command.Text)
+		shell = sandbox.Wrap(tool.Sandbox.Policy, text)
 	}
 	// The command never gets the provider keys, but a uio it starts needs them, so it hands its arguments to the supervisor, which keeps uio's whole environment and starts the real uio. A delegated command starts from the policy's short environment; without the sandbox the command gets uio's environment without the keys, and the uio it starts may reach what the command itself can.
 	delegated := delegation{Unlimited: true, Environment: tool.environment(run, command.Call, withoutVariables(os.Environ(), tool.KeyVariables))}

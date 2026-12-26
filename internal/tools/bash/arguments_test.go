@@ -144,6 +144,108 @@ func TestPatchToolRunsAsBash(t *testing.T) {
 	}
 }
 
+// sessionTool is a tool of a run that has a session.
+var sessionTool = Tool{Enabled: true, Session: "/session", LinkDirectory: "/links"}
+
+// TestSessionToolReadsEveryShape protects the scripts of a call to bash_session in each shape that models send, and that displays read the same scripts as the tool runs.
+func TestSessionToolReadsEveryShape(t *testing.T) {
+	for _, testCase := range []struct {
+		arguments string
+		want      []string
+	}{
+		{`{"script":"cd sub\nls","timeout_seconds":null,"verbatim":null}`, []string{"cd sub\nls"}},
+		{`{"script":"ls"}`, []string{"ls"}},
+		{`{"script":"[\"a\"]","timeout_seconds":"5","verbatim":"True"}`, []string{`["a"]`}},
+		{`"echo <one> & two"`, []string{"echo <one> & two"}},
+		{`{"command":"ls","timeout_seconds":5}`, []string{"ls"}},
+		{`{"commands":["cd sub","ls"]}`, []string{"cd sub", "ls"}},
+		{`{"commands":"ls"}`, []string{"ls"}},
+	} {
+		call := core.Call{Name: "bash_session", Arguments: json.RawMessage(testCase.arguments)}
+		commands, err := sessionTool.Commands(call)
+		if err != nil || !slices.Equal(commands, testCase.want) || !slices.Equal(bashcall.Commands(call), testCase.want) {
+			t.Errorf("%s: got %q and %q, %v", testCase.arguments, commands, bashcall.Commands(call), err)
+		}
+	}
+	parsed, err := decode(core.Call{Name: "bash_session", Arguments: json.RawMessage(`{"script":"ls","timeout_seconds":"5","verbatim":"True"}`)})
+	if err != nil || parsed.Timeout == nil || *parsed.Timeout != 5 || parsed.Verbatim == nil || !*parsed.Verbatim {
+		t.Fatal(parsed, err)
+	}
+}
+
+// TestSessionToolRefusals protects the answers to a call of bash_session that runs nothing: each names what is wrong in the words of that tool, or why the tool does not work in this run.
+func TestSessionToolRefusals(t *testing.T) {
+	off, unlinked := sessionTool, sessionTool
+	off.Session, unlinked.LinkDirectory = "", ""
+	withNUL, _ := json.Marshal(map[string]string{"script": "a\x00b"})
+	for _, testCase := range []struct {
+		tool            Tool
+		arguments, want string
+	}{
+		{sessionTool, `{"script":""}`, "script must hold the text of a script"},
+		{sessionTool, `{"script":" \n"}`, "script must hold the text of a script"},
+		{sessionTool, `{"script":null}`, "script must hold the text of a script"},
+		{sessionTool, `{}`, "script must hold the text of a script"},
+		{sessionTool, `{"script":5}`, "script must be a non-empty string"},
+		{sessionTool, string(withNUL), "script must not contain a NUL character"},
+		{sessionTool, `{"script":"ls","cwd":"/"}`, `unknown field "cwd"`},
+		{sessionTool, `{"script":"ls","timeout_seconds":0}`, "timeout_seconds must be a positive integer or null"},
+		{off, `{"script":"ls"}`, "bash_session is turned off."},
+		{unlinked, `{"script":"ls"}`, "could not link"},
+	} {
+		_, err := testCase.tool.Commands(core.Call{Name: "bash_session", Arguments: json.RawMessage(testCase.arguments)})
+		var argumentError *core.ArgumentError
+		if !errors.As(err, &argumentError) || !strings.Contains(argumentError.Message, testCase.want) || !strings.Contains(argumentError.Message, "Nothing ran.") || strings.Contains(argumentError.Message, `"commands"`) {
+			t.Errorf("%s: got %v, want %q", testCase.arguments, err, testCase.want)
+		}
+	}
+}
+
+// TestUnknownToolNamesTheDeclaredOnes protects the answer to an unknown tool: it names bash_session only when the conversation declares it and the run has it.
+func TestUnknownToolNamesTheDeclaredOnes(t *testing.T) {
+	both := func() []string { return []string{"bash", "bash_session"} }
+	declared, off, older := sessionTool, sessionTool, sessionTool
+	declared.Declared, off.Declared = both, both
+	off.Session = ""
+	older.Declared = func() []string { return []string{"bash"} }
+	for want, tools := range map[string][]Tool{"The tools are bash and bash_session.": {declared}, "The only tool is bash.": {off, older}} {
+		for _, tool := range tools {
+			if _, err := tool.Commands(core.Call{Name: "read_file", Arguments: json.RawMessage(`{}`)}); err == nil || !strings.HasSuffix(err.Error(), want) {
+				t.Errorf("got %v, want %q", err, want)
+			}
+		}
+	}
+}
+
+// TestSessionCommand protects how a script reaches the session: in a heredoc that no line of it can end, unless it calls the command itself, because a script inside a script would find the session taken.
+func TestSessionCommand(t *testing.T) {
+	command := func(name, text string) core.Command { return core.Command{Call: core.Call{Name: name}, Text: text} }
+	if got, want := commandText(command("bash_session", "cat <<'SCRIPT'\nx\nSCRIPT")), "bash_session <<'SCRIPT_END'\ncat <<'SCRIPT'\nx\nSCRIPT\nSCRIPT_END"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	for _, own := range []string{"bash_session <<'EOF'\nls\nEOF", " bash_session --list", "cd sub && bash_session -c 'ls'"} {
+		if got := commandText(command("bash_session", own)); got != own {
+			t.Errorf("%q became %q", own, got)
+		}
+	}
+	for _, mention := range []string{"echo '; bash_session x'", "rg bash_session", "ls\nbash_session_test"} {
+		if got := commandText(command("bash_session", mention)); got == mention {
+			t.Errorf("%q does not run in the session", mention)
+		}
+	}
+	if got := commandText(command("bash", "ls")); got != "ls" {
+		t.Fatal(got)
+	}
+	for text, want := range map[string]bool{"ls": false, "cd sub && bash_session --reset": true} {
+		if sessionTool.InOrder(command("bash", text)) != want || (Tool{}).InOrder(command("bash", text)) {
+			t.Error(text)
+		}
+	}
+	if !sessionTool.InOrder(command("bash_session", "ls")) {
+		t.Error("a script of the tool does not wait for its turn")
+	}
+}
+
 // TestPatchToolTakesBashOptions protects that a patch sent to apply_patch as a tool runs when the model adds the options of the Bash schema, also when they arrive as text because the tool is not declared, and that an unreadable option or an unknown field next to the patch is still refused.
 func TestPatchToolTakesBashOptions(t *testing.T) {
 	const wrapped = "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: a.txt\n+<one> & two\n*** End Patch\nEOF"

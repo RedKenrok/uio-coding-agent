@@ -87,10 +87,10 @@ func TestSystemPrompt(t *testing.T) {
 	const sandbox = "Commands run in a sandbox."
 	const delegate = "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. Up to 4 subagents can be active at a time."
 	full := Rules{
-		Directory: "/repo", Commands: []string{"bash", "head", "uio"}, Role: core.RolePrimary, Subagents: core.SubagentSettings{MaxSubagents: 4}, Session: true,
+		Directory: "/repo", Commands: []string{"bash", "head", "uio"}, Role: core.RolePrimary, Subagents: core.SubagentSettings{MaxSubagents: 4},
 		Settings: store.ContextSettings{BashVersion: "5.3", EditFormat: "none", Images: true, PDFs: true, Sandbox: sandbox},
 	}
-	whole := shared + bash + " " + SessionGuidance + "\n" + commands + media + ShellEditGuidance + "\n" + sandbox + "\n" + delegate
+	whole := shared + bash + "\n" + commands + media + ShellEditGuidance + "\n" + sandbox + "\n" + delegate
 	for name, current := range map[string]struct {
 		change func(*Rules)
 		want   string
@@ -98,7 +98,6 @@ func TestSystemPrompt(t *testing.T) {
 		"primary agent":      {func(*Rules) {}, whole},
 		"subagent":           {func(rules *Rules) { rules.Role = core.RoleSubagent; rules.Settings.Checks = []string{"make test"} }, strings.TrimSuffix(whole, "\n"+delegate)},
 		"one subagent":       {func(rules *Rules) { rules.Subagents.MaxSubagents = 1 }, strings.Replace(whole, delegate, Delegation(core.SubagentSettings{MaxSubagents: 1}), 1)},
-		"without session":    {func(rules *Rules) { rules.Session = false }, strings.Replace(whole, " "+SessionGuidance, "", 1)},
 		"without sandbox":    {func(rules *Rules) { rules.Settings.Sandbox = "" }, strings.Replace(whole, sandbox+"\n", "", 1)},
 		"images only":        {func(rules *Rules) { rules.Settings.PDFs = false }, strings.Replace(whole, media, ImageGuidance+"\n", 1)},
 		"PDFs only":          {func(rules *Rules) { rules.Settings.Images = false }, strings.Replace(whole, media, "Call cat on PDFs to see them.\n", 1)},
@@ -118,8 +117,8 @@ func TestSystemPrompt(t *testing.T) {
 	if text := SystemText(false, full); text != shared+"You have no tool access." {
 		t.Error("the system prompt without tools explains tools:", text)
 	}
-	if with, without := ContractFor(8, true, full), ContractFor(8, false, full); with.Tools != without.Tools {
+	if with, without := ContractFor(ToolSchema(8, true), true, full), ContractFor(ToolSchema(8, true), false, full); with.Tools != without.Tools {
 		t.Error("tool access changes the declaration")
 	}
-	t.Logf("system prompt: %d bytes, tool declaration: %d bytes", len(whole), len(ToolSchema(8)))
+	t.Logf("system prompt: %d bytes, tool declaration: %d bytes", len(whole), len(ToolSchema(8, true)))
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -22,31 +23,113 @@ type batch struct {
 	// open counts the commands whose outcome has not been received; done marks the others. Only the goroutine that currently follows the batch reads or changes them.
 	open int
 	done map[int]bool
+	// began holds the commands that started after a wait and were not reported yet. It belongs to the same goroutine as open.
+	began []Command
 }
 
-// outcome is how one command of a batch ended: the exit it recorded, or the error that kept it from running.
+// outcome is how one command of a batch ended: the exit it recorded, or the error that kept it from running. With began set, it only says that the command started after a wait, and its real outcome follows.
 type outcome struct {
 	finished Finished
 	err      error
+	began    bool
 }
 
-// launch starts every command of a call. Each command records its own process before it may run, so recovery can stop or judge each one independently.
-func (loop Loop) launch(ctx context.Context, run Run, call Call, commands []Command) *batch {
-	ctx, cancel := context.WithCancel(ctx)
-	commandBatch := &batch{call: call, commands: commands, outcomes: make(chan outcome, len(commands)), cancel: cancel, open: len(commands), done: map[int]bool{}}
-	for _, command := range commands {
-		loop.observer().ToolStarted(command)
+// turnstile is the place of a command in the queue of commands that run one after another. A nil channel means that there is nothing to wait for, or nobody to tell.
+type turnstile struct {
+	// before is closed once the previous command of the queue has ended, and after once this one has.
+	before <-chan struct{}
+	after  chan struct{}
+}
+
+// enter gives a command its place in the run's queue when the tool wants it to run in order. The queue covers the whole run, because a call can return while its commands still run.
+func (loop Loop) enter(state *runState, command Command) turnstile {
+	if !loop.Tool.InOrder(command) {
+		return turnstile{}
 	}
-	for _, command := range commands {
+	place := turnstile{before: state.queue, after: make(chan struct{})}
+	state.queue = place.after
+	if place.before != nil {
+		select {
+		case <-place.before:
+			place.before = nil
+		default:
+		}
+	}
+	return place
+}
+
+// notStarted is what the model reads for a command that still waited for its turn at the run's deadline.
+const notStarted = "The run reached its deadline before this command started."
+
+// launch starts every command of a call. Each command records its own process before it may run, so recovery can stop or judge each one independently. A command that must run in order first waits for the previous one of the run, before its timeout starts.
+func (loop Loop) launch(ctx context.Context, state *runState, call Call, commands []Command) *batch {
+	ctx, cancel := context.WithCancel(ctx)
+	run := state.run
+	// Two entries per command leave room for the start of a command that waited, so no goroutine blocks on a batch that nobody follows any more.
+	commandBatch := &batch{call: call, commands: commands, outcomes: make(chan outcome, 2*len(commands)), cancel: cancel, open: len(commands), done: map[int]bool{}}
+	places := make([]turnstile, len(commands))
+	for position, command := range commands {
+		places[position] = loop.enter(state, command)
+		if places[position].before == nil {
+			loop.observer().ToolStarted(command)
+		}
+	}
+	for position, command := range commands {
 		go func() {
+			place := places[position]
+			if place.after != nil {
+				defer close(place.after)
+			}
+			if place.before != nil {
+				select {
+				case <-place.before:
+				case <-ctx.Done():
+				}
+				if ctx.Err() != nil {
+					skipped := outcome{finished: Finished{Command: command}, err: ctx.Err()}
+					if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+						// An error would drop the results of the commands that ran until the deadline.
+						skipped.finished.Result, skipped.err = Result{Status: ToolNotRun, Output: notStarted, ModelOutput: notStarted}, nil
+					}
+					commandBatch.outcomes <- skipped
+					// The next command of the queue may start only when nothing before it runs.
+					<-place.before
+					return
+				}
+				commandBatch.outcomes <- outcome{finished: Finished{Command: command}, began: true}
+			}
 			result, err := loop.Tool.Launch(ctx, run, command, func(process Process) error { return loop.Store.StartTool(ctx, run, command, process) }, func(pointName string) error { return loop.Pause(ctx, pointName) })
-			commandBatch.outcomes <- outcome{Finished{Command: command, Result: result}, err}
+			commandBatch.outcomes <- outcome{finished: Finished{Command: command, Result: result}, err: err}
 		}()
 	}
 	return commandBatch
 }
 
-// next waits for at least one outcome and then takes every other one already available, so commands that finish together are recorded and delivered together. It returns the commands that exited and, separately, the first one that failed to run.
+// report shows commands that exited, and commands that started after a wait. A start is shown before the end of the same command and after the ends that came before it.
+func (loop Loop) report(began []Command, exited []Finished) {
+	for _, entry := range exited {
+		for position, command := range began {
+			if command.Call.ID == entry.Command.Call.ID && command.Index == entry.Command.Index {
+				loop.observer().ToolStarted(command)
+				began = slices.Delete(slices.Clone(began), position, position+1)
+				break
+			}
+		}
+		loop.observer().ToolFinished(entry, nil)
+	}
+	for _, command := range began {
+		loop.observer().ToolStarted(command)
+	}
+}
+
+// takeBegan returns the commands that started after a wait since the last call.
+func (commandBatch *batch) takeBegan() []Command {
+	began := commandBatch.began
+	commandBatch.began = nil
+	return began
+}
+
+// next waits for at least one outcome and then takes every other one already available, so commands that finish together are recorded and delivered together. It returns the commands that exited and, separately, the first one that failed to run. It returns neither when a command only started after its wait.
 func (commandBatch *batch) next() (exited []Finished, failed *outcome) {
 	// Receiving needs no context: a canceled batch makes every command return promptly.
 	received := <-commandBatch.outcomes
@@ -67,14 +150,17 @@ func (commandBatch *batch) nextBefore(deadline <-chan time.Time) (exited []Finis
 // drain consumes received and any additional outcomes already queued on commandBatch.outcomes.
 func (commandBatch *batch) drain(received outcome) (exited []Finished, failed *outcome) {
 	for {
-		commandBatch.open--
-		commandBatch.done[received.finished.Command.Index] = true
-		if received.err != nil {
-			if failed == nil {
+		switch {
+		case received.began:
+			commandBatch.began = append(commandBatch.began, received.finished.Command)
+		default:
+			commandBatch.open--
+			commandBatch.done[received.finished.Command.Index] = true
+			if received.err == nil {
+				exited = append(exited, received.finished)
+			} else if failed == nil {
 				failed = &received
 			}
-		} else {
-			exited = append(exited, received.finished)
 		}
 		if commandBatch.open == 0 {
 			return exited, failed
@@ -101,8 +187,10 @@ func (commandBatch *batch) running() []Command {
 // stop cancels the commands that still run and waits until each has returned, which stops their process groups. Their outcomes are dropped: the run is ending, and finalization records them from durable state.
 func (commandBatch *batch) stop() {
 	commandBatch.cancel()
-	for ; commandBatch.open > 0; commandBatch.open-- {
-		<-commandBatch.outcomes
+	for commandBatch.open > 0 {
+		if received := <-commandBatch.outcomes; !received.began {
+			commandBatch.open--
+		}
 	}
 }
 
@@ -111,7 +199,9 @@ type late struct {
 	mutex sync.Mutex
 	// finished holds recorded results that were not delivered yet, in the order they finished.
 	finished []Finished
-	err      error
+	// began holds the commands that started after a wait and were not shown yet.
+	began []Command
+	err   error
 	// following counts the batches that still have running commands.
 	following int
 	batches   []*batch
@@ -165,6 +255,7 @@ func (loop Loop) follow(ctx context.Context, tracker *late, run Run, commandBatc
 				err = failed.err
 			}
 			tracker.mutex.Lock()
+			tracker.began = append(tracker.began, commandBatch.takeBegan()...)
 			if err == nil {
 				tracker.finished = append(tracker.finished, exited...)
 			} else if tracker.err == nil {
@@ -217,13 +308,14 @@ func (loop Loop) deliverLate(ctx context.Context, state *runState, wait bool) er
 		waited()
 	}
 	tracker.mutex.Lock()
-	finished, err := tracker.finished, tracker.err
-	tracker.finished = nil
+	finished, began, err := tracker.finished, tracker.began, tracker.err
+	tracker.finished, tracker.began = nil, nil
 	tracker.mutex.Unlock()
 	if err != nil {
 		return err
 	}
 	if len(finished) == 0 {
+		loop.report(began, nil)
 		return nil
 	}
 	// One delivery per call keeps each call's labels under its own heading, in the order the calls first finished a command.
@@ -241,13 +333,11 @@ func (loop Loop) deliverLate(ctx context.Context, state *runState, wait bool) er
 	if err = loop.Store.LateResults(ctx, state.run, deliveries); err != nil {
 		return err
 	}
-	for _, entry := range finished {
-		loop.observer().ToolFinished(entry, nil)
-	}
+	loop.report(began, finished)
 	return nil
 }
 
-// runCall runs the commands of one call at the same time and records each result as its command exits. A call the model shaped wrongly runs nothing and gets a not_run result that explains the mistake, so the model can retry. The call's result is delivered once every command finished or, when early is set, as soon as one did; the remaining commands are then followed until a later request delivers them. A command that fails to run, rather than exiting non-zero, stops the others and ends the run, as a single command always did.
+// runCall runs the commands of one call at the same time, except those that the tool wants in order, and records each result as its command exits. A call the model shaped wrongly runs nothing and gets a not_run result that explains the mistake, so the model can retry. The call's result is delivered once every command finished or, when early is set, as soon as one did; the remaining commands are then followed until a later request delivers them. A command that fails to run, rather than exiting non-zero, stops the others and ends the run, as a single command always did.
 func (loop Loop) runCall(ctx context.Context, state *runState, call Call, early bool) error {
 	texts, err := loop.Tool.Commands(call)
 	var argumentError *ArgumentError
@@ -262,7 +352,7 @@ func (loop Loop) runCall(ctx context.Context, state *runState, call Call, early 
 	}
 	// The span covers the durable start records and the commands until the call's result is delivered, so benchmarks can separate time spent waiting for tools from the rest.
 	toolDone := measure.Begin(ctx, "tool_execution")
-	commandBatch := loop.launch(ctx, state.run, call, call.CommandList(texts))
+	commandBatch := loop.launch(ctx, state, call, call.CommandList(texts))
 	graceDuration := loop.EarlyGrace
 	if graceDuration == 0 {
 		graceDuration = DefaultEarlyGrace
@@ -303,9 +393,7 @@ func (loop Loop) runCall(ctx context.Context, state *runState, call Call, early 
 		if len(exited) > 0 || delivery != nil {
 			recordErr = loop.Store.FinishCommands(recordingContext(ctx), state.run, exited, delivery)
 		}
-		for _, entry := range exited {
-			loop.observer().ToolFinished(entry, nil)
-		}
+		loop.report(commandBatch.takeBegan(), exited)
 		if failed != nil {
 			loop.observer().ToolFinished(failed.finished, failed.err)
 		}

@@ -335,7 +335,7 @@ func (progress *activity) subagentStatus() string {
 		return ""
 	}
 	child := CommandPreview(matched.Command, progress.secrets...)
-	if matched.CallName != "" && matched.CallName != "bash" && !bashcall.IsPatchTool(matched.CallName) {
+	if matched.CallName != "" && !bashcall.RunsInBash(matched.CallName) {
 		child = progress.preview(matched.CallName) + " " + child
 	}
 	name := matched.Name
@@ -457,8 +457,8 @@ func (presentation *Presentation) clearLocked() {
 // ToolStarted shows a command as it begins. The commands of a list each get a line with their position, so the result lines that follow can be matched to them.
 func (presentation *Presentation) ToolStarted(started core.Command) {
 	command := CommandPreview(started.Text, presentation.activity.secrets...)
-	// A call to apply_patch as a tool already shows as the apply_patch command it runs.
-	if started.Call.Name != "bash" && !bashcall.IsPatchTool(started.Call.Name) {
+	// A call to apply_patch as a tool already shows as the apply_patch command it runs, and one to bash_session as its script.
+	if !bashcall.RunsInBash(started.Call.Name) {
 		command = presentation.activity.preview(started.Call.Name) + " " + command
 	}
 	if started.Count > 1 {

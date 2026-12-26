@@ -352,10 +352,10 @@ var scalars = []Entry{
 	},
 	{
 		Key:     "tools.bash_session",
-		Summary: "Gives the model the bash_session command, whose scripts keep their variables, functions and directory until the run ends.",
+		Summary: "Gives the model the bash_session tool, whose scripts keep their variables, functions and directory until the run ends.",
 		Type:    "boolean",
 		Scope:   "run",
-		Details: "When false, commands do not find bash_session on PATH, and the prompt of a new conversation does not name it.",
+		Details: "When false, a new conversation does not declare the tool. In an older one, a call to it runs nothing and says why.",
 		value:   func(settings *Settings) any { return settings.Tools.BashSession },
 	},
 	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --no-tools.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},

@@ -142,7 +142,7 @@ func TestGrantedRules(t *testing.T) {
 	settings := store.ContextSettings{BashPath: "/bin/bash", BashVersion: "3.2", EditFormat: "none", Sandbox: "Commands run in a sandbox.", Images: true, Checks: []string{"make test"}}
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: 4}}
 	granted := &session.Context{Dir: "/repo", Tools: true, Commands: []string{"bash"}, Skills: []core.Skill{{Name: "local", Description: "Local work", Path: "/repo/.agents/skills/local/SKILL.md"}}}
-	rules := Rules{Directory: "/repo", Commands: granted.Commands, Settings: settings, Role: admission.Role, Subagents: admission.SubagentSettings, Session: true}
+	rules := Rules{Directory: "/repo", Commands: granted.Commands, Settings: settings, Role: admission.Role, Subagents: admission.SubagentSettings}
 	message := store.Message{Cwd: "/repo", Text: "next", Context: store.TurnContext{Tools: true, Settings: settings}}
 	previous := &store.Message{Cwd: "/repo", Context: store.TurnContext{Settings: store.ContextSettings{EditFormat: "apply_patch", MaxSubagents: 4}}}
 	first := "Context changes\n" + GrantedNotice + "\n" + rules.Text() + "\nIf relevant read the file\n- [local](.agents/skills/local/SKILL.md) Local work\n---\n"
