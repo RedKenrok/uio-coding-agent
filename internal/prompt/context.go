@@ -24,23 +24,18 @@ const BashProcessGuidance = "Calls start fresh in the pinned directory; cd/expor
 const RevokedNotice = "Tool access has been revoked."
 const GrantedNotice = "Tool access has been granted."
 
-// Sandbox is what the model is told about the shell sandbox: the network mode with its hosts, the user's extra paths and the patterns of hidden files.
+// Sandbox is what the model is told about the shell sandbox: the network mode with its hosts and the user's extra paths.
 type Sandbox struct {
 	Network        string
 	BuiltinDomains bool
 	AllowedDomains []string
 	ReadPaths      []string
 	WritePaths     []string
-	Hidden         []string
 }
 
-// SandboxSummary tells the model the limits that shape how it plans: where commands can write, what they cannot read, and the network. It names the user's extra paths, because a task may depend on them. Everything else, such as protected files and the full list of hidden ones, is left out, because the note on a refused command explains it when it matters (see denialNote in internal/tools/bash).
+// SandboxSummary tells the model the limits that shape how it plans: where commands can write and whether they reach the network. It names the user's extra paths, because a task may depend on them. Everything else, such as the files that commands cannot read, is left out, because the note on a refused command explains it when it matters (see denialNote in internal/tools/bash).
 func SandboxSummary(sandbox Sandbox) string {
-	text := "Commands run in a sandbox. They can write only to the project, $TMPDIR and a private $HOME, and cannot read "
-	if len(sandbox.Hidden) > 0 {
-		text += "secret files such as " + sandbox.Hidden[0] + " or "
-	}
-	text += "the user's other files."
+	text := "Commands run in a sandbox. They can write only to the project, $TMPDIR and a private $HOME."
 	if len(sandbox.ReadPaths) > 0 {
 		text += " Also readable: " + strings.Join(sandbox.ReadPaths, ", ") + "."
 	}
@@ -49,7 +44,7 @@ func SandboxSummary(sandbox Sandbox) string {
 	}
 	switch sandbox.Network {
 	case "on":
-		return text + " Network: on."
+		return text + " Network access allowed."
 	case "proxy":
 		hosts := sandbox.AllowedDomains
 		if sandbox.BuiltinDomains {
@@ -58,9 +53,9 @@ func SandboxSummary(sandbox Sandbox) string {
 		if len(hosts) == 0 {
 			hosts = []string{"no hosts"}
 		}
-		return text + " Network: only through the proxy in HTTPS_PROXY and ALL_PROXY, to " + strings.Join(hosts, ", ") + "."
+		return text + " Network access only through the proxy in HTTPS_PROXY and ALL_PROXY, to " + strings.Join(hosts, ", ") + "."
 	}
-	return text + " Network: off."
+	return text + " Network access disallowed."
 }
 
 // ProjectChange builds the notice text added after inherited history when a conversation is forked into another folder with uio fork --here. It names the new working directory and carries the new project's instructions, skills and sandbox summary, stating that they replace the ones from the start of the conversation.
@@ -89,21 +84,21 @@ func BashGuidance(commands []string, _ string, _ string, images, documents bool)
 	return strings.Join(lines, "\n")
 }
 
-// SessionGuidance tells the model what bash_session is for. The list of commands decides whether it is shown, and that list is frozen with the conversation, so a later request repeats the same bytes.
-const SessionGuidance = "To keep variables, functions and cd for later commands of this run, run scripts with bash_session <<'EOF', one at a time; for example, load data once and look at it in steps."
+// SessionGuidance tells the model what bash_session does, and leaves it to the user or the model when to use it. The list of commands decides whether it is shown, and that list is frozen with the conversation, so a later request repeats the same bytes.
+const SessionGuidance = "To keep bash state for later calls, run scripts with bash_session <<'EOF', one at a time."
 
 // ImageGuidance tells a model that reads images how to look at image files. Any whole image in a command's output reaches the model, with the text around it kept, so one short line is enough. The formats are left out: binary output in another format gets a note that names them, so they cost tokens only when they matter.
-const ImageGuidance = "To see image files, print them with cat."
+const ImageGuidance = "Call cat on images to see them."
 
 // FileGuidance is the line that tells a model how to look at the kinds of file it reads, or "" for a model that reads neither images nor PDFs.
 func FileGuidance(images, documents bool) string {
 	switch {
 	case images && documents:
-		return "To see image or PDF files, print them with cat."
+		return "Call cat on images and PDFs to see them."
 	case images:
 		return ImageGuidance
 	case documents:
-		return "To see PDF files, print them with cat."
+		return "Call cat on PDFs to see them."
 	}
 	return ""
 }

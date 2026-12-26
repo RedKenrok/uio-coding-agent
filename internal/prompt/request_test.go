@@ -36,23 +36,23 @@ func TestContextSettingNotices(t *testing.T) {
 	message := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: changed}}
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: 1}}
 	text = contextNotice(&previous, message, admission, true, nil)
-	if !strings.Contains(text, "one subagent at a time: uio --name anne '...'.") || strings.Contains(text, "& wait") || strings.Contains(text, "Current settings") || strings.Contains(text, "tool timeout") || strings.Contains(text, "User directory changed") {
+	if !strings.Contains(text, "giving all needed context: uio --name anne '...'.") || strings.Contains(text, "& wait") || strings.Contains(text, "Current settings") || strings.Contains(text, "tool timeout") || strings.Contains(text, "User directory changed") {
 		t.Fatal("newly available delegation is not concise", text)
 	}
 	previous.Context.Tools = true
 	previous.Context.Settings.MaxSubagents = 4
 	text = contextNotice(&previous, message, admission, true, nil)
-	if !strings.Contains(text, "one subagent at a time: uio --name anne '...'.") || strings.Contains(text, "& wait") {
+	if !strings.Contains(text, "giving all needed context: uio --name anne '...'.") || strings.Contains(text, "& wait") {
 		t.Fatal("changed delegation limit missing", text)
 	}
 }
 
-// TestDelegationInstructions protects the delegation guidance for each limit: disabled for zero, an example without a parallel command for one, and the parallel example with the limit for more, always as one paragraph.
+// TestDelegationInstructions protects the delegation guidance for each limit: disabled for zero, an example without a parallel command for one, and the parallel example for more. No text names the limit or a model.
 func TestDelegationInstructions(t *testing.T) {
 	for maximumSubagents, want := range map[int]string{
 		0: "Delegation is disabled this run; you cannot start subagents.",
-		1: "Delegate with uio, giving all needed context, one subagent at a time: uio --name anne '...'. Reuse a name to follow up. Default model fake/echo; change with --model and --effort.",
-		4: "Delegate with uio, giving all needed context, to at most 4 subagents at once, each on its own files or worktree: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. Default model fake/echo; change with --model and --effort.",
+		1: "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up.",
+		4: "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up.",
 	} {
 		if text := Delegation(core.SubagentSettings{MaxSubagents: maximumSubagents, SubagentModel: "fake/echo"}); text != want {
 			t.Fatalf("%d: %s", maximumSubagents, text)
@@ -70,24 +70,15 @@ func TestSystemPromptLengths(t *testing.T) {
 	t.Logf("system prompt: %d bytes; project context stays in initial user message", len(System))
 }
 
-// TestPolicyChangesAreModelVisibleWithoutOriginChanges protects that a changed subagent default is announced to a primary agent only, and appears in the delegation guidance.
-func TestPolicyChangesAreModelVisibleWithoutOriginChanges(t *testing.T) {
-	model := "fake/echo"
-	before := store.ContextSettings{SubagentModel: model}
+// TestSubagentDefaultsAreNotAnnounced protects the first message and the notices from the settings of subagents that the guidance leaves out: another default model or effort, and another limit that allows the same commands, say nothing.
+func TestSubagentDefaultsAreNotAnnounced(t *testing.T) {
+	before := store.ContextSettings{SubagentModel: "fake/echo", MaxSubagents: 4}
 	after := before
-	after.SubagentEffort = "high"
-	if got := settingNotices(&before, after, true, core.RolePrimary); len(got) != 1 || !strings.Contains(got[0], "subagent effort") {
-		t.Fatal(got)
-	}
-	if got := settingNotices(&before, after, true, core.RoleSubagent); len(got) != 0 {
-		t.Fatal(got)
-	}
-	if got := settingNotices(&before, before, true, core.RolePrimary); len(got) != 0 {
-		t.Fatal(got)
-	}
-	guidance := Delegation(core.SubagentSettings{MaxSubagents: 4, SubagentModel: after.SubagentModel, SubagentEffort: after.SubagentEffort})
-	if !strings.Contains(guidance, `effort high`) || !strings.Contains(guidance, "--model and --effort") {
-		t.Fatal(guidance)
+	after.SubagentEffort, after.MaxSubagents = "high", 3
+	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: 3, SubagentModel: "fake/echo", SubagentEffort: "high"}}
+	previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: before}}
+	if text := contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: after}}, admission, true, nil); text != "" {
+		t.Fatal(text)
 	}
 }
 
@@ -156,7 +147,7 @@ func TestSandboxText(t *testing.T) {
 	settings := store.ContextSettings{Model: "openai/model", Sandbox: sandbox}
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
 	first := Admission{Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}, Initial: &session.Context{Dir: "/repo"}, Settings: admission, Tools: true}
-	if text, shared := Request(first); !strings.Contains(text, sandbox) || !strings.Contains(text[:shared], sandbox) || !strings.Contains(sandbox, "Also writable: /srv/shared.") || !strings.HasSuffix(sandbox, "Network: off.") {
+	if text, shared := Request(first); !strings.Contains(text, sandbox) || !strings.Contains(text[:shared], sandbox) || !strings.Contains(sandbox, "Also writable: /srv/shared.") || !strings.HasSuffix(sandbox, "Network access disallowed.") {
 		t.Fatal("the project context lacks the sandbox text", text)
 	}
 	previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}
@@ -164,9 +155,6 @@ func TestSandboxText(t *testing.T) {
 	online.Sandbox = SandboxSummary(Sandbox{Network: "on", BuiltinDomains: true})
 	if proxy := SandboxSummary(Sandbox{Network: "proxy", BuiltinDomains: true, AllowedDomains: []string{"example.com"}}); !strings.HasSuffix(proxy, "to package registries, example.com.") {
 		t.Fatal("the proxy mode does not name the hosts", proxy)
-	}
-	if hidden := SandboxSummary(Sandbox{Hidden: []string{".env", ".env.*"}}); !strings.Contains(hidden, "cannot read secret files such as .env or the user's other files.") || strings.Contains(sandbox, "secret") {
-		t.Fatal("the text names hidden files that are not there, or none that are", hidden, sandbox)
 	}
 	if text := contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: online}}, admission, true, nil); !strings.Contains(text, "Sandbox changed. "+online.Sandbox) {
 		t.Fatal("a sandbox change is not announced", text)
@@ -231,17 +219,5 @@ func TestEditFormatNone(t *testing.T) {
 	previous := message(true, "none")
 	if text := contextNotice(&previous, message(true, "none"), admission, true, nil); text != "" {
 		t.Error("an unchanged setting is announced", text)
-	}
-}
-
-// TestDelegationNamesDefaultEffort protects the wording of the subagent model line: an empty effort is left out, and a set effort is named.
-func TestDelegationNamesDefaultEffort(t *testing.T) {
-	text := Delegation(core.SubagentSettings{MaxSubagents: 4, SubagentModel: "openai/gpt-6-sol"})
-	if !strings.Contains(text, "Default model openai/gpt-6-sol; change with") || strings.Contains(text, ", effort") {
-		t.Fatal(text)
-	}
-	text = Delegation(core.SubagentSettings{MaxSubagents: 4, SubagentModel: "openai/gpt-6-sol", SubagentEffort: "high"})
-	if !strings.Contains(text, "Default model openai/gpt-6-sol, effort high; change with") {
-		t.Fatal(text)
 	}
 }

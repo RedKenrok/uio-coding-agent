@@ -150,11 +150,11 @@ func TestInitialDelegationModes(t *testing.T) {
 			text := latestMessage(fixture).Text
 			switch maximum {
 			case 1:
-				if !strings.Contains(text, "one subagent at a time: uio --name anne '...'.") || strings.Contains(text, "& wait") {
+				if !strings.Contains(text, "giving all needed context: uio --name anne '...'.") || strings.Contains(text, "& wait") {
 					t.Fatal(text)
 				}
 			case 4:
-				if !strings.Contains(text, "at most 4 subagents at once") || !strings.Contains(text, "uio --name anne '...' & uio --name bea '...' & wait.") {
+				if !strings.Contains(text, "uio --name anne '...' & uio --name bea '...' & wait.") {
 					t.Fatal(text)
 				}
 			}
@@ -190,7 +190,7 @@ func TestContextDirectorySettingsAndForkBoundary(t *testing.T) {
 		}
 	}
 	fixture.run(0, "--trust", "--max-steps", "10", "first")
-	if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "max steps") || !strings.Contains(message.Text, "at most 4 subagents at once") || !strings.HasSuffix(message.Text, "User request\nfirst") {
+	if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "max steps") || strings.Contains(message.Text, "max subagents") || !strings.HasSuffix(message.Text, "User request\nfirst") {
 		t.Fatal("initial context is not concise", message.Text)
 	}
 	var boundary string
@@ -246,7 +246,7 @@ func TestNativeContextNoticesAndEffectiveSettings(t *testing.T) {
 			}
 			fixture.runReal(0, "--no-tools", "disabled first")
 			fixture.runReal(0, "--trust", "enabled")
-			if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "tool timeout") || !strings.Contains(message.Text, "one subagent at a time: uio --name anne '...'.") || strings.Contains(message.Text, "& wait") {
+			if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "tool timeout") || !strings.Contains(message.Text, "giving all needed context: uio --name anne '...'.") || strings.Contains(message.Text, "& wait") {
 				t.Fatal(message.Text)
 			}
 			fixture.runReal(0, "--max-steps", "12", "same effective settings")
@@ -333,7 +333,7 @@ func TestToolDisabledSubagentPrompt(t *testing.T) {
 					continue
 				}
 				found = true
-				if !bytes.Contains(payload, []byte("Agent request")) || bytes.Contains(payload, []byte("subagents at once")) || bytes.Contains(payload, []byte("--name anne")) {
+				if !bytes.Contains(payload, []byte("Agent request")) || bytes.Contains(payload, []byte("--name anne")) {
 					t.Fatal("child request label or delegation context is wrong", string(payload))
 				}
 				if strings.Contains(request.Instructions, "Delegate") || strings.Contains(request.Instructions, "coding agent") || len(request.Tools) == 0 || bytes.Contains(payload, []byte(prompt.RevokedNotice)) != disabled {

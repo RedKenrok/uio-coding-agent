@@ -166,7 +166,7 @@ The verified live root owns the policy, the deadline, the tools, the limits and 
 
 Each child gets a fixed share of one shared billed-token pool when it is admitted ([subagents](tools-and-supervision.md#subagents)). Mixed-model children check each request against that cap. They use their own capability and output ceiling, and they report costs with their selected models. The token pool is an operational token cap, not a dollar ceiling. Follow-ups under a new primary run charge the pool of that new root.
 
-`settings` exposes the resolved starting choice and where it came from. Local settings snapshots keep the historical policy and the child root IDs. A finished policy cannot authorise a child run. The primary context names the starting choice and explains the per-child flags. Later notices report changes to the choice. Children omit the delegation guidance. Frozen prompts and replayed messages stay unchanged.
+`settings` exposes the resolved starting choice and where it came from. Local settings snapshots keep the historical policy and the child root IDs. A finished policy cannot authorise a child run. The primary context does not name the starting choice, and `uio help prompt` explains the per-child flags. Children omit the delegation guidance. Frozen prompts and replayed messages stay unchanged.
 
 ## Replay and transport attempts
 

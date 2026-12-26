@@ -291,7 +291,6 @@ func sandboxSummary(settings config.Settings) string {
 		AllowedDomains: settings.Sandbox.AllowedDomains,
 		ReadPaths:      settings.Sandbox.ReadPaths,
 		WritePaths:     settings.Sandbox.WritePaths,
-		Hidden:         settings.Sandbox.Hidden().All(),
 	})
 }
 

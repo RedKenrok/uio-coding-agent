@@ -197,7 +197,7 @@ func TestDocumentsReachTheModelOnEachProtocol(t *testing.T) {
 				t.Fatalf("%d requests: %s", len(requests), requests[len(requests)-1])
 			}
 			last := string(requests[1])
-			if !strings.Contains(last, testCase.part) || !strings.Contains(last, "[pdf 1: 1 page, "+textutil.Size(int64(len(data)))+", shown after this text]") || !strings.Contains(last, "[pdf: 1 page, "+textutil.Size(int64(len(data)))+", shown after the text of this result]") || !strings.Contains(last, "To see PDF files, print them with cat.") {
+			if !strings.Contains(last, testCase.part) || !strings.Contains(last, "[pdf 1: 1 page, "+textutil.Size(int64(len(data)))+", shown after this text]") || !strings.Contains(last, "[pdf: 1 page, "+textutil.Size(int64(len(data)))+", shown after the text of this result]") || !strings.Contains(last, "Call cat on PDFs to see them.") {
 				t.Fatal(last)
 			}
 			if testCase.protocol != "anthropic" && (!strings.Contains(last, `"invoice.pdf"`) || !strings.Contains(last, `"output-1.pdf"`)) {

@@ -101,7 +101,8 @@ func newCheckpointServer(t *testing.T) *checkpointServer {
 		input := len(content) * 3 / 10
 		text, call := "done after compaction", turns <= 4 && kind == "turn"
 		if call {
-			text = "step " + strings.Repeat("filler ", 1200)
+			// Four of these pass the compaction threshold of the small window, with room to spare for a shorter first message.
+			text = "step " + strings.Repeat("filler ", 1350)
 		}
 		if kind == "summary" {
 			text = string(last)

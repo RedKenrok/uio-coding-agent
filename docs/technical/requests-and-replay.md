@@ -81,10 +81,10 @@ uio never rewrites stored legacy prompts. Project and conversation-specific part
 Only primary tool-enabled agents receive this delegation paragraph. It is the last line before the project instructions ([the first message](#the-first-message)):
 
 ```text
-Delegate with uio, giving all needed context, to at most 4 subagents at once, each on its own files or worktree: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. Default model openai/gpt-6-sol; change with --model and --effort.
+Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up.
 ```
 
-The paragraph names the effort of new subagents only when one is set. For a limit of 1, it says `one subagent at a time` and shows one command. It does not say that subagents cannot delegate, because uio refuses such a call with a reason. If an internal policy disables all delegation, no example command is supplied. The CLI configuration requires a positive concurrency limit. Later concurrency changes update the explanation only in the new message.
+uio gives only the context that must come from uio. The user says how many subagents to use, and which model and effort, in the prompt or in `AGENTS.md`. `uio help prompt` explains the options. uio refuses a subagent over the limit, and one that a subagent starts, with a reason. For a limit of 1, the paragraph shows one command. If an internal policy disables all delegation, no example command is supplied. The CLI configuration requires a positive concurrency limit. A later change of the limit is announced only when it changes the paragraph.
 
 The first-message skill list uses `If relevant read the file` once, above Markdown links. The links have descriptions and paths relative to the pinned directory, including parent-relative paths. Tool-disabled first messages omit skill catalogues and executable hints. When a later prompt enables tools for the first time, uio discovers skills and hints and appends them to the `Tool access has been granted.` notice in that user message so the cached prefix stays unchanged.
 
@@ -340,10 +340,10 @@ uio renders the session context once and stores it in the first `user_message` e
 Environment: darwin/arm64
 Pinned working directory: /Users/me/src/compiler
 Non-exhaustive list of available Bash commands: awk, bash, bash_session, cat, find, grep, head, jq, patch, pgrep, rg, sed, tail, uio.
-To keep variables, functions and cd for later commands of this run, run scripts with bash_session <<'EOF', one at a time; for example, load data once and look at it in steps.
-To see image or PDF files, print them with cat.
-Commands run in a sandbox. They can write only to the project, $TMPDIR and a private $HOME, and cannot read secret files such as .env or the user's other files. Network: off.
-Delegate with uio, giving all needed context, to at most 4 subagents at once, each on its own files or worktree: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. Default model openai/gpt-6-sol; change with --model and --effort.
+To keep bash state for later calls, run scripts with bash_session <<'EOF', one at a time.
+Call cat on images and PDFs to see them.
+Commands run in a sandbox. They can write only to the project, $TMPDIR and a private $HOME. Network access disallowed.
+Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up.
 ---
 AGENTS.md
 ...file contents...

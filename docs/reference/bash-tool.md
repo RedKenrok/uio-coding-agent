@@ -157,7 +157,7 @@ Each image format states where an image ends. A PDF ends with its last `%%EOF` b
 
 uio recognises an image by its bytes, so any command that prints one works. Examples are `cat shot.png`, `cat before.png after.png`, `for f in *.png; do echo "$f"; cat "$f"; done`, `curl -s https://example.com/chart.png` and `magick diagram.svg png:-`.
 
-The first message gives the model one of three hints, by what the model reads: "To see image files, print them with cat.", "To see PDF files, print them with cat." or "To see image or PDF files, print them with cat." The notes in the table name the formats when a model prints another one.
+The first message gives the model one of three hints, by what the model reads: "Call cat on images to see them.", "Call cat on PDFs to see them." or "Call cat on images and PDFs to see them." The notes in the table name the formats when a model prints another one.
 
 #### Where files appear in the request
 

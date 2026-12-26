@@ -89,9 +89,10 @@ func contextNotice(previous *store.Message, message store.Message, admission cor
 	}
 	if previous != nil {
 		lines = append(lines, settingNotices(&previous.Context.Settings, message.Context.Settings, tools, admission.Role)...)
-		// A changed delegation limit needs its current guidance, but not a dump of unrelated operational settings. Newly granted tools already include it above.
-		if tools && admission.Role == core.RolePrimary && !justGranted && previous.Context.Settings.MaxSubagents != admission.MaxSubagents {
-			lines = append(lines, Delegation(admission.SubagentSettings))
+		// The guidance depends on the limit only where the example would be refused, so most changes of the limit say nothing. Newly granted tools already include it above.
+		before := core.SubagentSettings{MaxSubagents: previous.Context.Settings.MaxSubagents}
+		if guidance := Delegation(admission.SubagentSettings); tools && admission.Role == core.RolePrimary && !justGranted && guidance != Delegation(before) {
+			lines = append(lines, guidance)
 		}
 	}
 	if len(lines) == 0 {
@@ -217,30 +218,19 @@ func listFiles(entries []string) string {
 	return strings.Join(entries[:restoreNoticeFiles], ", ") + fmt.Sprintf(" and %d more", len(entries)-restoreNoticeFiles)
 }
 
-// Delegation explains in one paragraph how a primary run starts subagents under its limits. A subagent that tries it is refused with a reason, so the text does not say that subagents cannot delegate.
+// Delegation explains in one paragraph how a primary run starts subagents. It leaves out the limit, and the default model and how to change it: the user states a wish for these, uio help explains the options, and uio refuses a subagent over the limit with a reason. A subagent that tries to delegate is refused in the same way.
 func Delegation(settings core.SubagentSettings) string {
-	var text string
+	// A zero limit forbids all children, not just parallel children. Do not suggest a command that the root policy would refuse, there or for a limit of one.
 	switch {
 	case settings.MaxSubagents <= 0:
-		// A zero limit forbids all children, not just parallel children. Do not suggest a command that the root policy would refuse in that case.
 		return "Delegation is disabled this run; you cannot start subagents."
 	case settings.MaxSubagents == 1:
-		text = "Delegate with uio, giving all needed context, one subagent at a time: uio --name anne '...'."
-	default:
-		text = fmt.Sprintf("Delegate with uio, giving all needed context, to at most %d subagents at once, each on its own files or worktree: uio --name anne '...' & uio --name bea '...' & wait.", settings.MaxSubagents)
+		return "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up."
 	}
-	text += " Reuse a name to follow up."
-	if settings.SubagentModel == "" {
-		return text
-	}
-	text += " Default model " + settings.SubagentModel
-	if settings.SubagentEffort != "" {
-		text += ", effort " + settings.SubagentEffort
-	}
-	return text + "; change with --model and --effort."
+	return "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up."
 }
 
-// settingNotices lists the model-visible settings that differ between two messages, one line each in a stable (sorted) order. Settings the model cannot act on in its current situation are left out: tool and subagent settings without tools, and subagent settings for non-primary roles. A nil previous means there is nothing to compare with, so the initial settings add no noise.
+// settingNotices lists the model-visible settings that differ between two messages, one line each in a stable (sorted) order. Settings the model cannot act on in its current situation are left out: tool and subagent settings without tools, and subagent settings for non-primary roles. The default model and effort of new subagents are left out, because the delegation guidance does not name them. A nil previous means there is nothing to compare with, so the initial settings add no noise.
 func settingNotices(previous *store.ContextSettings, current store.ContextSettings, tools bool, role core.RunRole) []string {
 	if previous == nil {
 		return nil
@@ -248,7 +238,6 @@ func settingNotices(previous *store.ContextSettings, current store.ContextSettin
 	values := func(settings store.ContextSettings) map[string]any {
 		return map[string]any{
 			"model": settings.Model, "effort": settings.Effort,
-			"subagent_model": settings.SubagentModel, "subagent_effort": settings.SubagentEffort,
 			"max_steps":    settings.MaxSteps,
 			"token_budget": settings.TokenBudget, "subagent_budget": settings.SubagentBudget,
 			"run_timeout_seconds": settings.RunTimeout, "tool_timeout_seconds": settings.ToolTimeout,
