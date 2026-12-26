@@ -171,6 +171,7 @@ func Parse(arguments []string, lookup Lookup) (Options, error) {
 		}
 		index = nextIndex
 	}
+	options.Overrides.PromoteChoices()
 	if spec.Args == nil {
 		return options, nil
 	}

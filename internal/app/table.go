@@ -32,7 +32,7 @@ type command struct {
 // commandTable lists every command. The forms in each embedded Help text come first, then what a user needs to choose between them, so the text stays readable without the reference docs.
 var commandTable = []command{
 	{Spec: cli.Spec{Name: "prompt", Implicit: true, Summary: "send a turn to the conversation attached to this shell",
-		Flags: cli.With("--new", "--name", "--conversation", "--trust", "--no-tools", "--set", "--network", "--edit", "--edit-file", "--file", "--no-stdin", "--references", "--model", "--effort", "--subagent-model", "--subagent-effort", "--schema", "--max-steps", "--max-tokens", "--timeout", "--wait", "--output", "--dry-run", "--json", "--json-stream"),
+		Flags: cli.With("--new", "--name", "--conversation", "--trust", "--no-tools", "--tools", "--set", "--network", "--edit", "--edit-file", "--file", "--no-stdin", "--references", "--model", "--effort", "--subagent-model", "--subagent-effort", "--schema", "--max-steps", "--max-tokens", "--timeout", "--wait", "--output", "--dry-run", "--json", "--json-stream"),
 		Args:  promptArguments,
 		Help:  embeddedHelpText("prompt")}, agent: agentAllowed, agentHelp: embeddedHelpText("prompt.agent"), prepare: openStorage, run: handlePrompt},
 	{Spec: cli.Spec{Name: "status", Summary: "show the attached conversation, context use and cost", Flags: cli.With("--conversation", "--files", "--instructions", "--requests", "--refresh", "--json"), Args: cli.StatusArgs, Help: embeddedHelpText("status")}, agent: agentStatus, agentHelp: embeddedHelpText("status.agent"), subagent: agentStatus, subagentHelp: embeddedHelpText("status.subagent"), prepare: openStatus, run: conversationCommand(handleStatus)},
@@ -46,10 +46,8 @@ var commandTable = []command{
 	{Spec: cli.Spec{Name: "usage", Summary: "total tokens and cost across conversations", Flags: cli.With("--by", "--since", "--json"), Words: []string{"cache"}, Args: cli.UsageArgs, Help: embeddedHelpText("usage")}, agent: agentUsage, agentHelp: embeddedHelpText("usage.agent"), prepare: openReports, run: handleUsage},
 	{Spec: cli.Spec{Name: "search", Summary: "find the conversations where something was discussed", Flags: cli.With("--conversation", "--project", "--commands", "--after", "--limit", "--json"), Args: cli.SearchArgs, Help: embeddedHelpText("search")}, agent: agentSearch, agentHelp: embeddedHelpText("search.agent"), subagent: agentSearch, subagentHelp: embeddedHelpText("search.subagent"), prepare: openReports, run: handleSearch},
 	{Spec: cli.Spec{Name: "fork", Summary: "branch at a completed run and attach to the branch", Flags: cli.With("--conversation", "--at", "--here", "--json"), Args: cli.Optional(cli.SetNewName), Help: embeddedHelpText("fork")}, prepare: openStorage, run: handleMaintenance},
-	{Spec: cli.Spec{Name: "retry", Summary: "send the latest prompt again as a new run", Flags: cli.With("--conversation", "--repeat", "--expect", "--wait", "--output", "--trust", "--no-tools", "--set", "--network", "--max-steps", "--max-tokens", "--timeout", "--json", "--json-stream"), Args: cli.NoArgs, Unique: true,
-		Misuse: func(flag string) error {
-			return fmt.Errorf("uio retry sends the stored prompt unchanged with the conversation's model, so it does not accept %s; send a new prompt instead", flag)
-		}, Help: embeddedHelpText("retry")}, prepare: openStorage, run: handleRetry},
+	{Spec: cli.Spec{Name: "retry", Summary: "send the latest prompt again as a new run", Flags: cli.With("--conversation", "--repeat", "--expect", "--wait", "--output", "--trust", "--no-tools", "--tools", "--set", "--network", "--max-steps", "--max-tokens", "--timeout", "--json", "--json-stream"), Args: retryArguments, Unique: true,
+		Misuse: retryRefuses, Help: embeddedHelpText("retry")}, prepare: openStorage, run: handleRetry},
 	{Spec: cli.Spec{Name: "compact", Summary: "compact the attached conversation now", Flags: []string{"--conversation", "--json"}, Args: cli.CompactArgs,
 		Misuse: func(string) error { return errors.New("compact accepts only -c and --json") }, Help: embeddedHelpText("compact")}, prepare: openStorage, run: handleCompact},
 	{Spec: cli.Spec{Name: "undo", Summary: "restore the files as they were before the latest run", Flags: cli.With("--conversation", "--run", "--dry-run", "--force", "--json"), Args: cli.NoArgs, Unique: true, Help: embeddedHelpText("undo")}, agent: agentFileReport, agentHelp: embeddedHelpText("undo.agent"), prepare: openFileReport, run: handleUndo},
@@ -62,7 +60,7 @@ var commandTable = []command{
 	{Spec: cli.Spec{Name: "trust", Summary: "list trusted directories or stop trusting one", Flags: cli.With("--json"), Words: []string{"list", "remove"}, Args: cli.TrustArgs, Help: embeddedHelpText("trust")}, prepare: openStorage, run: handleTrust},
 	{Spec: cli.Spec{Name: "models", Summary: "list models and effort levels, or refresh model lists", Flags: cli.With("--json"), Words: []string{"refresh"}, Args: cli.ModelsArgs, Help: embeddedHelpText("models")}, agent: agentListsModels, agentHelp: embeddedHelpText("models.agent"), prepare: modelsStorage, run: handleModels},
 	{Spec: cli.Spec{Name: "settings", Summary: "inspect settings and their origins, or change one",
-		Flags: cli.With("--all", "--scope", "--conversation", "--json", "--no-tools", "--set", "--network", "--model", "--effort", "--subagent-model", "--subagent-effort", "--max-steps", "--max-tokens", "--timeout"),
+		Flags: cli.With("--all", "--scope", "--conversation", "--json", "--no-tools", "--tools", "--set", "--network", "--model", "--effort", "--subagent-model", "--subagent-effort", "--max-steps", "--max-tokens", "--timeout"),
 		Words: []string{"describe", "get", "set", "add", "remove", "unset"}, Args: cli.SettingsArgs,
 		Help: embeddedHelpText("settings")}, agent: agentInspectsSettings, agentHelp: embeddedHelpText("settings.agent"), prepare: openInspection, run: handleSettings},
 	{Spec: cli.Spec{Name: "doctor", Summary: "check shell continuity, project, paths, credentials and Bash commands", Flags: []string{"--json"}, Args: cli.NoArgs,
@@ -232,6 +230,24 @@ func promptArguments(options *cli.Options, arguments []string) error {
 		}
 	}
 	return cli.PromptArgs(options, arguments)
+}
+
+// retryRefuses explains why retry does not accept a flag that changes the prompt or its model.
+func retryRefuses(flag string) error {
+	return fmt.Errorf("uio retry sends the stored prompt unchanged with the conversation's model, so it does not accept %s; send a new prompt instead", flag)
+}
+
+// retryArguments takes no positional arguments and refuses --set of a model or effort like the flags of the same settings.
+func retryArguments(options *cli.Options, arguments []string) error {
+	for _, choice := range []struct {
+		value *string
+		key   string
+	}{{options.Overrides.Model, "model"}, {options.Overrides.Effort, "effort"}, {options.Overrides.SubagentModel, "subagents.model"}, {options.Overrides.SubagentEffort, "subagents.effort"}} {
+		if choice.value != nil {
+			return retryRefuses("--set " + choice.key)
+		}
+	}
+	return cli.NoArgs(options, arguments)
 }
 
 // agentFileReport permits inspection of the current conversation only. A preview must not override conflict checks.

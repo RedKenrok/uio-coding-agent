@@ -45,7 +45,7 @@ PAGER pipes uio history output when stdout is a terminal.
 uio --edit runs VISUAL, or else EDITOR, or else the first available of nano,
 pico, vim and vi.
 
-uio does not read .env files. Choose a model for one prompt with a flag:
+uio does not read .env files. Choose a model for a new conversation with a flag:
   uio --new --model anthropic/claude-sonnet-5-6 "review this diff"
 `},
 	{Name: "exit-codes", Summary: "what each exit code means and what to do", Agent: true, Text: `Exit codes
@@ -199,7 +199,7 @@ the rest of your home folder, and cannot change Git hooks or settings files.
 They have no network unless you allow it. Repository files, skills and
 attached text can influence the commands the model runs. Where the sandbox
 cannot run, tool calls are refused.
-  uio --network "PROMPT"                   allow the network for one prompt
+  uio --network "PROMPT"                   allow the network (see below)
   uio settings set sandbox.write_paths ~/other-repo
                                            allow another folder
   uio doctor                               show what this system enforces
@@ -215,8 +215,11 @@ uio exits 6.
   uio trust remove DIR       stop trusting DIR
 
 Without tools the model answers in text and cannot run commands:
-  uio --no-tools "explain this code"       for one run
+  uio --no-tools "explain this code"
   uio settings set tools.enabled false     for every run
+
+--network, --no-tools and --tools stay for the whole conversation when they are
+on its first prompt. On a later prompt they count for that prompt only.
 
 Inside an agent run, uio only starts subagents and inspects; it cannot change
 settings, trust or the shell's conversation. A subagent can only inspect its
@@ -329,6 +332,10 @@ var jsonResults = map[string]jsonResult{
                                  files, without their text
     context                      estimated context window use, breakdown, and
                                  retained files or instructions when requested
+    conversation_start           key, value and flag of each setting that a flag
+                                 chose when the conversation started
+    subagents                    model and effort that a flag chose for new
+                                 subagents, or null
     sandbox                      the shell sandbox a prompt from here gets
     undo                         run_id and file_count of the run uio undo
                                  restores next, or null

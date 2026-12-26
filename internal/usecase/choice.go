@@ -5,11 +5,21 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 )
 
-// PrimaryChoice resolves the model and effort a conversation runs with. Admission and offline inspection share it so sticky defaults cannot diverge. A conversation keeps its stored choice unless a flag replaces it; loaded already holds the flags.
-func PrimaryChoice(loaded *config.Loaded, overrides config.Overrides, model, effort, id string, parent *store.Parent) {
+// PrimaryChoice resolves the model and effort a conversation runs with, and those it gives new subagents. Admission and offline inspection share it so sticky defaults cannot diverge. A conversation keeps its stored choice unless a flag replaces it; loaded already holds the flags. subagents are the choices that an earlier flag made for new subagents, or nil. A subagent starts none, so it has no such choice.
+func PrimaryChoice(loaded *config.Loaded, overrides config.Overrides, model, effort string, subagents *store.SubagentFlags, id string, parent *store.Parent) {
 	if parent != nil {
 		childChoice(loaded, overrides, model, effort, id, parent)
 		return
+	}
+	if subagents != nil {
+		if subagents.Model != nil && overrides.SubagentModel == nil {
+			loaded.Subagents.Model = *subagents.Model
+			loaded.Mark("subagents.model", "conversation", id)
+		}
+		if subagents.Effort != nil && overrides.SubagentEffort == nil {
+			loaded.Subagents.Effort = *subagents.Effort
+			loaded.Mark("subagents.effort", "conversation", id)
+		}
 	}
 	configuredModel, configuredEffort := loaded.Model, loaded.Effort
 	if model != "" {
@@ -54,12 +64,29 @@ func childChoice(loaded *config.Loaded, overrides config.Overrides, savedModel, 
 	}
 }
 
-// RootRestrictions keeps a child within its root run: it is quiet unless asked otherwise, cannot re-enable tools, and cannot take more steps or tokens than the root allows.
-func RootRestrictions(loaded *config.Loaded, verbosityChosen bool, parent *store.Parent) {
+// keptSubagents is the subagent choice that a prompt leaves for the next one: the flags of this prompt, and what earlier flags chose where it has none. It is nil when no flag ever chose one.
+func keptSubagents(earlier *store.SubagentFlags, overrides config.Overrides) *store.SubagentFlags {
+	kept := store.SubagentFlags{Model: overrides.SubagentModel, Effort: overrides.SubagentEffort}
+	if earlier != nil {
+		if kept.Model == nil {
+			kept.Model = earlier.Model
+		}
+		if kept.Effort == nil {
+			kept.Effort = earlier.Effort
+		}
+	}
+	if kept.Model == nil && kept.Effort == nil {
+		return nil
+	}
+	return &kept
+}
+
+// RootRestrictions keeps a child within its root run: it is quiet unless a flag of this prompt or of its first prompt asks otherwise, cannot re-enable tools, and cannot take more steps or tokens than the root allows.
+func RootRestrictions(loaded *config.Loaded, parent *store.Parent) {
 	if parent == nil {
 		return
 	}
-	if !verbosityChosen {
+	if origin := loaded.Origins["output.verbosity"].Kind; origin != "flag" && origin != "conversation_start" {
 		loaded.Output.Verbosity = "quiet"
 		loaded.Mark("output.verbosity", "derived", "child default")
 	}

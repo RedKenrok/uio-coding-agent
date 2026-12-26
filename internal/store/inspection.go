@@ -23,6 +23,49 @@ type LocalSettings struct {
 	Origins        map[string]core.SettingOrigin `json:"origins,omitempty"`
 	// The store keeps the captured discovery context as opaque JSON: it never inspects it, and its type belongs to discovery.
 	Captured json.RawMessage `json:"captured,omitempty"`
+	// Start holds the settings that flags chose when the conversation started, and Subagents the subagent choices it keeps. Every message repeats both, so the latest one is enough to read them, and a fork inherits them as they were at its boundary. An older uio ignores both.
+	Start     []core.StartValue `json:"conversation_start,omitempty"`
+	Subagents *SubagentFlags    `json:"kept_subagents,omitempty"`
+}
+
+// SubagentFlags are the subagent model and effort that a flag chose, which the conversation keeps until another prompt changes them. A nil field was never chosen by a flag, so it follows the settings files. An empty model means the main model, and an empty effort the provider's default.
+type SubagentFlags struct {
+	Model  *string `json:"model"`
+	Effort *string `json:"effort"`
+}
+
+// StartValues returns the settings that flags chose when the conversation started. A conversation without stored settings has none.
+func (local *LocalSettings) StartValues() []core.StartValue {
+	if local == nil {
+		return nil
+	}
+	return local.Start
+}
+
+// Carried is what the next prompt of a conversation takes over from the earlier ones.
+type Carried struct {
+	// Started reports whether a prompt of this conversation is stored for its present folder. The first prompt decides the start values, so they are only read when it is true.
+	Started   bool
+	Start     []core.StartValue
+	Subagents *SubagentFlags
+}
+
+// Carried reads what the next prompt of conversation id takes over. A fork inherits both parts as they were at its boundary. A fork that moved to another folder with --here starts there for the first time, so it takes only the subagent choices: a network grant must not move to another project.
+func (store *Store) Carried(ctx context.Context, id string) (Carried, error) {
+	message, err := findMessage(ctx, store.DB, id, nil, false, true, map[string]bool{})
+	if err != nil {
+		return Carried{}, err
+	}
+	carried := Carried{Started: message != nil}
+	if message != nil {
+		carried.Start = message.LocalSettings.StartValues()
+	} else if message, err = lastMessage(ctx, store.DB, id, nil, false, map[string]bool{}); err != nil {
+		return Carried{}, err
+	}
+	if message != nil && message.LocalSettings != nil {
+		carried.Subagents = message.LocalSettings.Subagents
+	}
+	return carried, nil
 }
 
 // OpenRead opens an existing database read-only. It never initializes storage or performs recovery, so inspecting settings cannot change or repair anything.

@@ -247,7 +247,7 @@ func TestManualSkillsWithDisabledDiscovery(t *testing.T) {
 	if len(message.Skills) != 0 {
 		t.Fatal(message)
 	}
-	fixture.run(0, "--trust", "/skill:manual later with tools")
+	fixture.run(0, "--trust", "--tools", "/skill:manual later with tools")
 	latest := latestMessage(fixture)
 	if !strings.Contains(latest.Text, "Explicitly requested skill: manual") {
 		t.Fatal(latest.Text)

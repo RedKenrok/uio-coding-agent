@@ -573,7 +573,7 @@ func TestTerminalAndPipeHygiene(t *testing.T) {
 	if count != 2 {
 		t.Fatal("binary contacted provider", count)
 	}
-	command = fixture.command("--trust", "fake:tools")
+	command = fixture.command("--trust", "--tools", "fake:tools")
 	command.Env = append(command.Env, "UIO_TEST_TOOL_TEXT=1")
 	if err = command.Run(); err != nil {
 		t.Fatal(err)

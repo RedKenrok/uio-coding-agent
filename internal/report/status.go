@@ -53,6 +53,9 @@ type statusView struct {
 	Undo *undoStatus `json:"undo"`
 	// Cleanup is when automatic cleanup may remove the conversation and what waits for uio cleanup, or nil when it could not be read.
 	Cleanup *CleanupStatus `json:"cleanup"`
+	// Start holds the settings that flags chose when the conversation started, and Subagents the subagent model and effort that a flag chose, or nil when no flag did.
+	Start     []core.StartValue    `json:"conversation_start"`
+	Subagents *store.SubagentFlags `json:"subagents"`
 }
 
 // CleanupStatus is the cleanup part of uio status. EligibleAtMS is when the age rules first allow automatic cleanup to remove the conversation, null for a subagent's conversation, which goes with its root. Eligible is not removed: KeptBy names the protection that keeps it now, such as "attached", and a pass removes it only when one runs. The deferred and crowded counts are storage of every conversation that only an explicit uio cleanup reclaims.
@@ -120,6 +123,12 @@ func (reporter Reporter) conversationStatus(ctx context.Context, conversation st
 		return view, err
 	}
 	view.Model, view.Effort = nullable(model), nullable(effort)
+	carried, err := conversationStore.Carried(ctx, conversation.ID)
+	if err != nil {
+		return view, err
+	}
+	// The values are what the user typed, so they can hold anything.
+	view.Start, view.Subagents = core.RedactedStartValues(carried.Start), carried.Subagents
 	requests, err := conversationStore.Ledger(ctx, conversation.ID, "")
 	if err != nil {
 		return view, err
@@ -170,6 +179,16 @@ func statusLines(view statusView, short string) []string {
 		"Directory: " + directory,
 		fmt.Sprintf("Model: %s, effort: %s", model, effort),
 	}
+	if view.Subagents != nil {
+		lines = append(lines, "Subagents: "+subagentLine(*view.Subagents))
+	}
+	if len(view.Start) > 0 {
+		arguments := make([]string, 0, len(view.Start))
+		for _, value := range view.Start {
+			arguments = append(arguments, value.Argument())
+		}
+		lines = append(lines, "Started with: "+strings.Join(arguments, " "))
+	}
 	if view.Context != nil {
 		used := "~" + groupDigits(view.Context.Input)
 		if window := view.Context.Window; window != nil {
@@ -211,6 +230,26 @@ func statusLines(view statusView, short string) []string {
 	}
 	lines = append(lines, "Sandbox: "+view.Sandbox.Short())
 	return append(lines, cleanupLines(view.Cleanup)...)
+}
+
+// subagentLine words the subagent model and effort that a flag chose. A part that no flag chose follows the settings, so it is left out.
+func subagentLine(chosen store.SubagentFlags) string {
+	var parts []string
+	if chosen.Model != nil {
+		model := *chosen.Model
+		if model == "" {
+			model = "the main model"
+		}
+		parts = append(parts, textutil.Clean(model))
+	}
+	if chosen.Effort != nil {
+		effort := *chosen.Effort
+		if effort == "" {
+			effort = "provider default"
+		}
+		parts = append(parts, "effort: "+textutil.Clean(effort))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // keptWords words a protection reason of CleanupStatus for the text form.

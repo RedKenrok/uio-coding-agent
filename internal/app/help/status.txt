@@ -3,7 +3,7 @@ uio status [-c REF] --requests [--json]
 uio status [-c REF] --refresh [--json]
 
 Show the conversation attached to this shell, or the one -c names, including
-its estimated context use, instruction file state, token totals and cost. The
+the flags it started with, its estimated context use, instruction file state, token totals and cost. The
 report reads stored data only; it sends nothing to the provider.
 
   -c, --conversation REF  inspect this conversation instead of the attached one

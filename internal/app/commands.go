@@ -169,6 +169,9 @@ func (invocation *invocation) conversationSandbox(conversation store.Conversatio
 		if err == nil && snapshot != nil {
 			loaded, loadErr := config.LoadProject(snapshot.ProjectPath)
 			if loadErr == nil {
+				loadErr = loaded.ResolveSettings(snapshot.StartValues(), config.Overrides{})
+			}
+			if loadErr == nil {
 				return sandbox.Describe(loaded.Sandbox.Enabled && loaded.Tools.Enabled, loaded.Sandbox.Options(conversation.WorkDir, invocation.dataDirectory))
 			}
 		}

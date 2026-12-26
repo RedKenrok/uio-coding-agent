@@ -59,8 +59,9 @@ var Flags = []Flag{
 	}},
 	{Names: []string{"--conversation", "-c"}, Value: "REF", Help: "use another conversation", misuse: runOption, set: func(options *Options, value string) error { options.Conversation = value; return nil }},
 	{Names: []string{"--trust"}, Help: "trust this directory", misuse: runOption, set: func(options *Options, _ string) error { options.Trust = true; return nil }},
-	{Names: []string{"--no-tools"}, Help: "disable Bash", misuse: runOption, set: func(options *Options, _ string) error { options.Overrides.NoTools = true; return nil }},
-	{Names: []string{"--set"}, Value: "KEY=VALUE", Help: "override a setting for this run only (repeatable)", misuse: runOption, set: func(options *Options, value string) error {
+	{Names: []string{"--no-tools"}, Help: "disable Bash", misuse: runOption, set: func(options *Options, _ string) error { return setTools(options, false) }},
+	{Names: []string{"--tools"}, Help: "enable Bash, also when the settings or the start of the conversation disable it", misuse: runOption, set: func(options *Options, _ string) error { return setTools(options, true) }},
+	{Names: []string{"--set"}, Value: "KEY=VALUE", Help: "override a setting without changing the settings files (repeatable)", misuse: runOption, set: func(options *Options, value string) error {
 		options.Overrides.Set = append(options.Overrides.Set, value)
 		return nil
 	}},
@@ -243,6 +244,15 @@ func setVerbosity(options *Options, level string) error {
 	return nil
 }
 
+// setTools records --tools or --no-tools and refuses both together.
+func setTools(options *Options, enabled bool) error {
+	if enabled && options.Overrides.NoTools || !enabled && options.Overrides.Tools {
+		return errors.New("--tools and --no-tools are mutually exclusive")
+	}
+	options.Overrides.Tools, options.Overrides.NoTools = enabled, !enabled
+	return nil
+}
+
 // positive parses a run bound, which settings validation limits to config.MaxLimit.
 func positive(flag, value string) (int64, error) {
 	number, err := strconv.ParseInt(value, 10, 64)
@@ -252,7 +262,7 @@ func positive(flag, value string) (int64, error) {
 	return number, nil
 }
 
-// setMaxSteps stores --max-steps as a per-run override of the step limit, rejecting values that are not positive whole numbers.
+// setMaxSteps stores --max-steps as an override of the step limit, rejecting values that are not positive whole numbers.
 func setMaxSteps(options *Options, value string) error {
 	number, err := positive("--max-steps", value)
 	steps := int(number)
@@ -260,7 +270,7 @@ func setMaxSteps(options *Options, value string) error {
 	return err
 }
 
-// setMaxTokens stores --max-tokens as a per-run override, rejecting values that are not positive whole numbers.
+// setMaxTokens stores --max-tokens as an override, rejecting values that are not positive whole numbers.
 func setMaxTokens(options *Options, value string) error {
 	number, err := positive("--max-tokens", value)
 	options.Overrides.MaxTokens = &number

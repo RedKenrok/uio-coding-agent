@@ -292,7 +292,7 @@ func TestPlainTextToolResultsAllProtocols(t *testing.T) {
 	}
 }
 
-// TestSkillsGrantedAfterNoToolsFirstTurn protects Plan 3 item 7: a conversation started with --no-tools omits skills on turn 1, then adds the skill catalog and command hints to the "Tool access has been granted." notice on turn 2 while keeping turn 1 unchanged.
+// TestSkillsGrantedAfterNoToolsFirstTurn protects Plan 3 item 7: a conversation started with --no-tools omits skills on turn 1, then --tools adds the skill catalog and command hints to the "Tool access has been granted." notice on turn 2 while keeping turn 1 unchanged.
 func TestSkillsGrantedAfterNoToolsFirstTurn(t *testing.T) {
 	fixture := setup(t)
 	var mutex sync.Mutex
@@ -322,7 +322,7 @@ func TestSkillsGrantedAfterNoToolsFirstTurn(t *testing.T) {
 	}
 
 	// Turn 2 with tools enabled: turn 1 prefix stays identical, turn 2 grants tools and includes the skill catalog, and /skill:folded works.
-	fixture.runReal(0, "--trust", "/skill:folded now use tools")
+	fixture.runReal(0, "--trust", "--tools", "/skill:folded now use tools")
 	mutex.Lock()
 	secondMessages := requests[1]["messages"].([]any)
 	mutex.Unlock()

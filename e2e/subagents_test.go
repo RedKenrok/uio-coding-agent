@@ -265,7 +265,7 @@ func TestSubagentInspectsOnlyItself(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(fixture.workingDirectory, "parent-id"), []byte(parent), 0600); err != nil {
 		t.Fatal(err)
 	}
-	fixture.runReal(0, "--trust", "parent task")
+	fixture.runReal(0, "--trust", "--tools", "parent task")
 	output := subagentOutput(fixture)
 	needles := []string{"role=unset", "parent=2", "runs=2", `"run_id"`, `"steps_remaining"`, "Billed tokens:", "inspect your own conversation"}
 	for label, commands := range map[string][]string{"allowed": allowed, "refused": refused} {

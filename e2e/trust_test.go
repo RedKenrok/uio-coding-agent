@@ -61,15 +61,14 @@ func TestPermissionsWarningOnlyWithTools(t *testing.T) {
 		t.Fatal(stderr)
 	}
 	writeConfig(fixture, "[sandbox]\nenabled = false\n")
-	// Start a new conversation so sandbox.enabled = false is not overridden by the earlier conversation's pinned sandbox settings.
 	fixture.run(0, "clear")
 	if _, stderr := fixture.run(0, "--trust", "--no-tools", "first"); strings.Contains(stderr, warning) {
 		t.Fatal(stderr)
 	}
-	if _, stderr := fixture.run(0, "--trust", "second"); !strings.Contains(stderr, warning) {
+	if _, stderr := fixture.run(0, "--trust", "--tools", "second"); !strings.Contains(stderr, warning) {
 		t.Fatal(stderr)
 	}
-	if _, stderr := fixture.run(0, "third"); strings.Contains(stderr, warning) {
+	if _, stderr := fixture.run(0, "--tools", "third"); strings.Contains(stderr, warning) {
 		t.Fatal(stderr)
 	}
 }

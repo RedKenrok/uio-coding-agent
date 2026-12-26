@@ -178,8 +178,8 @@ func TestExplicitShellKeyKeepsConversation(t *testing.T) {
 	}
 }
 
-// TestFirstMessageFlagsAreNotPinned protects one-run flags: --network and --set sandbox.* on the first message count for that run only. The next prompt, a retry and uio settings use the values from before the flags, and the model hears that its network changed.
-func TestFirstMessageFlagsAreNotPinned(t *testing.T) {
+// TestFirstMessageFlagsAreKept protects flags on the first message: --network and --set sandbox.* stay for the next prompt and for a retry, and status names them.
+func TestFirstMessageFlagsAreKept(t *testing.T) {
 	for _, flags := range [][]string{{"--network"}, {"--network=on"}, {"--set", "sandbox.network=proxy"}, {"--set", "sandbox.enabled=false"}} {
 		t.Run(strings.Join(flags, " "), func(t *testing.T) {
 			fixture := setup(t)
@@ -200,16 +200,17 @@ func TestFirstMessageFlagsAreNotPinned(t *testing.T) {
 				}
 				return stored.Effective["sandbox.enabled"].(bool), stored.Effective["sandbox.network"].(string)
 			}
-			if enabled, network := effective(); enabled && network == "off" {
+			startEnabled, startNetwork := effective()
+			if startEnabled && startNetwork == "off" {
 				t.Fatal("the flag had no effect on its own run")
 			}
 			for _, arguments := range [][]string{{"second"}, {"retry", "--repeat"}} {
 				fixture.runReal(0, arguments...)
-				if enabled, network := effective(); !enabled || network != "off" {
-					t.Fatalf("%v kept the flag of the first message: enabled %v, network %s", arguments, enabled, network)
+				if enabled, network := effective(); enabled != startEnabled || network != startNetwork {
+					t.Fatalf("%v lost the flag of the first message: enabled %v, network %s", arguments, enabled, network)
 				}
 			}
-			if status, _ := fixture.runReal(0, "status"); strings.Contains(status, "Sandbox pinned") {
+			if status, _ := fixture.runReal(0, "status"); !strings.Contains(status, "\nStarted with: "+strings.Join(flags, " ")+"\n") {
 				t.Fatal(status)
 			}
 		})

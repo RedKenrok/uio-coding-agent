@@ -211,10 +211,10 @@ func (loaded *Loaded) applyRootSandbox() {
 	}
 }
 
-// UserPassEnv returns the entries of the effective sandbox.pass_env that the user's own settings file or a flag names. Only these may forward a variable that looks like a credential. The layers are read themselves, because the effective list can come from a project file or a root run that repeats the user's entry.
+// UserPassEnv returns the entries of the effective sandbox.pass_env that the user's own settings file or a flag names, where a flag that started the conversation counts too. Only these may forward a variable that looks like a credential. The layers are read themselves, because the effective list can come from a project file or a root run that repeats the user's entry.
 func (loaded Loaded) UserPassEnv() []string {
 	var names []string
-	for _, kind := range []string{"user_config", "flag"} {
+	for _, kind := range []string{"user_config", "conversation_start", "flag"} {
 		if list, ok := storedStringList(loaded.Layers[kind]["sandbox.pass_env"]); ok {
 			names = append(names, list...)
 		}

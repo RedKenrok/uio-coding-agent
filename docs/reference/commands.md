@@ -31,7 +31,7 @@ Generated from the command table; `uio help COMMAND` prints the same forms with 
 | `uio usage [--by day\|week\|month\|model\|project] [--since AGE\|DATE] [--json]`<br>`uio usage cache [--json]` | Total tokens and cost across conversations. |
 | `uio search [-c REF] QUERY [--project] [--commands] [--after CURSOR] [--limit N] [--json]` | Find the conversations where something was discussed. |
 | `uio fork [NAME] [-c REF] [--at EVENT_ID] [--here] [--json]` | Branch at a completed run and attach to the branch. |
-| `uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait \| --wait=SECONDS] [--output FILE] [--trust] [--no-tools] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json \| --json-stream]` | Send the latest prompt again as a new run. |
+| `uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait \| --wait=SECONDS] [--output FILE] [--trust] [--no-tools \| --tools] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json \| --json-stream]` | Send the latest prompt again as a new run. |
 | `uio compact [-c REF] [--json] ["FOCUS"]` | Compact the attached conversation now. |
 | `uio undo [-c REF] [--run RUN_ID] [--dry-run] [--force] [--json] [-- PATH...]` | Restore the files as they were before the latest run. |
 | `uio diff [-c REF] [--run RUN_ID] [--stat \| --name-only [-z]] [--json] [-- PATH...]`<br>`uio diff [-c REF] --all [--stat \| --name-only [-z]] [--json] [-- PATH...]`<br>`uio diff [-c REF] --since RUN_ID [--until RUN_ID] [--stat \| --name-only [-z]] [--json] [-- PATH...]` | Show the file changes of runs as a patch. |
@@ -64,14 +64,34 @@ uio --edit-file PATH
 Send a turn to the conversation attached to this shell. A one-word prompt that
 is also a command word needs --, for example: uio -- status
 
+Which conversation:
   --new                 start a new conversation for this prompt only
   --name NAME           continue or create the conversation named NAME
   -c, --conversation REF
                         use another conversation for this prompt only
-  --model MODEL         use MODEL for this conversation from now on
-  --effort LEVEL        reasoning effort for this conversation from now on
+
+Kept until another prompt changes them:
+  --model MODEL         provider/model of this conversation
+  --effort LEVEL        reasoning effort of this conversation
   --subagent-model MODEL, --subagent-effort LEVEL
-                        starting choice for subagents started during this run
+                        starting choice for the subagents of this conversation
+
+Kept for the whole conversation when they are on its first prompt, and for one
+prompt only on a later one:
+  --no-tools            disable Bash
+  --tools               enable Bash, also when the settings or the first
+                        prompt disabled it
+  --network             let sandboxed commands use the proxy network (use
+                        --network=on for full access)
+  --max-steps N, --max-tokens N, --timeout SECONDS
+                        bound each prompt
+  -q, --quiet           show only the final answer
+  -v, --verbose         show full commands, their output and timings
+  --set KEY=VALUE       override one setting (repeatable), for example
+                        --set checks.commands=; model and effort settings are
+                        kept like their flags, retention settings never
+
+For this prompt only:
   -e, --edit            write the prompt in VISUAL, EDITOR or the first
                         available of nano, pico, vim and vi, starting with
                         PROMPT when given; an empty file sends nothing and
@@ -82,35 +102,31 @@ is also a command word needs --, for example: uio -- status
   --references          attach @path or @{path with spaces}:N-M, escape with @@
   --no-stdin            leave standard input unread, for example in a
                         while read loop
-  --max-steps N, --max-tokens N, --timeout SECONDS
-                        bound this run
-  --wait, --wait=SECONDS
-                        wait up to SECONDS (default 60) for a busy conversation
-  --output FILE         write the final answer atomically to FILE on exit 0;
-                        with --json, a failed run prints its result to stdout
-  --dry-run             preview conversation, model, sources, attachments,
-                        sandbox, hooks, limits and trust without sending anything
-  --no-tools            disable Bash for this run
-  --set KEY=VALUE       override one setting for this run only (repeatable),
-                        for example --set checks.commands=
-  --network             let sandboxed commands use the proxy network for this
-                        run (use --network=on for full access)
-  --trust               trust the directory and its settings file without asking
   --schema FILE         end the run with one JSON value that matches the JSON
                         Schema in FILE, or inline when it starts with {; it
                         alone is printed on stdout, and a mismatch exits 7
-  -q, --quiet           show only the final answer
-  -v, --verbose         show full commands, their output and timings
+  --output FILE         write the final answer atomically to FILE on exit 0;
+                        with --json, a failed run prints its result to stdout
   --json                print the result envelope as JSON
   --json-stream         print one JSON event per line while the run works,
                         ending with the same result (uio help json)
+  --wait, --wait=SECONDS
+                        wait up to SECONDS (default 60) for a busy conversation
+  --dry-run             preview conversation, model, sources, attachments,
+                        sandbox, hooks, limits and trust without sending anything
 
-Start the prompt with /skill:NAME to use a discovered skill. A busy
-conversation exits 3; run parallel work in separate named conversations:
+Remembered for the folder:
+  --trust               trust the directory and its settings file without asking
+
+The output of uio status names what a conversation started with. Start the prompt
+with /skill:NAME to use a discovered skill. A busy conversation exits 3; run
+parallel work in separate named conversations:
   uio --name lexer '...' & uio --name parser '...' & wait
 ```
 
 ## References and options
+
+[How long a flag counts](../configuration.md#how-long-a-flag-counts) explains which prompt flags stick to the conversation. `--tools` and `--no-tools` together exit 2.
 
 `REF` is an exact name, an exact ID or an unambiguous ID prefix. IDs take precedence over names. uio refuses a name that equals a full ID or collides with a live ID prefix. `restore` resolves only the IDs and prefixes of deleted conversations (tombstones), so a released name cannot select the wrong conversation.
 
@@ -179,7 +195,7 @@ uio status [-c REF] --refresh [--json]
 
 ```
 Show the conversation attached to this shell, or the one -c names, including
-its estimated context use, instruction file state, token totals and cost. The
+the flags it started with, its estimated context use, instruction file state, token totals and cost. The
 report reads stored data only; it sends nothing to the provider.
 
   -c, --conversation REF  inspect this conversation instead of the attached one
@@ -337,7 +353,7 @@ after the inherited history, and requires trust for the new folder.
 ### `retry`
 
 ```text
-uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait | --wait=SECONDS] [--output FILE] [--trust] [--no-tools] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json | --json-stream]
+uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait | --wait=SECONDS] [--output FILE] [--trust] [--no-tools | --tools] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json | --json-stream]
 ```
 
 ```
@@ -359,8 +375,11 @@ stays in the history, so the model sees what it already did.
 Without --repeat, retry only sends a prompt whose run failed, stopped or was
 interrupted before it ran anything. It keeps stricter limits of the earlier
 run: no tools, fewer steps, fewer tokens, a shorter timeout and less network.
-A one-run --network is not renewed. It never undoes files or reruns old tool
-calls. To change the model or the input, send a new prompt instead.
+--tools and --network give access back for this run. Extra access that a flag
+gave to the earlier run alone is not renewed. The values that the conversation
+started with apply as for a prompt, and flags of a retry never change them. It
+never undoes files or reruns old tool calls. To change the model or the input,
+send a new prompt instead.
 ```
 
 ### `compact`
@@ -581,8 +600,9 @@ comma-separated items and maps as name=value pairs, for example:
   uio settings add sandbox.allowed_domains api.example.com
 
 The prompt flags --model, --effort, --subagent-model, --subagent-effort,
---max-steps, --max-tokens, --timeout, --no-tools, --set and --network show the
-settings a prompt with those flags would use.
+--max-steps, --max-tokens, --timeout, --no-tools, --tools, --set and --network
+show the settings a prompt with those flags would use. With -c REF, "conversation
+start" marks a value that a flag of its first prompt chose.
 ```
 
 ### `doctor`
@@ -749,7 +769,7 @@ These forms print and accept the following:
 `settings` and its subcommands print the following:
 
 - `settings` prints `User settings: PATH` and `Project settings: PATH`, a blank line, then one `key = value` line per setting. The project path reads `none` when no project file is selected, and `(not created)` when the file is missing.
-- A source follows a value only when the value is not the built-in default. The source is `(user)`, `(project)`, `(environment UIO_X)`, `(flag --x)`, `(this conversation)` or `(parent run)`.
+- A source follows a value only when the value is not the built-in default. The source is `(user)`, `(project)`, `(environment UIO_X)`, `(flag --x)`, `(conversation start --x)`, `(this conversation)` or `(parent run)`. A value from the start of the conversation also names what it hides in the settings files, such as `(conversation start --max-steps, hides 7 in the user settings)`.
 - Provider and model records (`providers.*`, `models.*`) are hidden in text and JSON unless `--all` is given. When they are hidden, plain text ends with a line that points to `settings describe` and `--all`.
 - `settings describe` lists every everyday key, grouped by its first part (top level, `checks`, `hooks`, `input`, `limits`, `output`, `retention`, `sandbox`, `subagents`, `tools`). Each key has one line with its current value and summary. With `--all`, it also lists every provider and model record field, written as `providers.NAME.FIELD` and `models."PROVIDER/MODEL".FIELD`. `settings describe` changes only the text form. Its JSON equals that of `settings`.
 - `settings get KEY` prints the line and the summary. When available, it also prints `default:`, `choices:` or the range, `unit:` and details. It ends with an `example:` line: a `uio settings set` command for that key with a valid value of its type, quoted for the shell where needed.
@@ -873,7 +893,7 @@ The figures are estimates from bytes. They are not billed tokens or provider cac
 ## Retry details
 
 ```text
-uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait | --wait=SECONDS] [--output FILE] [--trust] [--no-tools] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json | --json-stream]
+uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait | --wait=SECONDS] [--output FILE] [--trust] [--no-tools | --tools] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json | --json-stream]
 ```
 
 `retry` sends the latest prompt of the attached conversation, or the one `-c REF` names, again as a new billed run. It is not a transport retry and not a rollback. It chooses the newest user prompt that the conversation can see, under the conversation's lease, so it never skips a newer prompt. `--expect RUN_ID` compares `RUN_ID` (exact ID or prefix of at least 4 characters) against that run under the lease before loading media or asking for trust; a mismatch exits 11 with cause `retry.unexpected_run` and sends nothing. `--wait` (default 60 seconds) or `--wait=SECONDS` waits for a busy conversation lease to become free, and `--output FILE` writes the final answer atomically to `FILE` on exit 0. A fork without prompts of its own retries the latest prompt before its fork point. Compactions and summaries are never chosen. Before the request is sent, stderr names the run and the start of the prompt. A prompt that failed before uio stored it, such as one refused by trust, is not in history. So check that line.
@@ -882,7 +902,7 @@ The new run appends the stored prompt as a new user message after the earlier at
 
 Without `--repeat`, retry only sends a prompt whose run failed, stopped or was cancelled before it did any of these: ran a command, started a subagent, ran a project check or ran a [hook](../tools-and-subagents.md#hooks). A later invocation must also not have finished the run through recovery after its process stopped. After a completed run, a run that did any of these, or a recovered run, it exits 2 and names the reason. A clean file diff cannot prove that a command had no effects. `--repeat` sends the prompt anyway.
 
-The new run uses the conversation's model and the current settings and flags. It keeps each restriction of the earlier run that is stricter:
+The new run uses the conversation's model, the current settings, the values that the conversation [started with](../configuration.md#how-long-a-flag-counts) and the flags of the retry. A retry never sets or changes start values. It keeps each restriction of the earlier run that is stricter:
 
 - No tools.
 - Fewer steps.
@@ -890,7 +910,7 @@ The new run uses the conversation's model and the current settings and flags. It
 - A shorter `limits.timeout_seconds`.
 - A stricter `sandbox.network`.
 
-A one-run `--network` grant is not renewed. Give `--network` again to allow it. `uio settings` labels these values with the source `retry`. `--model`, `--effort`, the subagent choices, `--schema`, `--file`, `--edit`, `--references` and a prompt argument exit 2, because they would change the model or the input. Send a new prompt for that.
+Only a flag of the retry gives access back: `--tools` for tools, and `--network` or `--set sandbox.network=MODE` for the network. Extra access that a flag gave to the earlier run alone is not renewed. `uio settings` labels these values with the source `retry`. `--model`, `--effort`, the subagent choices, `--set` for these four settings, `--schema`, `--file`, `--edit`, `--references` and a prompt argument exit 2, because they would change the model or the input. Send a new prompt for that.
 
 Some cases fail before any request:
 

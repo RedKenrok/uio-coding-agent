@@ -90,9 +90,12 @@ func handlePrompt(invocation *invocation) error {
 			Overrides:    options.Overrides,
 			Trust:        options.Trust,
 			Snapshot:     invocation.snapshot,
-			Started:      invocation.startedAt,
-			Schema:       parsed,
-			Wait:         time.Duration(options.WaitSeconds) * time.Second,
+			Reload: func(conversationID string) (usecase.Reloaded, error) {
+				return reloadStarted(invocation, conversationID)
+			},
+			Started: invocation.startedAt,
+			Schema:  parsed,
+			Wait:    time.Duration(options.WaitSeconds) * time.Second,
 			Admitted: func() {
 				stored = true
 				edited.release()
@@ -182,7 +185,7 @@ func childPrompt(invocation *invocation) error {
 	if options.Overrides.SubagentEffort != nil {
 		return exitcode.With(core.ExitUsage, errors.New("child prompts cannot set delegation policy: --subagent-effort"))
 	}
-	usecase.RootRestrictions(&invocation.catalog.Loaded, options.Overrides.Verbosity != "", parent)
+	usecase.RootRestrictions(&invocation.catalog.Loaded, parent)
 	return nil
 }
 

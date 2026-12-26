@@ -704,7 +704,7 @@ func TestServer500MessageStoredAndShownWithVerbose(t *testing.T) {
 	if !strings.Contains(verboseStderr, "backend overloaded right now") {
 		t.Fatalf("500 with -v must show provider error message:\n%s", verboseStderr)
 	}
-	_, defaultStderr := fixture.runReal(core.ExitProviderRetry, "--no-tools", "trigger 500 quietly")
+	_, defaultStderr := fixture.runReal(core.ExitProviderRetry, "--new", "--no-tools", "trigger 500 quietly")
 	if strings.Contains(defaultStderr, "backend overloaded right now") {
 		t.Fatalf("500 without -v should stay concise:\n%s", defaultStderr)
 	}

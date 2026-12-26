@@ -34,6 +34,8 @@ type preparedRun struct {
 	schema []byte
 	// autoModelNote is printed once on stderr when uio picked a default provider from available credentials because no model was explicitly configured.
 	autoModelNote string
+	// carried is what the conversation keeps from its earlier prompts.
+	carried store.Carried
 	// keys holds the credentials that the run's providers resolved. Copies of the prepared run share it, so the Bash tool also knows those of a compaction request.
 	keys *resolvedKeys
 }
@@ -51,14 +53,18 @@ func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overri
 		return preparedRun{}, exitcode.With(core.ExitRefused, errors.New("verified root selection policy is missing"))
 	}
 	var previousModel, previousEffort string
+	var carried store.Carried
 	var err error
 	if dependencies.Store != nil && conversation.ID != "" {
 		previousModel, previousEffort, err = dependencies.Store.Choice(ctx, conversation.ID)
+		if err == nil {
+			carried, err = dependencies.Store.Carried(ctx, conversation.ID)
+		}
 		if err != nil {
 			return preparedRun{}, exitcode.With(core.ExitFailure, err)
 		}
 	}
-	PrimaryChoice(&catalog.Loaded, overrides, previousModel, previousEffort, conversation.ID, parent)
+	PrimaryChoice(&catalog.Loaded, overrides, previousModel, previousEffort, carried.Subagents, conversation.ID, parent)
 	autoModelNote := ""
 	if parent == nil && previousModel == "" && overrides.Model == nil && !catalog.Present("model") {
 		chosenModel, reason, fromCredentials := config.ChooseDefaultModel(catalog.Loaded, openaiauth.HasCredentials(dependencies.DataDirectory))
@@ -125,7 +131,7 @@ func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overri
 	admission.OmitImages = capability.ImageInput != "supported"
 	admission.OmitDocuments = capability.PDFInput != "supported"
 	admission.ReplayFingerprint = catalog.ReplayFingerprint(model, capability)
-	return preparedRun{catalog: catalog, admission: admission, plan: plan, effort: effort, endpoint: endpoint, autoModelNote: autoModelNote, keys: &resolvedKeys{}}, nil
+	return preparedRun{catalog: catalog, admission: admission, plan: plan, effort: effort, endpoint: endpoint, autoModelNote: autoModelNote, carried: carried, keys: &resolvedKeys{}}, nil
 }
 
 // resolveOIUDefaultModel picks the first model served by oiu when oiu is auto-selected from discovery. It reuses a fresh cached listing when available and otherwise queries oiu's /v1/models endpoint and caches the result so deployed limits apply on the first prompt.

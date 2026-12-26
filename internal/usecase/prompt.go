@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
@@ -18,6 +19,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/schema"
 	"github.com/RedKenrok/uio-coding-agent/internal/session"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 	"github.com/RedKenrok/uio-coding-agent/internal/tools/bash"
 )
 
@@ -34,6 +36,8 @@ type PromptRequest struct {
 	Trust bool
 	// Snapshot is the settings snapshot the continued conversation pinned, or nil.
 	Snapshot *store.LocalSettings
+	// Reload loads the settings again for a conversation that another prompt started after this command loaded them.
+	Reload func(conversationID string) (Reloaded, error)
 	// Started is when the process started; -v reports local preparation time from it.
 	Started time.Time
 	// Schema is the checked --schema the final answer must match, or nil.
@@ -44,6 +48,30 @@ type PromptRequest struct {
 	Retry *RetryRequest
 	// Wait is how long to wait for a busy conversation lease before failing with exit 3.
 	Wait time.Duration
+}
+
+// Reloaded is what a prompt takes from the start of a conversation that another prompt made meanwhile.
+type Reloaded struct {
+	Dependencies Dependencies
+	Conversation store.Conversation
+	Snapshot     *store.LocalSettings
+}
+
+// followStart returns the request and dependencies that hold under the lease of the conversation. The settings are loaded before the lease is taken. Two prompts can create the same conversation at once, and then the second one loaded them before the first prompt chose the project file and the start values. So it loads them again, instead of starting the conversation a second time.
+func followStart(ctx context.Context, dependencies Dependencies, request PromptRequest) (PromptRequest, Dependencies, error) {
+	if request.Snapshot != nil || request.Reload == nil {
+		return request, dependencies, nil
+	}
+	carried, err := dependencies.Store.Carried(ctx, request.Conversation.ID)
+	if err != nil || !carried.Started {
+		return request, dependencies, err
+	}
+	reloaded, err := request.Reload(request.Conversation.ID)
+	if err != nil {
+		return request, dependencies, err
+	}
+	request.Conversation, request.Snapshot = reloaded.Conversation, reloaded.Snapshot
+	return request, reloaded.Dependencies, nil
 }
 
 // Prompt runs one turn under the conversation's lease.
@@ -60,9 +88,11 @@ func Prompt(ctx context.Context, dependencies Dependencies, request PromptReques
 	}
 	attempt := func(heldLease *lease) error {
 		// A retry chooses its prompt under the lease, so a prompt admitted meanwhile is never skipped.
-		request, dependencies := request, dependencies
+		request, dependencies, err := followStart(ctx, dependencies, request)
+		if err != nil {
+			return err
+		}
 		if request.Retry != nil {
-			var err error
 			if request, dependencies, err = prepareRetry(ctx, dependencies, request); err != nil {
 				return err
 			}
@@ -121,6 +151,8 @@ type turn struct {
 	keptCache int64
 	// movedFork marks the first prompt of a fork pinned to another folder with --here, which appends a project-change notice instead of rewriting the opening context.
 	movedFork bool
+	// secretFlags names the --set keys of a first prompt that the conversation does not keep, because their value can hold a secret.
+	secretFlags []string
 }
 
 // valueOr returns value, or fallback when it is empty.
@@ -189,7 +221,7 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	options := answerOptions(dependencies, catalog.Settings)
 	options.Structured = currentTurn.schema != nil
 	options.SubagentCommands = subagentCommandLookup(dependencies, run.ID)
-	emitTurnNotices(dependencies, catalog, plan, currentTurn.prepared.autoModelNote, run)
+	emitTurnNotices(dependencies, currentTurn, run)
 	answer := dependencies.Presentation.NewAnswer(runContext, options)
 	defer answer.Close()
 	linkDirectory := linkCommands(dependencies, dependencies.Catalog)
@@ -377,17 +409,41 @@ func configureTurnContext(dependencies Dependencies, currentTurn *turn, admissio
 	currentTurn.message.Context = store.TurnContext{Settings: settings}
 }
 
-// emitTurnNotices writes one-time stderr metadata notices for credential-selected default models and omitted earlier media.
-func emitTurnNotices(dependencies Dependencies, catalog models.Catalog, plan models.RunPlan, autoModelNote string, run core.Run) {
+// emitTurnNotices writes stderr metadata notices about the turn: the start values that still apply, a credential-selected default model and omitted earlier media.
+func emitTurnNotices(dependencies Dependencies, currentTurn turn, run core.Run) {
+	catalog, plan, autoModelNote := currentTurn.catalog, currentTurn.prepared.plan, currentTurn.prepared.autoModelNote
 	if dependencies.Presentation == nil || dependencies.JSON || catalog.Quiet() {
 		return
 	}
 	if autoModelNote != "" {
 		_ = dependencies.Presentation.Line(output.Metadata, autoModelNote)
 	}
+	if notice := startNotice(catalog, currentTurn.prepared.carried); notice != "" {
+		_ = dependencies.Presentation.Line(output.Metadata, notice)
+	}
+	for _, key := range currentTurn.secretFlags {
+		_ = dependencies.Presentation.Line(output.Metadata, "uio: --set "+textutil.Redact(key)+" counts for this prompt only, because its value can hold a secret; use uio settings set to keep it")
+	}
 	if run.OmittedMedia > 0 {
 		_ = dependencies.Presentation.Line(output.Metadata, omittedMediaNotice(plan.Model, run.OmitImages, run.OmitDocuments, run.OmittedMedia))
 	}
+}
+
+// startNotice names the start values that apply to a later prompt of a conversation, so a value that wins over the settings files does not go unnoticed. It leaves out a value that a flag, a retry or the root run replaces for this prompt, and the verbosity, whose effect is visible.
+func startNotice(catalog models.Catalog, carried store.Carried) string {
+	if !carried.Started {
+		return ""
+	}
+	var arguments []string
+	for _, value := range carried.Start {
+		if value.Key != "output.verbosity" && catalog.Origins[value.Key].Kind == "conversation_start" {
+			arguments = append(arguments, value.Argument())
+		}
+	}
+	if len(arguments) == 0 {
+		return ""
+	}
+	return "uio: this conversation started with " + strings.Join(arguments, " ")
 }
 
 // omittedMediaNotice builds the one-time stderr note shown when continuing a conversation with earlier images or PDFs on a model that does not read them.

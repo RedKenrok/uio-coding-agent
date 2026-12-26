@@ -109,7 +109,7 @@ func retryRisks(source store.RetrySource) []string {
 	return risks
 }
 
-// restrictRetry keeps each restriction of the earlier attempt that is stricter than the current settings: no tools, fewer steps, a lower token cap, a shorter timeout and less network. A one-run --network grant is never renewed unless --network is given again. The settings come from the stored snapshot, so a run whose snapshot lacks them cannot be retried safely.
+// restrictRetry keeps each restriction of the earlier attempt that is stricter than the current settings: no tools, fewer steps, a lower token cap, a shorter timeout and less network. Only a flag of the retry itself gives back tools or network. Extra access that a flag gave to the earlier attempt alone is not renewed, because the current settings do not hold it. The settings come from the stored snapshot, so a run whose snapshot lacks them cannot be retried safely.
 func restrictRetry(catalog *models.Catalog, source store.RetrySource, overrides config.Overrides) error {
 	missing := errors.New("its settings are not stored, so uio cannot tell which restrictions it ran under; send the prompt again yourself")
 	local := source.Message.LocalSettings
@@ -122,8 +122,9 @@ func restrictRetry(catalog *models.Catalog, source store.RetrySource, overrides 
 	if !tokensKnown || !timeoutKnown || !networkKnown || !slices.Contains(config.NetworkModes, network) {
 		return missing
 	}
+	chosen := func(key string) bool { return catalog.Origins[key].Kind == "flag" }
 	mark := func(key string) { catalog.Mark(key, "retry", source.RunID) }
-	if !source.Tools && catalog.Tools.Enabled {
+	if !source.Tools && catalog.Tools.Enabled && !chosen("tools.enabled") {
 		catalog.Tools.Enabled = false
 		mark("tools.enabled")
 	}
@@ -140,7 +141,7 @@ func restrictRetry(catalog *models.Catalog, source store.RetrySource, overrides 
 		mark("limits.timeout_seconds")
 	}
 	// The modes are ordered from no network to the whole network, so a lower position is stricter.
-	if overrides.Network == "" && slices.Index(config.NetworkModes, catalog.Sandbox.Network) > slices.Index(config.NetworkModes, network) {
+	if overrides.Network == "" && !chosen("sandbox.network") && slices.Index(config.NetworkModes, catalog.Sandbox.Network) > slices.Index(config.NetworkModes, network) {
 		catalog.Sandbox.Network = network
 		mark("sandbox.network")
 	}

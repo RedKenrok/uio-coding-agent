@@ -75,11 +75,11 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	if first.Text != "User request\nfirst" || first.Context.Tools {
 		t.Fatal(first)
 	}
-	fixture.run(6, "enable without trust")
+	fixture.run(6, "--tools", "enable without trust")
 	if message := latestMessage(fixture); message.Instruction != "first" || message.Context.Tools {
 		t.Fatal("rejected tool enablement changed baseline", message)
 	}
-	fixture.run(0, "--trust", "enabled")
+	fixture.run(0, "--trust", "--tools", "enabled")
 	enabled := latestMessage(fixture)
 	for _, required := range []string{prompt.GrantedNotice, bashRules, " in " + fixture.workingDirectory + ". ", "Non-exhaustive list of available Bash commands:", prompt.ShellEditGuidance, "Delegate with uio, "} {
 		if strings.Count(enabled.Text, required) != 1 {
@@ -90,7 +90,7 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	if currentSystem != system || currentHash != hash || pending {
 		t.Fatal("tool toggle changed frozen prompt")
 	}
-	fixture.run(0, "enabled again")
+	fixture.run(0, "--tools", "enabled again")
 	if message := latestMessage(fixture); message.Text != "User request\nenabled again" {
 		t.Fatal("unchanged turn repeated context", message.Text)
 	}
@@ -98,7 +98,7 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	if message := latestMessage(fixture); message.Text != "Context changes\n"+prompt.RevokedNotice+"\n---\nUser request\ndisabled" {
 		t.Fatal(message.Text)
 	}
-	fixture.run(0, "--trust", "enabled once more")
+	fixture.run(0, "--trust", "--tools", "enabled once more")
 	if message := latestMessage(fixture); !strings.HasPrefix(message.Text, "Context changes\n"+prompt.GrantedNotice+" ") || strings.Contains(message.Text, bashRules) {
 		t.Fatal(message.Text)
 	}
@@ -274,19 +274,19 @@ func TestNativeContextNoticesAndEffectiveSettings(t *testing.T) {
 				t.Fatal(err)
 			}
 			fixture.runReal(0, "--no-tools", "disabled first")
-			fixture.runReal(0, "--trust", "enabled")
+			fixture.runReal(0, "--trust", "--tools", "enabled")
 			if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "tool timeout") || !strings.Contains(message.Text, "giving all needed context: uio --name anne '...'.") || strings.Contains(message.Text, "& wait") {
 				t.Fatal(message.Text)
 			}
-			fixture.runReal(0, "--max-steps", "12", "same effective settings")
+			fixture.runReal(0, "--tools", "--max-steps", "12", "same effective settings")
 			if message := latestMessage(fixture); message.Text != "User request\nsame effective settings" {
 				t.Fatal("flag source changed effective context", message.Text)
 			}
-			fixture.runReal(0, "--max-steps", "13", "changed settings")
+			fixture.runReal(0, "--tools", "--max-steps", "13", "changed settings")
 			if message := latestMessage(fixture); !strings.Contains(message.Text, "max steps changed: 12 -> 13") {
 				t.Fatal(message.Text)
 			}
-			fixture.runReal(0, "--effort", "low", "effort changed")
+			fixture.runReal(0, "--tools", "--effort", "low", "effort changed")
 			if message := latestMessage(fixture); !strings.Contains(message.Text, `effort changed: "" -> "low"`) {
 				t.Fatal(message.Text)
 			}
@@ -294,7 +294,7 @@ func TestNativeContextNoticesAndEffectiveSettings(t *testing.T) {
 			if protocol == "openai-responses" {
 				nextModel = "chat/fixture"
 			}
-			fixture.runReal(0, "--model", nextModel, "model changed")
+			fixture.runReal(0, "--tools", "--model", nextModel, "model changed")
 			if message := latestMessage(fixture); !strings.Contains(message.Text, "model changed:") || !strings.Contains(message.Text, nextModel) {
 				t.Fatal(message.Text)
 			}

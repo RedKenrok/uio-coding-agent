@@ -29,15 +29,11 @@ func Encode(key, input string) (string, error) {
 	if _, err := Literal(key, input); err == nil {
 		return input, nil
 	}
-	quote := func(text string) string {
-		encoded, _ := toml.Marshal(map[string]string{"v": text})
-		return strings.TrimSpace(strings.TrimPrefix(string(encoded), "v = "))
-	}
 	text := strings.TrimSpace(input)
 	var literal string
 	switch kind {
 	case "string":
-		literal = quote(input)
+		literal = quoteText(input)
 	case "array":
 		if commandKeys[key] && strings.Contains(text, ",") {
 			return "", fmt.Errorf("%s holds commands, and a command can contain a comma, so a comma does not separate them here; repeat the key for each command (uio settings set %s 'go vet ./...' %s 'go test ./...'), or write a TOML array such as '[\"go test -tags a,b ./...\"]'", key, key, key)
@@ -54,7 +50,7 @@ func Encode(key, input string) (string, error) {
 				}
 			} else {
 				for _, item := range strings.Split(text, ",") {
-					items = append(items, quote(strings.TrimSpace(item)))
+					items = append(items, quoteText(strings.TrimSpace(item)))
 				}
 			}
 		}
@@ -67,7 +63,7 @@ func Encode(key, input string) (string, error) {
 				if !ok {
 					return "", fmt.Errorf("%s expects name=value pairs separated by commas", key)
 				}
-				items = append(items, quote(strings.TrimSpace(name))+" = "+quote(strings.TrimSpace(value)))
+				items = append(items, quoteText(strings.TrimSpace(name))+" = "+quoteText(strings.TrimSpace(value)))
 			}
 		}
 		literal = "{" + strings.Join(items, ", ") + "}"
@@ -78,6 +74,12 @@ func Encode(key, input string) (string, error) {
 		return "", err
 	}
 	return literal, nil
+}
+
+// quoteText writes text as a TOML string literal.
+func quoteText(text string) string {
+	encoded, _ := toml.Marshal(map[string]string{"v": text})
+	return strings.TrimSpace(strings.TrimPrefix(string(encoded), "v = "))
 }
 
 // commandKeys are the list settings whose items are shell commands. A comma is common in a command, so their items are never split on commas.

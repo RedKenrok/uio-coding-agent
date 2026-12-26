@@ -93,11 +93,17 @@ func handleSettings(invocation *invocation) error {
 			return err
 		}
 	}
-	if err = catalog.Override(options.Overrides); err != nil {
+	err = catalog.ResolveSettings(target.snapshot.StartValues(), options.Overrides)
+	showSettingsWarnings(catalog.Warnings)
+	if err != nil {
 		return exitcode.With(core.ExitUsage, err)
 	}
 	if conversation := target.conversation; conversation != nil {
 		model, effort, err := invocation.store.Choice(invocation.ctx, conversation.ID)
+		var carried store.Carried
+		if err == nil {
+			carried, err = invocation.store.Carried(invocation.ctx, conversation.ID)
+		}
 		if err != nil {
 			return exitcode.With(core.ExitFailure, err)
 		}
@@ -105,10 +111,10 @@ func handleSettings(invocation *invocation) error {
 		if conversation.Origin != "subagent" {
 			parent = nil
 		}
-		usecase.PrimaryChoice(&catalog.Loaded, options.Overrides, model, effort, conversation.ID, parent)
+		usecase.PrimaryChoice(&catalog.Loaded, options.Overrides, model, effort, carried.Subagents, conversation.ID, parent)
 	}
 	if invocation.parent != nil {
-		usecase.RootRestrictions(&catalog.Loaded, options.Overrides.Verbosity != "", invocation.parent)
+		usecase.RootRestrictions(&catalog.Loaded, invocation.parent)
 	}
 	view, err := settingsReport(invocation, catalog, target)
 	if err != nil {
@@ -187,7 +193,7 @@ func settingsLocks() string {
 func writeSetting(invocation *invocation, catalog models.Catalog, target *inspected) (models.Catalog, error) {
 	options := invocation.options
 	preview := catalog
-	if err := preview.Override(options.Overrides); err != nil {
+	if err := preview.ResolveSettings(target.snapshot.StartValues(), options.Overrides); err != nil {
 		return catalog, exitcode.With(core.ExitUsage, err)
 	}
 	// Command-line overrides apply to this invocation's own output too.
@@ -483,7 +489,7 @@ func describeSettings(presentation *output.Presentation, entries []config.Entry,
 func printSetting(presentation *output.Presentation, entry config.Entry, detailed bool) {
 	line := entry.Key + " = " + valueLabel(entry.Effective)
 	if entry.Source.Kind != "builtin" && entry.Source.Kind != "derived" {
-		line += "  (" + sourceLabel(entry.Source) + ")"
+		line += "  (" + sourceLabel(entry.Source) + hiddenLabel(entry) + ")"
 	}
 	presentation.Println(line)
 	if !detailed {
@@ -519,6 +525,22 @@ func printSetting(presentation *output.Presentation, entry config.Entry, detaile
 		presentation.Println("  " + config.Key(parts[:2]) + " does not exist yet; setting its fields creates it.")
 	}
 	presentation.Println("  example: " + settingExample(entry))
+}
+
+// hiddenLabel names the value in the settings files that a start value of the conversation hides, or is empty when they agree or no file sets the key. A person who edits a file would otherwise not see why the conversation does not follow it.
+func hiddenLabel(entry config.Entry) string {
+	if entry.Source.Kind != "conversation_start" {
+		return ""
+	}
+	for _, layer := range []struct{ kind, name string }{{"project_config", "project"}, {"user_config", "user"}} {
+		if configured := entry.Configured[layer.kind]; configured != nil {
+			if valueLabel(configured) == valueLabel(entry.Effective) {
+				return ""
+			}
+			return ", hides " + valueLabel(configured) + " in the " + layer.name + " settings"
+		}
+	}
+	return ""
 }
 
 // settingExamples are values of keys whose type alone does not suggest a valid value, keyed by the full key of a setting or the field name of a record.
@@ -637,6 +659,8 @@ func sourceLabel(origin core.SettingOrigin) string {
 		return "flag " + origin.Detail
 	case "conversation":
 		return "this conversation"
+	case "conversation_start":
+		return "conversation start " + origin.Detail
 	case "root_run":
 		return "parent run"
 	case "provider":
