@@ -82,9 +82,9 @@ Inspecting:
   uio settings [get KEY] | models [PROVIDER] | doctor
 
 Editing:
-  apply_patch [--check] [--allow-outside] [PATCH]
-                                edit files with a patch; uio apply_patch is the
-                                same command, and apply_patch --help shows the formats
+  uio apply_patch [--check] [--allow-outside] [PATCH]
+                                edit files with a patch; uio apply_patch --help
+                                shows the formats
 
 Run "uio help COMMAND" for details. Exit 5 means a command is not available
 to agents; exit 6 means settings writes are refused.

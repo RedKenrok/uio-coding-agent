@@ -29,7 +29,7 @@ func TestJsonStreamCommandLabel(t *testing.T) {
 		"apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: note.txt\n@@\n-hello\n+world\n*** End Patch\nEOF",
 		"API_KEY=TOP_SECRET_VALUE_999 echo TOP_SECRET_VALUE_999",
 	}
-	provider.configure(fixture, "")
+	provider.configure(fixture, "[tools]\napply_patch = true\n")
 
 	stdout, _ := fixture.runReal(0, "--trust", "--json-stream", "run commands")
 	var labels []string

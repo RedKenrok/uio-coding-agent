@@ -30,7 +30,7 @@ type ContextSettings struct {
 	Window         int64  `json:"context_window,omitempty"`
 	Tokenizer      string `json:"tokenizer,omitempty"`
 	MaxOutput      int    `json:"max_output_tokens"`
-	// EditFormat is the apply_patch format the model is shown first; a change is announced with guidance for the new format.
+	// EditFormat is the apply_patch format the model is shown first, or "none" when tools.apply_patch is false; a change is announced with guidance for the new format.
 	EditFormat string `json:"edit_format,omitempty"`
 	// Images is set when the model reads images, and PDFs when it reads PDF documents; a change to true is announced with how to look at one.
 	Images bool `json:"images,omitempty"`

@@ -46,6 +46,19 @@ func TestCommandsRefusesMisshapedCalls(t *testing.T) {
 	}
 }
 
+// TestCommandsRefusesPatchToolWhenOff protects that a call to apply_patch as a tool is refused like any undeclared tool when the run leaves apply_patch out, and runs otherwise.
+func TestCommandsRefusesPatchToolWhenOff(t *testing.T) {
+	call := core.Call{Name: "apply_patch", Arguments: json.RawMessage(`{"patch":"*** Begin Patch\n*** End Patch"}`)}
+	_, err := Tool{Enabled: true, EditFormat: "none"}.Commands(call)
+	var argumentError *core.ArgumentError
+	if !errors.As(err, &argumentError) || !strings.Contains(argumentError.Message, `Unknown tool "apply_patch"`) {
+		t.Fatal(err)
+	}
+	if commands, err := (Tool{Enabled: true, EditFormat: "apply_patch"}).Commands(call); err != nil || len(commands) != 1 {
+		t.Fatal(commands, err)
+	}
+}
+
 // TestCommandsAcceptsAString protects that a string in commands runs instead of costing the model a step: a plain string is one command, and a string that encodes an array of strings is that array. A shell test that starts with a bracket stays one command.
 func TestCommandsAcceptsAString(t *testing.T) {
 	tool := Tool{Enabled: true}
