@@ -377,6 +377,7 @@ Images and PDF documents that the model reads are stored once per SHA-256 of the
 `internal/mediafile/pdf.go` recognises a PDF without a PDF library, because uio never renders or edits a page.
 
 - A PDF ends at the last `%%EOF` before the next `%PDF-`, because a file saved incrementally has one end marker per revision.
+- `mediafile.InspectAttachment` accepts white space and NUL bytes after an attached PDF, and any bytes after an attached JPEG. It leaves them out of the stored file. Other formats must end where the file ends.
 - Its page count is the largest `/Count` of the `/Type /Pages` dictionaries, which are the root of the page tree. Since PDF 1.5, those dictionaries often sit in compressed object streams. They are inflated with `compress/zlib`, at most 64 MiB per file.
 - A file whose count cannot be read, or whose trailer names `/Encrypt`, is refused.
 

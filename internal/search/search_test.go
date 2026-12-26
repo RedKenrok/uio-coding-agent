@@ -2,6 +2,7 @@ package search
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -49,6 +50,16 @@ func TestFind(t *testing.T) {
 	}
 	if _, _, found = phrase.Find("the limit of the rate"); found {
 		t.Fatal("a phrase matched words in another order")
+	}
+	// A line break or an indentation between the words counts as one space, and the range covers it.
+	for _, text = range []string{"the Rate\n  Limit is low", "rate of a rate\t\nlimit", string(rune(0x212A)) + ": rate\nlimit"} {
+		start, end, found = phrase.Find(text)
+		if !found || !strings.EqualFold(strings.Join(strings.Fields(text[start:end]), " "), "rate limit") {
+			t.Fatal(text, start, end, found)
+		}
+	}
+	if _, _, found = phrase.Find("ratelimit"); found {
+		t.Fatal("a phrase matched words without white space between them")
 	}
 	// The Kelvin sign lowers to a one-byte k, so offsets in the lowered text would not fit the original.
 	kilo, err := Parse("kilo")
