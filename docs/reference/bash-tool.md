@@ -278,10 +278,11 @@ EOF
 The exit code is that of the script. A call that runs no script has exit code 2 and says why.
 
 - **Kept:** variables and arrays with their attributes, functions, and the working directory.
-- **Not kept:** shell options such as `set -e`, traps, aliases, open files and background jobs. A variable of the environment that a script unsets is back in the next script.
+- **Not kept:** shell options such as `set -e` and `extglob`, traps, aliases, open files and background jobs. A variable of the environment that a script unsets is back in the next script.
 - **One at a time.** A second script that starts while one runs is refused and runs nothing.
 - **Lifetime.** The state goes when the run ends. The first script of a run prints `bash_session: started with an empty state`.
 - **Not saved.** The state stays as it was before the script when a signal or a timeout stops the script, when the script sets its own `EXIT` trap or uses `exec`, and when the state is over 1 MiB. `bash_session` says so, after a timeout at the next call.
+- **Not readable.** When Bash cannot read the saved state to its end, the script does not run and the state stays. `bash_session --reset` starts again.
 - **Errors.** A script that fails or calls `exit` saves its state. Bash reads a script step by step, so a script with a syntax error keeps what ran before that line.
 - **Who has it.** Checks, hooks and subagents cannot use the session of the model. A subagent has one of its own.
 

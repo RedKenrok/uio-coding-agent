@@ -244,7 +244,7 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 
 **One call.** `session.run` starts the `bash` on `PATH` with the script of `wrapper` and stays its parent:
 1. It takes a file lock, which refuses a second script at the same time. The system frees the lock when the process ends.
-2. The wrapper writes the variables of the fresh shell to a pipe. Then it sources the saved state and the script of the model at top level.
+2. The wrapper writes the variables of the fresh shell to a pipe. Then it sources the saved state and the script of the model at top level. The script sees no arguments. When Bash cannot read the state to its end, the script does not run, so a part of the state never replaces the whole.
 3. When the shell exits, an `EXIT` trap writes the variables, functions and directory to the pipe.
 4. `readDump` leaves out every variable that the fresh shell had with the same value. So a secret from the environment does not reach the disk. It also leaves out `UIO_` variables, which name things of one command.
 5. `store` replaces the state in one step. An incomplete dump, or a state over 1 MiB, leaves the earlier state in place.
@@ -255,6 +255,9 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 - `declare -p` doubles the control characters `\x01` and `\x7f`, so a state with one of them would double with every call. `printf %q` writes them correctly. `declare -p` gives only the attributes.
 - An array that is assigned as a whole has the same fault, so every element is assigned on its own. When a script makes such an array itself, Bash damages the value before uio sees it.
 - A subshell for each variable would make a call about six times slower, so the wrapper uses only builtins.
+- With the `posix` option on, Bash refuses the process substitution that lists the variables. The wrapper turns the option off before it lists them.
+
+**Extended patterns.** Bash reads a function with a pattern such as `+([0-9])` only with `extglob` on. The wrapper turns the option on for the restore and off before the script. A script that calls such a function turns it on again.
 
 One fault remains: with newer versions of Bash, `exit` in a function also saves the local variables of that function.
 
