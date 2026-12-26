@@ -12,6 +12,7 @@ Start with the [user documentation](../README.md) for current behaviour. The pla
 A feature plan proposes interfaces, not current commands, and lists its open decisions at the top.
 
 1. [Whole command output](whole-command-output.md): measure whether models use the files with whole output, and what they cost or save.
+2. [A Bash session that keeps its state](bash-session.md): let later commands of a run use the variables, functions and directory of an earlier one.
 
 Completed work belongs in the [technical documentation](../technical/README.md), with measurements and their limitations in [performance evidence](../technical/performance/README.md). Remove completed steps from each plan; remove a finished plan and its references.
 
