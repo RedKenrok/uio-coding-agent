@@ -189,6 +189,8 @@ func (usage Usage) Billed() int64 {
 type LimitError struct {
 	Kind    LimitKind
 	Message string
+	// Usage is what an answer that stopped at the output limit used, when the provider reported both token counts, and nil otherwise.
+	Usage *Usage
 }
 
 // ArgumentError marks a call the model shaped wrongly, such as arguments that do not match the tool schema or an undeclared tool name. The loop answers such a call with a not_run result that carries Message, instead of failing the run, so the model can correct the call; the run's step and token limits bound the retries.

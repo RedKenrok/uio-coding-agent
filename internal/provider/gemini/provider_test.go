@@ -202,8 +202,18 @@ func TestStreamErrorsAndLimits(t *testing.T) {
 
 	_, err = provider.Stream(strings.NewReader("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[]},\"finishReason\":\"SAFETY\"}]}\n\n"), func(string) {})
 	var providerErr *core.ProviderError
-	if !errors.As(err, &providerErr) || providerErr.Cause != core.CauseProviderUnavailable {
-		t.Fatalf("SAFETY: got %v, want CauseProviderUnavailable", err)
+	if !errors.As(err, &providerErr) || providerErr.Cause != core.CauseProviderRejected || !strings.Contains(err.Error(), "SAFETY") {
+		t.Fatalf("SAFETY: got %v, want CauseProviderRejected", err)
+	}
+
+	_, err = provider.Stream(strings.NewReader("data: {\"promptFeedback\":{\"blockReason\":\"PROHIBITED_CONTENT\"}}\n\n"), func(string) {})
+	if !errors.As(err, &providerErr) || providerErr.Cause != core.CauseProviderRejected || !strings.Contains(err.Error(), "PROHIBITED_CONTENT") {
+		t.Fatalf("blocked prompt: got %v, want CauseProviderRejected", err)
+	}
+
+	_, err = provider.Stream(strings.NewReader("data: {\"candidates\":[{\"finishReason\":\"MALFORMED_FUNCTION_CALL\"}]}\n\n"), func(string) {})
+	if !errors.As(err, &providerErr) || !providerErr.Retryable() {
+		t.Fatalf("malformed call: got %v, want a retryable failure", err)
 	}
 
 	_, err = provider.Stream(strings.NewReader("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"partial\"}]}}]}\n\n"), func(string) {})

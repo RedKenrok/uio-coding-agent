@@ -87,7 +87,7 @@ Inside a stream, three types mark a failure as `provider.unavailable`:
 - `transport.Incomplete` types a stream that ended before its finish event.
 - `StreamFailure` types an error event.
 
-`streamError` in `transport.Options.Run` turns any other stream error into `provider.rejected`. Such an error means that the provider sent something the protocol does not allow. ChatGPT plan errors map through `openaiauth.PlanFailure`. `Retryable` and `ExitCode` follow from the cause.
+`streamError` in `transport.Options.Run` gives any other stream error a cause. Such an error means that the provider sent something the protocol does not allow. Before any output it becomes `provider.unavailable`, because a server that failed while it began the answer can recover. After output it becomes `provider.rejected`. A prompt or an answer that Gemini blocks because of its content is `provider.rejected` too (`StreamRejection`), with the reason in the message. ChatGPT plan errors map through `openaiauth.PlanFailure`. `Retryable` and `ExitCode` follow from the cause.
 
 #### Projection
 
@@ -314,7 +314,7 @@ Fetches have these limits:
 | Item | Limit |
 |---|---|
 | Timeout | 15 seconds, cancellable |
-| Redirects and cookies | none |
+| Redirects and cookies | no cookies; only a permanent redirect (301 or 308) on the same server |
 | Anthropic pagination | 16 pages |
 | Download size | 8 MiB in total |
 | Model identities | 10000, each at most 512 bytes |
@@ -452,7 +452,7 @@ A run with a token limit, including every child, sends no further request after 
 
 ### Request journal
 
-Each admitted prompt request records its transport attempts before it is sent. A failed attempt keeps its reported input and output counters when they are complete. Otherwise they stay unknown.
+Each admitted prompt request records its transport attempts before it is sent. A failed attempt keeps its reported input and output counters when they are complete, also when the answer stopped at the output limit (`LimitError.Usage`). Otherwise they stay unknown.
 
 The request journal sums the attempts of each request. So a retry is counted once, and the final response is not counted twice. Events carry no usage. Every total reads the journal ([storage](storage.md#shared-snapshots-summary-content-and-request-accounting)). Recovery preserves ambiguous billing.
 
@@ -463,7 +463,7 @@ The summary request of a compaction is a request of the run with intent `compact
 - Streaming Chat requires a supported terminal finish and `[DONE]`. An EOF alone does not certify completion.
 - uio validates completed tool declarations, IDs and JSON arguments before execution. Matching tool results replay in order.
 - Unknown extras are not reflected. Reasoning replay is selected only through supported explicit fields.
-- Redirects are refused on generation and listing.
+- Generation refuses every redirect. A listing follows only a permanent redirect (301 or 308) on the same server.
 - A missing required credential fails without a request. An empty credential setting sends no Authorization header.
 - URL userinfo, query and fragments are rejected. Local HTTP, roots with a trailing slash, IPv6 literals and proxy prefixes are supported.
 

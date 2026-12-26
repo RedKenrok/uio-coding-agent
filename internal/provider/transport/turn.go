@@ -7,9 +7,13 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/projection"
 )
 
-// OutputLimit is the error of a response that stopped at the request's output ceiling. Every protocol reports it in the same words, so the user sees one message whichever provider ran.
-func OutputLimit() error {
-	return &core.LimitError{Kind: core.LimitOutput, Message: "provider output token limit reached"}
+// OutputLimit is the error of a response that stopped at the request's output ceiling. Every protocol reports it in the same words, so the user sees one message whichever provider ran. The provider bills such a response, so its usage goes along when both token counts are known; anything less stays unknown.
+func OutputLimit(usage core.Usage) error {
+	limit := &core.LimitError{Kind: core.LimitOutput, Message: "provider output token limit reached"}
+	if usage.Known() {
+		limit.Usage = &usage
+	}
+	return limit
 }
 
 // Response is what an adapter assembled from a finished stream, before it becomes a turn.
