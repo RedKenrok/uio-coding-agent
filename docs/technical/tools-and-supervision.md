@@ -39,17 +39,19 @@ If two prompts start with the same name at the same time, the second one fails w
 
 Read-only inspection stays inside the live primary family. That family is the primary agent's conversation and the subagent conversations it started, without deleted ones (`familyScope` in `internal/store/subagents.go`). `store.Scoped` resolves exact IDs, prefixes and names inside that family. The scope applies before the check for ambiguous prefixes. `Store.WalkInspection` starts from the authorised IDs. It follows only fork edges, and it sets an event boundary at each edge. A match names its visible holder. Project selection first intersects the permitted conversations, and then it matches. Command search first reduces each call to a closed vocabulary of operation labels, and then it matches. It skips patches and the assistant turn that requested the inspection. The model never receives saved command arguments through this search.
 
-`uio agent usage` reads the primary ledger and `childSpending` in one read transaction. Pending billing stays unknown. Child reservations count against the child pool only. `uio status` uses three inputs for its embedded context report: the committed projection, the last completed input count and `core.ContextEstimate`. The admitted window and the tokenizer travel in the stored turn settings. Check runners keep per-command counters in memory. They put the counters in the existing final event. They add no check output to history or replay.
+`uio agent usage` reads the ledger of the inspecting run and, for a primary agent, `childSpending` in one read transaction. Pending billing stays unknown. Child reservations count against the child pool only. `uio status` uses three inputs for its embedded context report: the committed projection, the last completed input count and `core.ContextEstimate`. The admitted window and the tokenizer travel in the stored turn settings. Check runners keep per-command counters in memory. They put the counters in the existing final event. They add no check output to history or replay.
 
 Agent file reports use the verified parent conversation instead of the shell attachment. Before they read a patch or compare files, they check the project root and the hidden-file rules that were captured at admission. A nested preview uses the existing parent lease without acquiring a new one. It never writes a restore intent and never performs recovery. An overlap check reads only whether another run overlapped. It does not read the identity or the files of that run. The active run query restricts `root_run_id` to the verified run before it checks any process owners.
 
 `uio help` shows the agent an overview of only these commands. `uio help COMMAND` shows the agent text of each command. That text is the `agentHelp` field beside the `agent` policy in `internal/app/table.go`. For a person, help and version open no storage. When `UIO_PARENT` is set, they first verify the parent run read-only, and so do refused commands. So the answer fits whoever asks. Help topics carry an `Agent` mark in `internal/app/topics.go`. An agent reads only the marked topics, which are `exit-codes` and `json`. A test scans every text that an agent reads, those topics included, for `uio WORD`. It fails when a text names a command that has no agent policy.
 
-**Commands from a subagent.** A `uio` that a subagent's Bash tool starts runs nothing. Every command exits 5, including help, a prompt and settings inspection. Each prints one message on stderr, which the [invocation constraints](../reference/commands.md#invocation-constraints) give. The message lands in the subagent's tool result.
+**Commands from a subagent.** A `uio` that a subagent's Bash tool starts may only inspect or [compact](compaction.md#compaction-the-agent-asks-for) the subagent's own conversation. The [invocation constraints](../reference/commands.md#invocation-constraints) list the allowed commands and give the refusal message. The message lands in the subagent's tool result.
 
-`authorize` checks this rule before the command's own policy, once the parent run is verified. A subagent's own history is already in its context. If it could inspect its siblings, it might coordinate with them when it should report back.
+Each row in `internal/app/table.go` has a separate `subagent` policy with its own `subagentHelp`. `authorize` applies only that policy once the parent run is verified, and a command without one is refused. So a new command stays closed to subagents until its row says otherwise. Subagents get no context about these commands: the first message does not mention them.
 
-**Advice in errors.** Subagents cannot run uio, so the primary agent reads every agent-facing error. It usually sees the error as a failed subagent run. Lower packages return the cause only, as sentinel errors (fixed error values that callers compare against), such as `prompt.ErrFrozenTools`, `prompt.ErrSkillNotInCatalog` and `openaiauth.ErrNotSignedIn`. Then `dispatch` appends the remedy from one table in `internal/app/remedy.go`. A remedy is one of two kinds:
+`Store.InspectionParent` replaces the verified parent with the subagent's own run, its admitted limits and its own conversation as the scope. So a subagent reaches neither its primary agent nor its siblings. If it could inspect them, it might coordinate with them when it should report back.
+
+**Advice in errors.** Subagents cannot send prompts, so the primary agent reads every error of a prompt that an agent started. It usually sees the error as a failed subagent run. Lower packages return the cause only, as sentinel errors (fixed error values that callers compare against), such as `prompt.ErrFrozenTools`, `prompt.ErrSkillNotInCatalog` and `openaiauth.ErrNotSignedIn`. Then `dispatch` appends the remedy from one table in `internal/app/remedy.go`. A remedy is one of two kinds:
 - a command for a person, such as `use uio clear to start a new conversation`;
 - advice that an agent can follow, such as `this subagent cannot continue; start a new subagent with another --name`.
 
@@ -60,7 +62,7 @@ Environment variables are hints, not authority. A model could run `env -u UIO_PA
 - The store validates the ancestors against active run identities (boot, PID, start time).
 - Internal supervisor processes do not count towards the agent depth.
 - One verified primary ancestor permits a budgeted child.
-- A verified subagent ancestor makes uio refuse every command that opens storage, even without environment variables.
+- A verified subagent ancestor makes uio apply the subagent policy to every command that opens storage, even without environment variables.
 - Help without `UIO_PARENT` opens nothing and shows the human overview, because it acts on nothing.
 - Missing metadata may be recovered from the verified run and tool records. If it cannot be recovered, uio refuses before any provider or tool access.
 - uio never creates an unbudgeted nested conversation with unknown parentage.
@@ -133,11 +135,15 @@ When the supervisor cannot start the shell or set up delegation, it writes the c
 
 A command can reach its own timeout or the total output limit. Then `Launch` stops the process group, drains what the command printed and returns a result with the status `timed_out` or `output_limit` and exit code 124. It does not return an error, so the run continues. The run deadline also gives a result, with the status `deadline`, so the command keeps its output and the time it ran. The loop records that result with a context that the deadline did not cancel, and the next request ends the run. An interruption still returns an error, and finalization records the outcome as unknown. Project checks use the same statuses to report a check that was stopped.
 
-A command that runs a subagent is not stopped at the command timeout while the subagent works. A subagent has its own deadline and the run's, and its answer is what the parent waits for. When the timeout passes, `Launch` asks the store for unfinished subagent runs of the run whose owner process is in the command's process group. While there is one, it checks again every second.
+A command that runs a subagent is not stopped at the command timeout while the subagent works. A subagent has its own deadline and the run's, and its answer is what the parent waits for. When the timeout passes, `Launch` asks the store for unfinished subagent runs of the run whose owner process is in the command's process group. While there is one, it checks again every second. When a check finds that the last one has ended, the command gets its full timeout again, because the time of the subagent used it up. So `uio "fix it"; make test` has the whole timeout for `make test`. This happens after each subagent that outlived a timeout. A subagent that ends before the timeout still counts against it. The run deadline bounds the whole command.
+
+A stopped subagent gets SIGTERM from up to three places: its process group, its supervisor, and the server of its caller. `interruptible` treats a repeated SIGTERM or SIGHUP within one second as the same stop, so the subagent finishes its run as `cancelled` and frees its place in the pool. A second SIGINT still ends uio at once.
+
+A command can signal its own process group, as `kill 0` does. Without the sandbox, that reaches the supervisor too. So a supervisor that receives a stop signal waits up to 500 ms for the shell to exit, and reports its status before it cleans up the group.
 
 If the supervisor also dies, recovery cleans up the recorded group only when it can verify the identity. Survivors that it cannot verify block the continuation with an explicit diagnostic. uio never signals a reused PID. The Bash tool and the scripted test tool share one stop routine, `procinfo.StopGroup`. It takes five steps: it checks the boot ID, the supervisor's start time and its group; it sends SIGTERM; it waits up to the grace period (`procinfo.StopGrace`, 2 s) and returns early when the group is empty; it checks the supervisor's start time again and sends SIGKILL; and it waits until no live member remains. A group whose supervisor has exited or is a zombie while members survive is reported and never signaled. Its group number can no longer be tied to the recorded identity. The permanent supervisor probes exercise the handshake and the hard-kill failure paths.
 
-Capture uses bounded head and tail buffers. It continues to drain the output after the storage cap. Its whole copy of the output, which `mediafile.Find` searches for images and PDFs, is bounded too: `keepRaw` drops that copy after 256 KiB without a NUL byte or `%PDF-`, and after 20 MiB in any case, so a text flood costs only the two buffers. The total-output cap terminates the command. Provider response bytes, input bytes, wall-clock time and step count also have limits.
+Capture uses bounded head and tail buffers. A note such as `[truncated 6.3 MiB]` stands between them, and the marker in the excerpt for the model counts those bytes too. It continues to drain the output after the storage cap. Its whole copy of the output, which `mediafile.Find` searches for images and PDFs, is bounded too: `keepRaw` drops that copy after 256 KiB without a NUL byte or `%PDF-`, and after 20 MiB in any case, so a text flood costs only the two buffers. The total-output cap terminates the command. Provider response bytes, input bytes, wall-clock time and step count also have limits.
 
 **Token limits.** Every request resends the conversation. If limits counted the full input of each request, ordinary runs would stop after a few steps. So limits count **billed tokens**. These are uncached input, cache writes and output, as the provider reports them. Cache reads are excluded.
 
@@ -222,7 +228,7 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 
 **Invalid calls.** A problem with the call itself comes back as `core.ArgumentError`. These problems count: arguments that do not decode into the schema's types, an unknown field, an empty list or command, an invalid timeout, or a tool name other than `bash`. `runCall` answers the error through `notRun`, with a `not_run` result that carries the error's message. This is the same path as a refused list. So the stored call gets its `tool_result`, replay pairs it with the provider call ID on every protocol, and the loop sends the next request.
 
-**Patch calls.** The names `apply_patch` and `applypatch` (`bashcall.IsPatchTool`) are the exception. `bashcall.Patch` reads a JSON string, or an object with one string field and no `commands`, as a patch. `bashcall.PatchCommand` turns it into `apply_patch` with a quoted heredoc whose delimiter no line of the patch equals. The heredoc keeps the patch byte for byte, without the size limit of one argument. `bashcall.Commands` returns the same command, so displays and recovery agree with execution. Other arguments under those names decode as a Bash call.
+**Patch calls.** The names `apply_patch` and `applypatch` (`bashcall.IsPatchTool`) are the exception when `tools.apply_patch` is `true`. `bashcall.Patch` reads a JSON string, or an object with one string field and no `commands`, as a patch. `bashcall.PatchCommand` turns it into `apply_patch` with a quoted heredoc whose delimiter no line of the patch equals. The heredoc keeps the patch byte for byte, without the size limit of one argument. `bashcall.Commands` returns the same command, so displays and recovery agree with execution. Other arguments under those names decode as a Bash call.
 
 **Reading `commands`.** The field decodes through `bashcall.List`. It accepts these forms:
 - a plain string, which is one command;
@@ -265,11 +271,12 @@ Delivery events are rendered once. So a rebuilt epoch replays them in the same r
 
 ## Editing with apply_patch
 
-The model edits files with [`apply_patch`](../reference/apply-patch.md). This is a shell command, so uio keeps its single Bash tool.
+When `tools.apply_patch` is `true`, the model edits files with [`apply_patch`](../reference/apply-patch.md). This is a shell command, so uio keeps its single Bash tool. The setting is `false` by default. The rest of this section describes a run with the setting on, unless it says otherwise.
 
-`applypatch.Link` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
+`applypatch.Link` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable. Without the setting, it only makes `uio`. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
 - A directory per executable means that an installed uio and a development build never repoint each other's links. No per-session directories or cleanup are needed.
 - Each link is created under a temporary name and renamed into place. So a concurrent run sees the old or the new link.
+- When `tools.apply_patch` is `false`, only `uio` is linked, in `bin/<digest>-uio`. A separate directory keeps the links of runs with other settings in place.
 - The directory goes first on the commands' `PATH`, once, even when a subagent inherits it.
 - The `uio` link means that the model can always run uio, also when the user's `PATH` has none. A subagent always runs the same build as its parent.
 - A failure only prints a warning, because a `uio` on the user's `PATH` still works.
@@ -296,6 +303,8 @@ The tolerance ladder (`locate`) compares old and file lines one to one. Its last
 The model record's `edit_format` decides which format `apply_patch --help` explains first. The run passes it to commands as `UIO_EDIT_FORMAT`. `usecase.editFormat` fills in an empty value. It chooses `search_replace` when the model ID contains `claude` or the tokenizer is `claude`, and `apply_patch` otherwise. The name check finds Claude behind any provider, such as OpenRouter, where the record may be missing.
 
 The first message names `apply_patch` in its list of available commands (`config.ProvidedHints`). After the list, `prompt.EditGuidance` adds one line in the record's format. The turn settings keep `edit_format`, so a later message whose model has another format announces the change. Claude used the command for multi-line edits only with that line ([findings](performance/findings.md#editing-with-apply_patch-live-runs)). The command never needs the model, because it detects the format from the first line.
+
+`usecase.runEditFormat` records the format `none` when `tools.apply_patch` is `false`. The system prompt then holds `prompt.ShellEditGuidance`, `config.Loaded.Hints` leaves out the name, and `bash.Tool.Commands` refuses the tool name. A change to or from `none` is announced like a change of format. An empty format means that an older conversation recorded none, so it still selects `apply_patch`.
 
 `applypatch.Main` holds an exclusive `flock` (a file lock from the operating system) on the project root around its working directory (`sandbox.ProjectRoot`). It holds the lock from planning to writing. The reason is that commands started in different folders of one project can edit the same file through relative paths. The model can send several `apply_patch` commands in one step, and the Bash tool runs them in parallel. Without the lock, each command would plan against the same original, and the last write would undo the others while all report success.
 
@@ -411,10 +420,12 @@ How the proxy works:
 - One port speaks HTTP (plain requests, one per connection, and `CONNECT` tunnels) and SOCKS5 `CONNECT`. The first byte tells them apart.
 - The proxy lets a connection through only when the host name matches `sandbox.allowed_domains` or `netproxy.BuiltinDomains`. A match is an exact name, or every name below the domain of a `*.` pattern.
 - The proxy resolves the name itself. It refuses the name when any address is loopback, private, link-local (which covers cloud metadata services), unspecified or multicast. Then it dials the checked address. So a name cannot resolve one way for the check and another way for the connection.
-- Each accepted connection has a 10-second handshake deadline before tunnelling starts, concurrency is bounded to 128 active connections, and `Proxy.Close` closes every active client and upstream connection so hung tunnels cannot outlive the run.
+- A client has 10 seconds to send its request, and 10 seconds to receive the answer. The time in which the proxy resolves the name and connects does not count. That takes at most 30 seconds, shared equally by the addresses that are left to try.
+- A refusal is answered with `403`. A network fault is answered with `502`, or `504` when it took too long. SOCKS5 clients get the codes 2 and 4.
+- Concurrency is bounded to 128 active connections, and `Proxy.Close` closes every active client and upstream connection so hung tunnels cannot outlive the run.
 - The proxy never decrypts TLS.
 - Commands get `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` in both upper and lower case, and Go keeps its checksum database. `NO_PROXY` holds `localhost`, `127.0.0.1` and `::1`, because the proxy refuses local addresses and the sandbox decides which local ports are open.
-- Each refused host is recorded once, with the number of its latest refusal. So the list does not grow while a command retries one host. `bash.Sandbox.denialNote` names the hosts that were refused while a command ran.
+- Each refusal is recorded once with its reason (a host that is not allowed, a closed port or a local address) and the number of its latest occurrence. So the list does not grow while a command retries one host. `bash.Sandbox.denialNote` names what was refused while a command ran, and mentions `sandbox.allowed_domains` only for a host that is not allowed. All commands of a run share the proxy, so the note says that another command can have caused the refusal.
 
 To force commands through the proxy, the profile allows `network-outbound` only to `localhost` at the proxy's port. The port is passed as the `PROXY_PORT` parameter.
 
@@ -448,7 +459,7 @@ Because the regex rules match names, they also cover files that a command create
 - Snapshots use the same function and leave these files out, also from the comparison behind `uio agent diff`. So undo cannot restore a tracked key that a run changed.
 - `delegate.Limits.HiddenFiles` carries the paths, so a delegated `uio --file` is refused. Redaction does not read values from these files.
 
-The redaction in `bash.Tool` is a second layer, with or without the sandbox. `usecase.runSecrets` collects three kinds of values once per run:
+The redaction in `bash.Tool` is a second layer, with or without the sandbox. `usecase.runSecrets` collects three kinds of values once per run, and `resolvedKeys` adds the keys and ChatGPT tokens that the providers of the run resolve:
 - the values of the provider key variables;
 - the values of environment variables whose names `textutil.CredentialName` accepts;
 - the values of the `KEY=value` lines in the hidden files (at most 64 KiB each, read by uio outside the sandbox).
@@ -460,7 +471,7 @@ When a command's output holds a file refusal and names a hidden path, `denialNot
 **Delegation.** A `uio` inside the sandbox cannot open the database, read credentials or reach the provider. So `internal/delegate` lets it run outside the sandbox. Commands outside the sandbox lack the provider keys, so they delegate too.
 
 **Delegation setup.**
-- `bash.Tool.Launch` gives the supervisor uio's own environment. It passes the command's environment as the JSON argument after `__supervise --delegate`. For a sandboxed call, this is the policy's short environment with the policy's limits (readable and writable roots, network). Otherwise, it is uio's environment without the keys, with `Unlimited`. `Unlimited` skips the check below, because such a command could do anything that the started uio does.
+- `bash.Tool.Launch` gives the supervisor uio's own environment. It sends the command's environment as JSON over the private `proceed` pipe, before the byte that releases the command. So the environment does not appear in the list of processes. For a sandboxed call, this is the policy's short environment with the policy's limits (readable and writable roots, network). Otherwise, it is uio's environment without the keys, with `Unlimited`. `Unlimited` skips the check below, because such a command could do anything that the started uio does.
 - The supervisor makes a Unix socket pair. It keeps one end and passes the other to the command as descriptor 3, named by `UIO_DELEGATE_FD`.
 
 **Delegation request.** A `uio` that starts with `UIO_DELEGATE_FD` set does these things:
@@ -481,7 +492,7 @@ When a command's output holds a file refusal and names a hidden path, `denialNot
 
 **Delegation run.** The supervisor then starts uio with the arguments in that directory, as its own child and in its own process group. It streams standard output, standard error and the exit status back. The exit frame holds the code, followed by the signal's name. The code is 128 plus the signal number for a uio that a signal killed (`procinfo.ExitStatus`). The caller prints the name as `uio: killed by SIGNAL`.
 
-The started uio finds the supervisor among its ancestors. The supervisor is the tool process that the run recorded for the call. So `recovery.AgentContext` admits the started uio as a subagent of the run under the usual rules, and stopping the call's process group stops it too. When the caller's stream closes first, for example at the call's timeout, the supervisor sends the started uio SIGTERM and, after 3 seconds, SIGKILL.
+The started uio finds the supervisor among its ancestors. The supervisor is the tool process that the run recorded for the call. So `recovery.AgentContext` admits the started uio as a subagent of the run under the usual rules, and stopping the call's process group stops it too. When the caller's stream closes first, for example at the call's timeout, the supervisor sends the started uio SIGTERM and, after 2 seconds (`procinfo.StopGrace`), SIGKILL.
 
 A refused request exits 5, or 2 for arguments that do not parse, with an `error:` message. The profile allows `socketpair` and passing descriptors.
 

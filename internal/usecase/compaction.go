@@ -29,6 +29,10 @@ func compactionNotice(compaction core.Compaction) string {
 		// The context fill is not why this compaction ran, so the notice names the reason the user can act on instead.
 		fill = "another model cannot read the provider's encrypted compaction"
 	}
+	if compaction.Cause == core.CompactRequestedCause {
+		// The agent wrote the summary in its own turn, so there are no summary tokens to report.
+		return fmt.Sprintf("uio: %s; compacted at the agent's request (%s)", fill, kept)
+	}
 	return fmt.Sprintf("uio: %s; compacted (summary %s tokens, %s%s)", fill, output.CompactTokens(compaction.SummaryTokens), kept, checkpointNote(compaction.CheckpointBytes > 0, compaction.CheckpointReason))
 }
 

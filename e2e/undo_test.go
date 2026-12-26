@@ -71,7 +71,7 @@ func TestRunKilledBeforeItsSecondSnapshot(t *testing.T) {
 	fixture := setup(t)
 	gitProject(t, fixture, map[string]string{"a.txt": "one\n", "deleted.txt": "deleted\n", "old.txt": "old\n"})
 	fakeProvider := delegateRecorder(t, editingCommand)
-	fakeProvider.configure(fixture, "")
+	fakeProvider.configure(fixture, "[tools]\napply_patch = true\n")
 	ready := filepath.Join(filepath.Dir(fixture.dataDirectory), "ready-snapshot")
 	command := fixture.real("--trust", "edit the files")
 	command.Env = append(command.Env, "UIO_TEST_PAUSE=before_after_snapshot", "UIO_TEST_READY="+ready)
@@ -100,7 +100,7 @@ func TestUndoKilledHalfway(t *testing.T) {
 	fixture := setup(t)
 	gitProject(t, fixture, map[string]string{"a.txt": "one\n", "deleted.txt": "deleted\n", "old.txt": "old\n"})
 	fakeProvider := delegateRecorder(t, editingCommand)
-	fakeProvider.configure(fixture, "")
+	fakeProvider.configure(fixture, "[tools]\napply_patch = true\n")
 	fixture.runReal(0, "--trust", "edit the files")
 	changed := map[string]string{"a.txt": "two\n", "created.txt": "new\n", "deleted.txt": "", "old.txt": "", "moved/new.txt": "old\n"}
 	expectFiles(t, fixture, changed)
@@ -133,7 +133,7 @@ func TestUndoAndRedo(t *testing.T) {
 	fixture := setup(t)
 	gitProject(t, fixture, map[string]string{"a.txt": "one\n", "deleted.txt": "deleted\n", "old.txt": "old\n"})
 	fakeProvider := delegateRecorder(t, editingCommand)
-	fakeProvider.configure(fixture, "")
+	fakeProvider.configure(fixture, "[tools]\napply_patch = true\n")
 	fixture.runReal(0, "--trust", "edit the files")
 	changed := map[string]string{"a.txt": "two\n", "created.txt": "new\n", "deleted.txt": "", "old.txt": "", "moved/new.txt": "old\n"}
 	original := map[string]string{"a.txt": "one\n", "created.txt": "", "deleted.txt": "deleted\n", "old.txt": "old\n", "moved/new.txt": ""}
@@ -200,7 +200,7 @@ func TestDiff(t *testing.T) {
 	fixture := setup(t)
 	gitProject(t, fixture, map[string]string{"a.txt": "one\n", "deleted.txt": "deleted\n", "old.txt": "old\n"})
 	fakeProvider := delegateRecorder(t, editingCommand)
-	fakeProvider.configure(fixture, "")
+	fakeProvider.configure(fixture, "[tools]\napply_patch = true\n")
 	fixture.runReal(0, "--trust", "edit the files")
 	patch, _ := fixture.run(0, "diff")
 	for _, want := range []string{"diff --git a/a.txt b/a.txt", "-one\n+two\n", "new file mode 100644", "+++ b/moved/new.txt", "deleted file mode 100644"} {
@@ -361,7 +361,7 @@ func TestUndoWithoutGitProject(t *testing.T) {
 	fixture := setup(t)
 	writeProject(t, fixture, map[string]string{"a.txt": "one\n", "deleted.txt": "deleted\n", "old.txt": "old\n"})
 	fakeProvider := delegateRecorder(t, editingCommand)
-	fakeProvider.configure(fixture, "")
+	fakeProvider.configure(fixture, "[tools]\napply_patch = true\n")
 	fixture.runReal(0, "--trust", "edit the files")
 	fixture.run(0, "undo")
 	expectFiles(t, fixture, map[string]string{"a.txt": "one\n", "created.txt": "", "deleted.txt": "deleted\n", "old.txt": "old\n", "moved/new.txt": ""})

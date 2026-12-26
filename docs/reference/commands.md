@@ -47,7 +47,7 @@ Generated from the command table; `uio help COMMAND` prints the same forms with 
 | `uio login PROVIDER [--port N] [--no-browser] [--json]` | Sign in to a subscription provider. |
 | `uio logout PROVIDER [--json]` | Remove a stored provider sign-in. |
 | `uio init zsh\|bash\|fish` | Print shell integration script for zsh, bash or fish. |
-| `uio apply_patch [--check] [--allow-outside] [PATCH]`<br>`apply_patch [--check] [--allow-outside] [PATCH]` | Edit files with a patch; Bash runs also find it as apply_patch. |
+| `uio apply_patch [--check] [--allow-outside] [PATCH]`<br>`apply_patch [--check] [--allow-outside] [PATCH]` | Edit files with a patch; Bash runs also find it when tools.apply_patch is true. |
 | `uio help [COMMAND \| TOPIC]`<br>`uio help json COMMAND` | Show the overview or explain one command or topic. |
 | `uio --version [--verbose] [--json]` | Print the version. |
 
@@ -117,7 +117,7 @@ Flags accept `--name=value`, attached short values (`-cREF`, `-fPATH`) and group
 
 The global options are `help`, `--help` and `--version`. Every command except `help` and `apply_patch` accepts `--json`; see [JSON](json.md). `-c`, `--new` and `--name` are mutually exclusive. A subagent may select stricter limits. It cannot raise its root's limits or re-enable tools its root disabled.
 
-`--version --verbose` prints the linked SQLite version, Go runtime, target architecture, source revision, database schema, renderer and tool schema versions. It does not open the database. The current database schema is version 32, the tool schema is version 3 and the renderer is version 2.
+`--version --verbose` prints the linked SQLite version, Go runtime, target architecture, source revision, database schema, renderer and tool schema versions. It does not open the database. The current database schema is version 33, the tool schema is version 3 and the renderer is version 2.
 
 ### Attachment selection
 
@@ -824,7 +824,7 @@ uio search [-c REF] QUERY [--project] [--commands] [--after CURSOR] [--limit N] 
 These rules apply to QUERY:
 
 - QUERY may be one argument or several words.
-- White space separates the words, and double quotes keep a phrase together. Inside a phrase, runs of white space count as one space.
+- White space separates the words, and double quotes keep a phrase together. Inside a phrase, runs of white space count as one space, both in QUERY and in the message. So a phrase also matches across a line break.
 - Every word and phrase must appear in the same message (or conversation name). Case does not matter, and a word may be part of a longer word.
 - A query without words, or with an unclosed quote, exits 2.
 
@@ -994,13 +994,15 @@ A primary agent sees its own conversation and its non-deleted subagent conversat
 - Agent transcripts and event reports use pages without raw payloads.
 - `last` ignores the inspecting prompt when it decides whether to warn about a newer unsuccessful attempt.
 
-Agent search returns matching events, newest first. `--limit N` defaults to 20 and accepts 1 through 100. Pass the next cursor to `--after EVENT_ID`. These search paging flags require a primary agent. `--commands` matches only recognised labels such as `go test` or `git status`. It does not match arguments, patch bodies or tool output. Unrecognised commands are skipped.
+Agent search returns matching events, newest first. `--limit N` defaults to 20 and accepts 1 through 100. Pass the next cursor to `--after EVENT_ID`. These search paging flags require an agent run. `--commands` matches only recognised labels such as `go test` or `git status`. It does not match arguments, patch bodies or tool output. Unrecognised commands are skipped.
 
 These commands work inside a primary agent run:
 
 - Agent `usage` and `usage cache` cover requests that belong to the primary conversation only. `status --requests -c NAME` lists a child's requests. Global breakdowns with `--by` or `--since` exit 5.
 - `status [--files] [--instructions]` estimates the context space at the run's last committed model turn. Names that the run's hidden-file rules cover are left out.
-- The hidden `uio agent` group (`uio agent usage`, `uio agent checks [--dry-run]`, `uio agent diff [--stat | --name-only] [-- PATH...]`) requires a verified primary agent and accepts `--json`. It is omitted from human help and exits 2 outside a primary run.
+- The hidden `uio agent` group (`uio agent usage`, `uio agent checks [--dry-run]`, `uio agent diff [--stat | --name-only] [-- PATH...]`, `uio agent compact`) requires a verified agent run and accepts `--json`. It is omitted from human help and exits 2 outside an agent run.
+
+- `uio agent compact` reads the agent's own summary from stdin and asks the run to start its next model request from it. The new history holds the project context, the summary, the user's latest message and everything from the step that ran the command. A missing or non-UTF-8 summary, or one over 64 KiB, exits 2. The last request of a step wins. When the model's window is unknown, or the new history would not fit half of the window or would not be smaller, the history stays and the model gets a notice with the reason. The first message does not mention this command; `uio help agent` explains it.
 
 File reports are restricted to the primary conversation and project.
 
@@ -1018,7 +1020,14 @@ Inside a primary agent's Bash, prompts are nested child invocations. The reports
 - Children may tighten the root limits but cannot raise them. They cannot re-enable tools.
 - Errors and notices that an agent reads advise it to start a new subagent or ask the user. They never advise it to run a refused command.
 
-Inside a subagent's Bash, every command, including help and a prompt, exits 5 with `error: subagents cannot use uio. Do the work directly, or report back to the primary agent`. uio checks this rule before the command's own rules, so a subagent's settings write is exit 5, not 6. Help without `UIO_PARENT` opens no storage and shows the human overview.
+Inside a subagent's Bash, only commands about the subagent's own conversation work:
+
+- `uio agent usage` shows the steps, tokens and time that remain for its own run, without the child fields.
+- `uio agent compact` replaces its own history with its own summary, as for a primary agent.
+- `uio status [--files] [--instructions] [--requests]`, `uio history` and `uio search QUERY [--commands]` cover its own conversation. A reference to its primary agent or to another subagent exits 2, as if it did not exist.
+- `uio help [COMMAND]` explains only these commands. It has no topics for a subagent.
+
+Every other command exits 5 with `error: uio COMMAND is not available to subagents. Run "uio help" for what is. Otherwise do the work directly, or report back to the primary agent`. A prompt gives the same error for `delegating`. uio checks this rule before the command's own rules, so a subagent's settings write is exit 5, not 6. Help without `UIO_PARENT` opens no storage and shows the human overview.
 
 ## Exit codes
 

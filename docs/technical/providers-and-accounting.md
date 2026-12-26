@@ -87,7 +87,7 @@ Inside a stream, three types mark a failure as `provider.unavailable`:
 - `transport.Incomplete` types a stream that ended before its finish event.
 - `StreamFailure` types an error event.
 
-`streamError` in `transport.Options.Run` turns any other stream error into `provider.rejected`. Such an error means that the provider sent something the protocol does not allow. ChatGPT plan errors map through `openaiauth.PlanFailure`. `Retryable` and `ExitCode` follow from the cause.
+`streamError` in `transport.Options.Run` gives any other stream error a cause. Such an error means that the provider sent something the protocol does not allow. Before any output it becomes `provider.unavailable`, because a server that failed while it began the answer can recover. After output it becomes `provider.rejected`. A prompt or an answer that Gemini blocks because of its content is `provider.rejected` too (`StreamRejection`), with the reason in the message. ChatGPT plan errors map through `openaiauth.PlanFailure`. `Retryable` and `ExitCode` follow from the cause.
 
 #### Projection
 
@@ -213,7 +213,7 @@ Requests to a Unix socket share one `http.Transport` per socket path (`socketTra
 
 ### ChatGPT sign-in
 
-Besides `OPENAI_API_KEY`, `uio login chatgpt` signs in with a ChatGPT subscription through OpenAI's Sign in with ChatGPT. So OpenAI models can be used through the `chatgpt` provider without API billing. The command runs an OAuth flow in the browser. It stores the resulting tokens in the macOS login Keychain, or in `credentials.json` in the data directory (mode `0600`) when the Keychain cannot hold them, and refreshes them when they expire. uio writes the Keychain item through `security -i`, so the tokens never appear in process arguments. That command cuts a line after 4,095 characters, and the tokens are sent as hex, so a sign-in above about 1,950 bytes goes to the file. A failed Keychain write also deletes the older item, because uio reads the Keychain first. A Keychain value that is not valid JSON counts as unavailable, so uio reads the file instead. `uio logout chatgpt` removes them. The `openai` provider always uses the API key. The two providers never fall back to each other.
+Besides `OPENAI_API_KEY`, `uio login chatgpt` signs in with a ChatGPT subscription through OpenAI's Sign in with ChatGPT. So OpenAI models can be used through the `chatgpt` provider without API billing. The command runs an OAuth flow in the browser. It stores the resulting tokens in the macOS login Keychain, or in `credentials.json` in the data directory (mode `0600`) when the Keychain cannot hold them, and refreshes them when they expire. uio writes the Keychain item through `security -i`, so the tokens never appear in process arguments. That command cuts a line after 4,095 characters, and the tokens are sent as hex, so a sign-in above about 1,950 bytes goes to the file. A failed Keychain write also deletes the older item, because uio reads the Keychain first. When both hold a sign-in, `saved_at` decides, so one made while the Keychain was locked counts after the unlock. A refresh stores the new refresh token before it checks the rest of the answer, because the issuer has replaced the old one by then. An interruption does not stop that step, which has a limit of 10 seconds. `Logout` revokes the sign-ins of both copies, and fails when the Keychain cannot be used but still holds an item. A Keychain value that is not valid JSON counts as unavailable, so uio reads the file instead. `uio logout chatgpt` removes them. The `openai` provider always uses the API key. The two providers never fall back to each other.
 
 The implementation follows the documented open-source Sign in with ChatGPT flow. The first sign-in registers uio as its own agent with `client_id=dynamic_agent_client` and `agent_name_hint=uio`. So OpenAI sees uio and not the Codex CLI. Later sign-ins and refreshes use the client ID that OpenAI issued.
 
@@ -314,7 +314,7 @@ Fetches have these limits:
 | Item | Limit |
 |---|---|
 | Timeout | 15 seconds, cancellable |
-| Redirects and cookies | none |
+| Redirects and cookies | no cookies; only a permanent redirect (301 or 308) on the same server |
 | Anthropic pagination | 16 pages |
 | Download size | 8 MiB in total |
 | Model identities | 10000, each at most 512 bytes |
@@ -452,7 +452,7 @@ A run with a token limit, including every child, sends no further request after 
 
 ### Request journal
 
-Each admitted prompt request records its transport attempts before it is sent. A failed attempt keeps its reported input and output counters when they are complete. Otherwise they stay unknown.
+Each admitted prompt request records its transport attempts before it is sent. A failed attempt keeps its reported input and output counters when they are complete, also when the answer stopped at the output limit (`LimitError.Usage`). Otherwise they stay unknown.
 
 The request journal sums the attempts of each request. So a retry is counted once, and the final response is not counted twice. Events carry no usage. Every total reads the journal ([storage](storage.md#shared-snapshots-summary-content-and-request-accounting)). Recovery preserves ambiguous billing.
 
@@ -463,7 +463,7 @@ The summary request of a compaction is a request of the run with intent `compact
 - Streaming Chat requires a supported terminal finish and `[DONE]`. An EOF alone does not certify completion.
 - uio validates completed tool declarations, IDs and JSON arguments before execution. Matching tool results replay in order.
 - Unknown extras are not reflected. Reasoning replay is selected only through supported explicit fields.
-- Redirects are refused on generation and listing.
+- Generation refuses every redirect. A listing follows only a permanent redirect (301 or 308) on the same server.
 - A missing required credential fails without a request. An empty credential setting sends no Authorization header.
 - URL userinfo, query and fragments are rejected. Local HTTP, roots with a trailing slash, IPv6 literals and proxy prefixes are supported.
 

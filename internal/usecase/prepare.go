@@ -34,6 +34,8 @@ type preparedRun struct {
 	schema []byte
 	// autoModelNote is printed once on stderr when uio picked a default provider from available credentials because no model was explicitly configured.
 	autoModelNote string
+	// keys holds the credentials that the run's providers resolved. Copies of the prepared run share it, so the Bash tool also knows those of a compaction request.
+	keys *resolvedKeys
 }
 
 // prepareRun resolves the model, limits and delegation policy of the next run on the leased run. A subagent inherits its root's limits and may not delegate further.
@@ -123,7 +125,7 @@ func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overri
 	admission.OmitImages = capability.ImageInput != "supported"
 	admission.OmitDocuments = capability.PDFInput != "supported"
 	admission.ReplayFingerprint = catalog.ReplayFingerprint(model, capability)
-	return preparedRun{catalog: catalog, admission: admission, plan: plan, effort: effort, endpoint: endpoint, autoModelNote: autoModelNote}, nil
+	return preparedRun{catalog: catalog, admission: admission, plan: plan, effort: effort, endpoint: endpoint, autoModelNote: autoModelNote, keys: &resolvedKeys{}}, nil
 }
 
 // resolveOIUDefaultModel picks the first model served by oiu when oiu is auto-selected from discovery. It reuses a fresh cached listing when available and otherwise queries oiu's /v1/models endpoint and caches the result so deployed limits apply on the first prompt.

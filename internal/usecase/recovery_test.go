@@ -139,9 +139,11 @@ func TestAgentContextFindsSubagentAndRejectsDeadRoot(t *testing.T) {
 	runs := fakeRuns{
 		runs:   map[int]store.OwnedRun{50: {ID: "child", Role: core.RoleSubagent, Start: 2}},
 		scopes: map[string][2]string{"child": {"child-conversation", "parent-conversation"}},
+		// The primary's own supervisor and another running call of the subagent are not the call that this process belongs to.
+		tools: []store.ToolOwner{{Run: "root", Call: "delegate", PID: 10, Start: 1}, {Run: "child", Call: "other", PID: 60, Start: 6}, {Run: "child", Call: "own", PID: 50, Start: 2}},
 	}
 	parent, err := AgentContext(ctx, runs, tree(), 100, "")
-	if err != nil || parent == nil || parent.Role != core.RoleSubagent || parent.Conversation != "child-conversation" || parent.Scope != "parent-conversation" {
+	if err != nil || parent == nil || parent.Role != core.RoleSubagent || parent.Conversation != "child-conversation" || parent.Scope != "parent-conversation" || parent.Call != "own" {
 		t.Fatal(parent, err)
 	}
 	runs = fakeRuns{tools: []store.ToolOwner{{Conversation: "c", Run: "gone", Call: "call", PID: 50, Start: 2}}}

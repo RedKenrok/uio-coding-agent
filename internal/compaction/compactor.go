@@ -23,8 +23,8 @@ const (
 	startShare = 50
 	// keptSteps is how many of the latest steps the start repeats verbatim, so the model continues from its own recent calls and results rather than from their summary.
 	keptSteps = 2
-	// maximumDocumentBytes bounds the rendered summary, which every later request repeats.
-	maximumDocumentBytes = 64 << 10
+	// MaximumDocumentBytes bounds the rendered summary, which every later request repeats.
+	MaximumDocumentBytes = 64 << 10
 )
 
 // compactionHeader opens the summary in a compacted start. It says what the text is and which part carries the user's authority, because the summary itself is model-written and may repeat instructions it found in tool output. Earlier user messages are not repeated: the summary is expected to carry whatever of them still applies, so only the latest message is quoted.
@@ -34,6 +34,14 @@ var compactionHeader = "---\n" + strings.TrimSpace(compactionHeaderText) + "\n\n
 //
 //go:embed compaction-header.txt
 var compactionHeaderText string
+
+// requestedHeader takes the place of compactionHeader when the agent wrote the summary itself, so it recognizes the text as its own.
+var requestedHeader = "---\n" + strings.TrimSpace(requestedHeaderText) + "\n\n"
+
+// requestedHeaderText is the wording of requestedHeader; see compactionHeaderText.
+//
+//go:embed requested-header.txt
+var requestedHeaderText string
 
 // encryptedObjective is the objective a marker with an encrypted compaction stores, for the summary index of a later compaction, which lists the marker by its objective.
 const encryptedObjective = "The provider's encrypted compaction of the conversation before this point."
@@ -61,6 +69,8 @@ type Compactor struct {
 	through int64
 	// cut is the first event of the steps a too large history keeps verbatim, or zero.
 	cut int64
+	// requested is set while the summary is one the agent wrote itself.
+	requested bool
 	// focus is an optional user note added to manual summary requests via "uio compact FOCUS".
 	focus string
 }
@@ -106,12 +116,7 @@ func (compactor *Compactor) Request(ctx context.Context, run core.Run, segments 
 	if err != nil {
 		return core.SummaryRequest{}, err
 	}
-	compactor.history, compactor.prompt, compactor.cut = history, nil, 0
-	for _, segment := range segments {
-		if segment.Role == core.SegmentSystem || segment.Role == core.SegmentTools {
-			compactor.prompt = append(compactor.prompt, segment)
-		}
-	}
+	compactor.history, compactor.prompt, compactor.cut, compactor.requested = history, frozenPrompt(segments), 0, false
 	var size int64
 	for _, segment := range segments {
 		size += int64(len(segment.JSON))
@@ -159,6 +164,44 @@ func (compactor *Compactor) Request(ctx context.Context, run core.Run, segments 
 		}
 	}
 	return core.SummaryRequest{}, oversizedRequestError(history.Users, compactor.density)
+}
+
+// frozenPrompt returns the system and tool segments of a request, which a compacted epoch keeps.
+func frozenPrompt(segments []core.Segment) []core.Segment {
+	var prompt []core.Segment
+	for _, segment := range segments {
+		if segment.Role == core.SegmentSystem || segment.Role == core.SegmentTools {
+			prompt = append(prompt, segment)
+		}
+	}
+	return prompt
+}
+
+// Requested starts the compacted epoch from the summary in request, which the agent wrote itself. The history is cut before the turn that asked, like a history too large for a summary request, so that turn and everything after it stay whole: the summary cannot cover results the agent had not seen. The text needs no validation beyond its size, because it is the agent's own note and not a document of uio's shape; the marker stores it as the objective, as for a readable provider compaction.
+func (compactor *Compactor) Requested(ctx context.Context, run core.Run, segments []core.Segment, request core.CompactionRequest, done core.Compaction) (core.Run, core.Compaction, error) {
+	history, err := compactor.store.CompactionHistory(ctx, run, true)
+	if err != nil {
+		return run, done, err
+	}
+	if !cutPoints(history.Events)[request.Turn] {
+		// Another compaction already summarized the turn that asked, or nothing came before it.
+		return run, done, &core.LimitError{Kind: core.LimitContext, Message: "there is no history left before the step that asked"}
+	}
+	compactor.history, compactor.prompt, compactor.covered = history, frozenPrompt(segments), nil
+	compactor.cut, compactor.through, compactor.requested = request.Turn, request.Turn-1, true
+	start, err := compactor.start(request.Summary+"\n", nil)
+	if err != nil {
+		return run, done, err
+	}
+	// Both sides are estimated from bytes, because a provider's reported input would not compare with the estimate of the new start.
+	if start.estimate >= compactor.density.Request+core.SegmentTokens(segments, compactor.density) {
+		return run, done, &core.LimitError{Kind: core.LimitContext, Message: "the summary and the steps it keeps would not be smaller than the current history"}
+	}
+	document, err := textutil.EncodeJSON(map[string]string{"objective": request.Summary})
+	if err != nil {
+		return run, done, err
+	}
+	return compactor.save(ctx, run, core.Turn{}, done, start, document)
 }
 
 // instructions renders the summary instructions for the covered events as the user message appended to the history.
@@ -214,6 +257,11 @@ func (compactor *Compactor) Commit(ctx context.Context, run core.Run, turn core.
 	if err != nil {
 		return run, done, err
 	}
+	return compactor.save(ctx, run, turn, done, start, documentJSON)
+}
+
+// save hands the compacted start and its document to the store, which starts the compacted epoch, and completes the description of the compaction. turn is the one that wrote the summary, or empty when no request did.
+func (compactor *Compactor) save(ctx context.Context, run core.Run, turn core.Turn, done core.Compaction, start compactedStart, documentJSON json.RawMessage) (core.Run, core.Compaction, error) {
 	record := store.Compacted{
 		Text:             start.text,
 		SharedContext:    start.shared,
@@ -249,7 +297,7 @@ func (compactor *Compactor) summary(turn core.Turn) (string, json.RawMessage, er
 	}
 	if len(turn.Checkpoint) > 0 {
 		text := strings.TrimSpace(turn.Text)
-		if len(text) > maximumDocumentBytes {
+		if len(text) > MaximumDocumentBytes {
 			return "", nil, &core.InvalidSummaryError{Err: errors.New("the provider's summary exceeds 64 KiB")}
 		}
 		document, err := textutil.EncodeJSON(map[string]string{"objective": text})
@@ -264,7 +312,7 @@ func (compactor *Compactor) summary(turn core.Turn) (string, json.RawMessage, er
 		return "", nil, &core.InvalidSummaryError{Err: fmt.Errorf("references omit the latest user message, event %d", required+1)}
 	}
 	rendered := summaryDocument.Render()
-	if len(rendered) > maximumDocumentBytes {
+	if len(rendered) > MaximumDocumentBytes {
 		return "", nil, &core.InvalidSummaryError{Err: errors.New("the summary exceeds 64 KiB")}
 	}
 	document, err := textutil.EncodeJSON(summaryDocument)
@@ -344,6 +392,10 @@ func (compactor *Compactor) start(rendered string, checkpoint json.RawMessage) (
 	for compactor.cut == 0 && len(tail) > 0 && compactor.tokens(tail) > compactor.window*tailShare/100 {
 		tail = tail[1:]
 	}
+	header := compactionHeader
+	if compactor.requested {
+		header = requestedHeader
+	}
 	for {
 		closing := latestMessage(latestKey, latestText)
 		if len(tail) > 0 {
@@ -355,7 +407,7 @@ func (compactor *Compactor) start(rendered string, checkpoint json.RawMessage) (
 		}
 		fits := true
 		if rendered != "" {
-			result.text = shared + opening + compactionHeader + rendered + closing
+			result.text = shared + opening + header + rendered + closing
 			estimate, err := compactor.estimate(result.text, len(shared), startMedia, tail)
 			if err != nil {
 				return compactedStart{}, err

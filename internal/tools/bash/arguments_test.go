@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
+	"github.com/RedKenrok/uio-coding-agent/internal/netproxy"
 	"github.com/RedKenrok/uio-coding-agent/internal/tools/bash/bashcall"
 )
 
@@ -42,6 +43,19 @@ func TestCommandsRefusesMisshapedCalls(t *testing.T) {
 	}
 	commands, err := tool.Commands(core.Call{Name: "bash", Arguments: json.RawMessage(`{"commands":["pwd","ls"],"timeout_seconds":null,"verbatim":null}`)})
 	if err != nil || !slices.Equal(commands, []string{"pwd", "ls"}) {
+		t.Fatal(commands, err)
+	}
+}
+
+// TestCommandsRefusesPatchToolWhenOff protects that a call to apply_patch as a tool is refused like any undeclared tool when the run leaves apply_patch out, and runs otherwise.
+func TestCommandsRefusesPatchToolWhenOff(t *testing.T) {
+	call := core.Call{Name: "apply_patch", Arguments: json.RawMessage(`{"patch":"*** Begin Patch\n*** End Patch"}`)}
+	_, err := Tool{Enabled: true, EditFormat: "none"}.Commands(call)
+	var argumentError *core.ArgumentError
+	if !errors.As(err, &argumentError) || !strings.Contains(argumentError.Message, `Unknown tool "apply_patch"`) {
+		t.Fatal(err)
+	}
+	if commands, err := (Tool{Enabled: true, EditFormat: "apply_patch"}).Commands(call); err != nil || len(commands) != 1 {
 		t.Fatal(commands, err)
 	}
 }
@@ -184,6 +198,19 @@ func TestSandboxProblemRefusesEveryCall(t *testing.T) {
 	var argumentError *core.ArgumentError
 	if !errors.As(err, &argumentError) || !strings.Contains(argumentError.Message, "sandbox-exec is missing") || !strings.Contains(argumentError.Message, "Nothing ran.") {
 		t.Fatal(err)
+	}
+}
+
+// TestRefusalNote protects the advice about the proxy: a host can be allowed, a port cannot, and the note leaves open which command caused the refusal.
+func TestRefusalNote(t *testing.T) {
+	note := refusalNote([]netproxy.Refusal{{Host: "other.test"}, {Host: "allowed.test", Port: "8443", Reason: netproxy.PortClosed}})
+	for _, want := range []string{"does not allow other.test;", "sandbox.allowed_domains", "ports 80 and 443, so it refused allowed.test:8443", "Another command"} {
+		if !strings.Contains(note, want) {
+			t.Fatal(note)
+		}
+	}
+	if note = refusalNote([]netproxy.Refusal{{Host: "allowed.test", Port: "8443", Reason: netproxy.PortClosed}}); strings.Contains(note, "sandbox.allowed_domains") {
+		t.Fatal(note)
 	}
 }
 

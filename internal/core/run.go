@@ -274,6 +274,9 @@ func (loop Loop) Run(ctx context.Context, run Run) (ending Ending, err error) {
 		if err = loop.deliverLate(ctx, state, false); err != nil {
 			return ending, err
 		}
+		if err = loop.requested(ctx, state); err != nil {
+			return ending, err
+		}
 		turn, retry, stepErr := loop.request(ctx, state)
 		if stepErr != nil {
 			return ending, stepErr

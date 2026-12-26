@@ -12,7 +12,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 )
 
-// Advice for an agent never names a command it cannot run: a refused command costs the agent a step and teaches it nothing. Errors read by an agent come from a subagent run, because subagents cannot run uio at all, so the remedies speak to the primary agent.
+// Advice for an agent never names a command it cannot run: a refused command costs the agent a step and teaches it nothing. Errors read by an agent come from a subagent run, because subagents cannot send prompts, so the remedies speak to the primary agent.
 const (
 	AgentRestart     = "this subagent cannot continue; start a new subagent with another --name"
 	AgentContextFull = "start a new subagent with another --name and give it what this one found"

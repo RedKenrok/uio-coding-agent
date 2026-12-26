@@ -79,6 +79,37 @@ func TestInspectRefusesWhatIsNotOneImage(t *testing.T) {
 	}
 }
 
+// TestInspectAttachment protects files as phones and other programs write them: a JPEG with a second picture after it gives the first one, and a PDF may end with white space and NUL bytes. Other bytes after a file stay an error.
+func TestInspectAttachment(t *testing.T) {
+	files := encoded(t)
+	picture, document := files["image/jpeg"], plainPDF(2, "")
+	for name, testCase := range map[string]struct {
+		data  []byte
+		bytes int
+		extra int
+	}{
+		"one picture":          {picture, len(picture), 0},
+		"two pictures":         {append(bytes.Clone(picture), picture...), len(picture), len(picture)},
+		"picture and NUL":      {append(bytes.Clone(picture), 0, 0), len(picture), 0},
+		"document and newline": {append(bytes.Clone(document), "\n \r\n\x00"...), len(document), 0},
+	} {
+		item, extra, err := InspectAttachment(testCase.data)
+		if err != nil || item.Bytes != testCase.bytes || len(item.Data) != testCase.bytes || extra != testCase.extra {
+			t.Errorf("%s: %d bytes, %d extra, %v", name, item.Bytes, extra, err)
+		}
+	}
+	for name, data := range map[string][]byte{
+		"document and text": append(bytes.Clone(document), "text"...),
+		"two PNG":           append(bytes.Clone(files["image/png"]), files["image/png"]...),
+		"PNG and newline":   append(bytes.Clone(files["image/png"]), '\n'),
+		"cut picture":       picture[:len(picture)-2],
+	} {
+		if _, _, err := InspectAttachment(data); !errors.Is(err, ErrNotWhole) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // TestFind protects finding whole images among text, in any mix of formats, with their offsets, while a signature in text and a cut image stay ordinary bytes.
 func TestFind(t *testing.T) {
 	files := encoded(t)

@@ -442,6 +442,8 @@ func TestPassEnvToolchainFoldersAndFilteredPath(t *testing.T) {
 	t.Setenv("VIRTUAL_ENV", "/venv/demo")
 	t.Setenv("MY_APP_MODE", "testing")
 	t.Setenv("MY_APP_SECRET", "top-secret-value")
+	t.Setenv("MY_APP_PAT", "personal-access-value")
+	t.Setenv("MY_APP_LIBRARY_PATH", "/demo/library")
 	t.Setenv("MY_EXACT_TOKEN", "user-exact-ok")
 	t.Setenv("OPENAI_API_KEY", "sk-provider-never-pass")
 
@@ -458,12 +460,12 @@ func TestPassEnvToolchainFoldersAndFilteredPath(t *testing.T) {
 	if !ok {
 		t.Fatalf("env failed: %q", envOut)
 	}
-	for _, want := range []string{"VIRTUAL_ENV=/venv/demo", "MY_APP_MODE=testing", "MY_EXACT_TOKEN=user-exact-ok"} {
+	for _, want := range []string{"VIRTUAL_ENV=/venv/demo", "MY_APP_MODE=testing", "MY_APP_LIBRARY_PATH=/demo/library", "MY_EXACT_TOKEN=user-exact-ok"} {
 		if !strings.Contains(envOut, want) {
 			t.Fatalf("expected %q in env:\n%s", want, envOut)
 		}
 	}
-	for _, forbidden := range []string{"MY_APP_SECRET", "sk-provider-never-pass", unreadableBin} {
+	for _, forbidden := range []string{"MY_APP_SECRET", "MY_APP_PAT", "sk-provider-never-pass", unreadableBin} {
 		if strings.Contains(envOut, forbidden) {
 			t.Fatalf("forbidden %q appeared in env:\n%s", forbidden, envOut)
 		}

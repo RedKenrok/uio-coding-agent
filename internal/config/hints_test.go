@@ -20,13 +20,14 @@ func TestHintsMergeBuiltinUserAndProject(t *testing.T) {
 	directory := t.TempDir()
 	user := filepath.Join(directory, "user.toml")
 	project := filepath.Join(directory, "project.toml")
-	builtin := "bash:required cat:core head:core tail:core find:core grep:core patch:core sed:core awk:core uio:provided apply_patch:provided rg:optional fd:optional sd:optional ast-grep:optional jq:optional pgrep:optional"
+	builtin := "bash:required cat:core head:core tail:core find:core grep:core patch:core sed:core awk:core uio:provided rg:optional fd:optional sd:optional ast-grep:optional jq:optional pgrep:optional"
 	for _, test := range []struct {
 		name, user, project, want string
 	}{
 		{"defaults", "", "", builtin},
 		{"user additions after built-in, duplicates dropped", "[tools]\nexecutable_hints = ['git', 'rg', 'gh']\n", "", builtin + " git:user gh:user"},
 		{"project list replaces user list", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = ['gh']\n", builtin + " gh:project"},
+		{"with apply_patch", "[tools]\napply_patch = true\n", "", strings.Replace(builtin, " uio:provided", " uio:provided apply_patch:provided", 1)},
 		{"empty project list adds nothing", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = []\n", builtin},
 	} {
 		writeConfig(t, user, test.user)
