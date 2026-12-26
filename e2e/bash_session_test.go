@@ -186,6 +186,74 @@ func TestSessionBelongsToTheModel(t *testing.T) {
 	}
 }
 
+// TestSessionAcrossCompaction protects a session during a compaction, with the shell sandbox on and off: the state stays, and the compacted history names its directory, variables and functions but no value, although the summary says nothing about them. A compaction in the next prompt, which has no state, does not speak of it.
+func TestSessionAcrossCompaction(t *testing.T) {
+	for _, sandboxed := range []bool{true, false} {
+		t.Run(fmt.Sprintf("sandbox %t", sandboxed), func(t *testing.T) {
+			fixture := setup(t)
+			turns, asked := 0, false
+			var kept string
+			server := newChatServer(t, func(_ int, _, last string) chatReply {
+				turns++
+				switch {
+				case turns == 1:
+					return chatReply{calls: []chatCall{sessionCall("mkdir -p sub; cd sub; label=hidden-value; greet() { echo \"hello $1\"; }")}}
+				case turns <= 9:
+					return chatReply{text: "working " + strings.Repeat("filler ", 1500), commands: []string{"true"}}
+				case !asked:
+					asked = true
+					return chatReply{calls: []chatCall{sessionCall("greet \"$label in ${PWD##*/}\"")}}
+				}
+				if kept == "" {
+					kept = last
+				}
+				return chatReply{text: "done"}
+			})
+			server.configure(fixture, fmt.Sprintf(localModels, 30000)+fmt.Sprintf("[sandbox]\nenabled = %t\n", sandboxed))
+			output, _ := fixture.runReal(0, "--trust", "--json", "task")
+			if strings.Contains(server.snapshot()[1], "the shell sandbox is on, but") {
+				t.Skip("the shell sandbox does not work here")
+			}
+			if len(decodeEnvelope(t, output).Compactions) == 0 {
+				t.Fatal("no compaction", output)
+			}
+			if !strings.Contains(kept, "\nhello hidden-value in sub\n") {
+				t.Fatal("the state did not survive the compaction:", kept)
+			}
+			// starts are the texts of the compacted starts in the store, in order.
+			starts := func() []string {
+				rows, err := fixture.database().Query(`SELECT payload_json FROM events WHERE kind='context_compacted' ORDER BY id`)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = rows.Close() }()
+				var texts []string
+				for rows.Next() {
+					var text string
+					if err = rows.Scan(&text); err != nil {
+						t.Fatal(err)
+					}
+					texts = append(texts, text)
+				}
+				if err = rows.Err(); err != nil {
+					t.Fatal(err)
+				}
+				return texts
+			}
+			before := starts()
+			if first := before[0]; !strings.Contains(first, "The state of bash_session is still there until this run ends. Directory: ") || !strings.Contains(first, "/sub. Variables: label. Functions: greet.") || strings.Contains(first, "hidden-value") {
+				t.Fatal("the compacted start does not describe the session:", first)
+			}
+			turns = 1
+			fixture.runReal(0, "--trust", "--json", "next")
+			after := starts()
+			if len(after) == len(before) || strings.Contains(after[len(after)-1], "The state of bash_session") {
+				t.Fatal("a run without state describes one:", len(after), len(before))
+			}
+		})
+	}
+}
+
 // TestSessionTurnedOff protects tools.bash_session = false: the conversation declares bash alone, commands do not find bash_session, and a call to the tool runs nothing and says why.
 func TestSessionTurnedOff(t *testing.T) {
 	fixture := setup(t)

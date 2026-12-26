@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/bashsession"
 	"github.com/RedKenrok/uio-coding-agent/internal/compaction"
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
@@ -13,6 +14,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 	"github.com/RedKenrok/uio-coding-agent/internal/summary"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 	"github.com/RedKenrok/uio-coding-agent/internal/tools/bash"
 )
 
@@ -140,6 +142,22 @@ func automaticCompaction(dependencies Dependencies, loop *core.Loop, run core.Ru
 		}
 	}
 	return &compactionNotices{presentation: dependencies.Presentation, quiet: prepared.catalog.Quiet()}
+}
+
+// describeSession makes each compaction during the run repeat what the run's bash_session holds. The compaction removes the scripts that made the state from the history, but the state itself stays. Secrets are removed as from the output of a command, because a directory can have one in its name.
+func describeSession(loop *core.Loop, modelTool core.Tool) {
+	compactor, ok := loop.Compactor.(*compaction.Compactor)
+	tool, real := modelTool.(bash.Tool)
+	if !ok || !real || tool.Session == "" {
+		return
+	}
+	compactor.SetSession(func() string {
+		note := bashsession.Note(tool.Session)
+		if note == "" || tool.Secrets == nil {
+			return note
+		}
+		return textutil.RedactSecrets(note, tool.Secrets())
+	})
 }
 
 // compactionNotices reports each compaction on stderr and keeps the list the run's result reports. It ignores every other event, so an explicit compaction, which shows no answer, uses it as the loop's whole observer.

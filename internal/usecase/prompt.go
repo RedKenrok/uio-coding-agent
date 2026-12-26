@@ -239,6 +239,7 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	}
 	loop.Provider = newProvider(dependencies, dependencies.Catalog, run, currentTurn.prepared, plan.MaxOutput, readyNotice(dependencies.Presentation, request.Started, catalog.Settings), connectionNotice(dependencies.Presentation, catalog.Settings))
 	notices := automaticCompaction(dependencies, &loop, run, currentTurn.prepared)
+	describeSession(&loop, modelTool)
 	var observer core.Observer = answerObserver{Answer: answer, notices: notices, checks: checks}
 	var streamer *streamObserver
 	if dependencies.Stream != nil {

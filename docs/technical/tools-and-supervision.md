@@ -270,7 +270,14 @@ One fault remains: with newer versions of Bash, `exit` in a function also saves 
 
 **The folder.** `usecase.forModel` puts it in the private temporary folder of the run, or in `<data>/session/<run ID>` with the sandbox off. Commands get it as `UIO_SESSION`.
 
-**Why only the model gets it.** The state is a script that a sandboxed command can change. A user's `after_edit` hook runs outside the sandbox, so with the session it would run that code with all permissions of the user. So checks, hooks and subagents do not get the variable, and `Tool.environment` drops an inherited one. uio itself never runs or prints the state.
+**Why only the model gets it.** The state is a script that a sandboxed command can change. A user's `after_edit` hook runs outside the sandbox, so with the session it would run that code with all permissions of the user. So checks, hooks and subagents do not get the variable, and `Tool.environment` drops an inherited one. uio itself never runs the state.
+
+**After a compaction.** A compaction during the run takes the scripts out of the history, but the state stays. So `usecase.describeSession` gives the compactor `bashsession.Note`: one line with the directory and the names of the variables and functions, without values. It is in [every form of the compacted start](compaction.md), because a summary can leave the names out and nobody can read an encrypted checkpoint. uio reads the state file outside the sandbox, so `Note` does not trust it:
+- It follows no link out of the folder above the session, does not wait for a FIFO, and reads at most 4 MiB.
+- It repeats only names without spaces, of at most 64 bytes, and at most 40 variables and 40 functions. It counts the others. It leaves out a directory with control characters.
+- Secrets are removed as from the output of a command.
+
+A state that cannot be read gives no line.
 
 **The declaration.** `prompt.ToolSchema` adds the tool behind `bash` when `tools.bash_session` is `true`. The bytes of `bash` are the same in both cases, and `prompt.CheckTools` accepts both. So a conversation with either declaration runs tools. No other text names the tool or the command.
 

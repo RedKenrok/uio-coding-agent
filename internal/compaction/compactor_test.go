@@ -134,6 +134,37 @@ func TestCheckpointStartLeavesOutTheSummary(t *testing.T) {
 	}
 }
 
+// TestCompactedStartDescribesTheSession protects the state that the run's commands keep: every form of the start repeats it before the latest user message and counts it in its size, and a session without state adds nothing.
+func TestCompactedStartDescribesTheSession(t *testing.T) {
+	compactor := testCompactor(t, 100000, "latest task", 100)
+	checkpoint := json.RawMessage(`[{"type":"compaction"}]`)
+	plain, err := compactor.start(testDocument.Render(), checkpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	note := ""
+	compactor.SetSession(func() string { return note })
+	if empty, err := compactor.start(testDocument.Render(), checkpoint); err != nil || empty.text != plain.text || empty.checkpointText != plain.checkpointText {
+		t.Fatal(err, empty.text)
+	}
+	note = "The session holds: files.\n"
+	for _, requested := range []bool{false, true} {
+		compactor.requested = requested
+		start, err := compactor.start(testDocument.Render(), checkpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, text := range map[string]string{"summary": start.text, "checkpoint": start.checkpointText} {
+			if !strings.Contains(text, "\n---\nThe session holds: files.\n\n---\nLatest user message") {
+				t.Fatalf("the %s start does not describe the session: %s", name, text)
+			}
+		}
+		if start.estimate <= plain.estimate || start.checkpointEstimate <= plain.checkpointEstimate {
+			t.Fatal("the estimate leaves out the session", start.estimate, plain.estimate)
+		}
+	}
+}
+
 // TestReadableCheckpointIsTheSummary protects the summary of a provider's compaction: readable text is used as it came, without uio's JSON validation, and stored as the objective a later summary index shows; an encrypted one renders no summary.
 func TestReadableCheckpointIsTheSummary(t *testing.T) {
 	compactor := testCompactor(t, 100000, "latest task")

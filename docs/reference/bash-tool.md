@@ -297,6 +297,7 @@ A call of the command that runs no script has exit code 2 and says why.
 - **Not kept:** shell options such as `set -e` and `extglob`, traps, aliases, open files and background jobs. A variable of the environment that a script unsets is back in the next script.
 - **One at a time.** A script that starts another one, for example in the background, cannot share the session with it. The second one is refused and runs nothing.
 - **Lifetime.** The state goes when the run ends. The first script of a run prints `bash_session: started with an empty state`.
+- **Compaction.** A [compaction](../compaction.md) during the run keeps the state. The new start of the history names the directory, the variables and the functions, without values.
 - **Not saved.** The state stays as it was before the script when a signal or a timeout stops the script, when the script sets its own `EXIT` trap or uses `exec`, and when the state is over 1 MiB. `bash_session` says so, after a timeout at the next call.
 - **Not readable.** When Bash cannot read the saved state to its end, the script does not run and the state stays. `bash_session --reset` starts again.
 - **Errors.** A script that fails or calls `exit` saves its state. Bash reads a script step by step, so a script with a syntax error keeps what ran before that line.

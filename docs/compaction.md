@@ -17,6 +17,7 @@ context 67% of 66k; compacted (summary 1.1k tokens, kept the last 2 steps)
 - **Your latest message verbatim**, with its text attachments, images and PDFs. Earlier messages' images and PDFs drop out.
 - **The last two steps verbatim**, with their tool calls and results.
 - **A summary of earlier history** recording task, rules, denials, completed work and open items, plus the shared **project context** so prompt caching still applies.
+- **The state of [`bash_session`](reference/bash-tool.md#bash_session)**, when the run has one. uio tells the model the working directory and the names of the variables and functions, without their values.
 
 A summary is written by the model and can lose fine detail from old tool output. Restate critical constraints in your latest prompt, or ask for a handoff note and start fresh with `uio clear`.
 
