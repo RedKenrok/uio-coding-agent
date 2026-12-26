@@ -195,6 +195,10 @@ A cut tool output keeps a quarter of its budget from the start and three quarter
 
 `tools.output_tokens` (default 8192) limits a tool output in tokens, so a cut excerpt costs about the same whatever its layout. OpenAI models count exactly with the embedded `o200k_base` vocabulary. It adds 7 MB to the binary and takes 6 to 19 ms to build on first use, so output shorter in bytes than the limit is never encoded. Other models use an estimate from character classes, fitted on the Claude counts of the `tools/tokencount` corpus. It is within 18% on that corpus and within 31% on a fixture left out of the fit. No fixed ratio to `o200k_base` fits Claude: the ratio ranges from 1.09 to 2.01. The last 16 KiB of a build or test log is 8,000 to 8,900 Claude tokens, so 8192 tokens keeps what the byte limit kept. On the multi-tool workload this adds about 2% request bytes and 3 to 5 ms. Measure the estimate again with the `internal/tokens` tests, and the workload with `bench --operation task`.
 
+### Whole output files
+
+uio writes the [whole output](../tools-and-supervision.md#whole-output) of a command to a file when the model does not see all of it. A command with small output creates no file. Such a run takes about 88 ms with and without the feature, because the folder of the run costs less than the variation between samples. With just under 16 MiB of output, the fastest of six rounds took 541 ms with the file and 533 ms without it. Other work on the machine made single rounds up to 300 ms slower, so the cost of about 10 ms is a rough value. Measure again with the `tools` and `tool-flood` operations of `bench`, in alternating rounds of a binary from before the feature and one with it. The effect on solved tasks and their cost is [not measured yet](../../plans/whole-command-output.md).
+
 ### Bash output transforms
 
 [Bash output minification](../tools-and-supervision.md#tools) keeps a transform only when it saves measured tokens. The corpus in `tools/tokencount/testdata/corpus` holds real command outputs. `go run ./tools/tokencount` counts every transform on it with `o200k_base` and with cached Claude counts. The decisions that hold:

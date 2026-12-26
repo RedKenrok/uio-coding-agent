@@ -48,6 +48,8 @@ type TaskResult struct {
 	UnexpectedFiles     []string `json:"unexpected_files"`
 	RereadsBeforeEdit   int      `json:"rereads_before_edit"`
 	GutterPatchFailures int      `json:"gutter_patch_failures"`
+	// RepeatedAfterCut counts commands that ran again with the same text after their output was cut, without an edit in between.
+	RepeatedAfterCut int `json:"repeated_after_cut"`
 }
 
 // SuiteReport holds every task result for one build and model pair.
@@ -213,9 +215,10 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 	}
 
 	if conversationID != "" {
-		rereads, gutterFailures := inspectHistoryMetrics(ctx, config.Binary, repository, environment, conversationID)
-		result.RereadsBeforeEdit = rereads
-		result.GutterPatchFailures = gutterFailures
+		metrics := inspectHistoryMetrics(ctx, config.Binary, repository, environment, conversationID)
+		result.RereadsBeforeEdit = metrics.rereadsBeforeEdit
+		result.GutterPatchFailures = metrics.gutterFailures
+		result.RepeatedAfterCut = metrics.repeatedAfterCut
 	}
 
 	afterFiles, err := snapshotWorkspaceFiles(repository)
@@ -429,8 +432,18 @@ func diffWorkspaceFiles(baseline, after map[string]string, allowedFiles []string
 	return changed, unexpected
 }
 
-// inspectHistoryMetrics runs "uio history --events -c ID --json" and counts how often the model reread a file before an edit and how often an apply_patch command failed on a pasted line-number gutter.
-func inspectHistoryMetrics(ctx context.Context, binary, directory string, environment []string, conversationID string) (int, int) {
+// historyMetrics counts the habits of a model that cost extra requests.
+type historyMetrics struct {
+	// rereadsBeforeEdit counts how often the model read the same file again before it edited that file.
+	rereadsBeforeEdit int
+	// gutterFailures counts apply_patch commands that failed on a pasted line-number gutter.
+	gutterFailures int
+	// repeatedAfterCut counts commands that ran again with the same text after their output was cut. A command that runs again after an edit does not count, because its output can be new.
+	repeatedAfterCut int
+}
+
+// inspectHistoryMetrics runs "uio history --events -c ID --json" and counts the habits in it. A history that cannot be read counts nothing.
+func inspectHistoryMetrics(ctx context.Context, binary, directory string, environment []string, conversationID string) historyMetrics {
 	command := exec.CommandContext(ctx, binary, "history", "--events", "-c", conversationID, "--json")
 	command.Dir = directory
 	command.Env = environment
@@ -438,7 +451,7 @@ func inspectHistoryMetrics(ctx context.Context, binary, directory string, enviro
 	command.Stdout = &stdout
 	command.Stderr = io.Discard
 	if err := command.Run(); err != nil {
-		return 0, 0
+		return historyMetrics{}
 	}
 	return analyzeHistoryEvents(stdout.Bytes())
 }
@@ -449,20 +462,70 @@ var readCommandPattern = regexp.MustCompile(`(?:^|&&|\|\||;)\s*(?:cat|nl|head|ta
 // gutterLinePattern matches pasted cat -n or nl -ba line-number gutters inside a patch hunk (for example "   12\tcode" or "  12  code").
 var gutterLinePattern = regexp.MustCompile(`(?m)^[ +-]?\s*\d+(?:\t|\s{2,})\S`)
 
-// analyzeHistoryEvents parses the JSON output of "uio history --events --json" to count rereads of the same file before an edit and apply_patch failures that contain a pasted line-number gutter.
-func analyzeHistoryEvents(eventsJSON []byte) (int, int) {
+// cutPattern matches the marker that replaces the middle of a cut output.
+var cutPattern = regexp.MustCompile(`(?m)^\[\S+ \S+ omitted, about \d+ tokens`)
+
+// deliveredResult is the part of a tool_result payload, or of one call in a late_results notice, that the metrics need.
+type deliveredResult struct {
+	CallID string `json:"call_id"`
+	Result struct {
+		ExitCode    int    `json:"exit_code"`
+		Output      string `json:"output"`
+		ModelOutput string `json:"model_output"`
+	} `json:"result"`
+	Commands []struct {
+		Index   int    `json:"index"`
+		Label   string `json:"label"`
+		Running bool   `json:"running"`
+	} `json:"commands"`
+}
+
+// cutCommands returns the positions, in the call, of the delivered commands whose output was cut. The excerpts stand one after another in the order of Commands, each below its label.
+func (delivered deliveredResult) cutCommands() []int {
+	var positions []int
+	rest := delivered.Result.ModelOutput
+	for index, command := range delivered.Commands {
+		if command.Running {
+			break
+		}
+		_, excerpt, found := strings.Cut(rest, "$ "+command.Label+" (")
+		if !found {
+			break
+		}
+		rest = excerpt
+		if next := index + 1; next < len(delivered.Commands) && !delivered.Commands[next].Running {
+			excerpt, _, _ = strings.Cut(excerpt, "\n$ "+delivered.Commands[next].Label+" (")
+		}
+		if cutPattern.MatchString(excerpt) {
+			positions = append(positions, command.Index)
+		}
+	}
+	return positions
+}
+
+// analyzeHistoryEvents parses the JSON output of "uio history --events --json" and counts the habits in it.
+func analyzeHistoryEvents(eventsJSON []byte) historyMetrics {
 	var parsed struct {
 		Events []struct {
 			Kind    string          `json:"kind"`
 			Payload json.RawMessage `json:"payload"`
 		} `json:"events"`
 	}
+	metrics := historyMetrics{}
 	if err := json.Unmarshal(eventsJSON, &parsed); err != nil {
-		return 0, 0
+		return metrics
 	}
 	readCountByFile := map[string]int{}
-	rereadsBeforeEdit := 0
-	gutterFailures := 0
+	commandsByCall := map[string][]string{}
+	cutTexts := map[string]bool{}
+	recordCuts := func(delivered deliveredResult) {
+		commands := commandsByCall[delivered.CallID]
+		for _, position := range delivered.cutCommands() {
+			if position < len(commands) {
+				cutTexts[strings.TrimSpace(commands[position])] = true
+			}
+		}
+	}
 	pendingPatchWithGutter := map[string]bool{}
 	for _, event := range parsed.Events {
 		switch event.Kind {
@@ -483,12 +546,17 @@ func analyzeHistoryEvents(eventsJSON []byte) (int, int) {
 				if err := json.Unmarshal([]byte(call.Arguments), &arguments); err != nil {
 					continue
 				}
+				commandsByCall[call.ID] = arguments.Commands
 				for _, commandText := range arguments.Commands {
 					trimmed := strings.TrimSpace(commandText)
+					if cutTexts[trimmed] {
+						metrics.repeatedAfterCut++
+					}
 					if isEditCommand(trimmed) {
+						clear(cutTexts)
 						for filePath, reads := range readCountByFile {
 							if reads > 1 && strings.Contains(trimmed, filePath) {
-								rereadsBeforeEdit += reads - 1
+								metrics.rereadsBeforeEdit += reads - 1
 								readCountByFile[filePath] = 1
 							}
 						}
@@ -504,24 +572,30 @@ func analyzeHistoryEvents(eventsJSON []byte) (int, int) {
 				}
 			}
 		case "tool_result":
-			var result struct {
-				CallID string `json:"call_id"`
-				Result struct {
-					ExitCode int    `json:"exit_code"`
-					Output   string `json:"output"`
-				} `json:"result"`
-			}
+			var result deliveredResult
 			if err := json.Unmarshal(event.Payload, &result); err != nil {
 				continue
 			}
+			recordCuts(result)
 			if result.Result.ExitCode != 0 && pendingPatchWithGutter[result.CallID] {
 				if strings.Contains(result.Result.Output, "no match") || strings.Contains(result.Result.Output, "could not find") || strings.Contains(result.Result.Output, "did not match") || strings.Contains(result.Result.Output, "failed") {
-					gutterFailures++
+					metrics.gutterFailures++
 				}
+			}
+		case "notice":
+			// Commands that outlived the wait of their call are delivered in a notice.
+			var late struct {
+				Calls []deliveredResult `json:"calls"`
+			}
+			if err := json.Unmarshal(event.Payload, &late); err != nil {
+				continue
+			}
+			for _, result := range late.Calls {
+				recordCuts(result)
 			}
 		}
 	}
-	return rereadsBeforeEdit, gutterFailures
+	return metrics
 }
 
 // isEditCommand reports whether a Bash command appears to modify files (apply_patch, patch, sed -i, or output redirection).
@@ -601,7 +675,7 @@ func FormatReport(report SuiteReport) string {
 		rate = 100.0 * float64(report.Passed) / float64(report.Total)
 	}
 	fmt.Fprintf(&builder, "Build: %s  Model: %s  Pass rate: %d/%d (%.1f%%)\n", report.Build, report.Model, report.Passed, report.Total, rate)
-	builder.WriteString("Task                       Result  Steps  Billed  Cost      Time    Outside  Rereads  GutterFail\n")
+	builder.WriteString("Task                       Result  Steps  Billed  Cost      Time    Outside  Rereads  GutterFail  Repeats\n")
 	for _, taskResult := range report.Results {
 		verdict := "FAIL"
 		if taskResult.Passed {
@@ -615,10 +689,10 @@ func FormatReport(report SuiteReport) string {
 		if taskResult.CostUSD != nil {
 			cost = fmt.Sprintf("$%.4f", *taskResult.CostUSD)
 		}
-		fmt.Fprintf(&builder, "%-26s %-6s  %-5d  %-6s  %-8s  %-6s  %-7d  %-7d  %d\n",
+		fmt.Fprintf(&builder, "%-26s %-6s  %-5d  %-6s  %-8s  %-6s  %-7d  %-7d  %-10d  %d\n",
 			taskResult.TaskID, verdict, taskResult.Steps, billed, cost,
 			fmt.Sprintf("%.1fs", float64(taskResult.ElapsedMS)/1000.0),
-			len(taskResult.UnexpectedFiles), taskResult.RereadsBeforeEdit, taskResult.GutterPatchFailures)
+			len(taskResult.UnexpectedFiles), taskResult.RereadsBeforeEdit, taskResult.GutterPatchFailures, taskResult.RepeatedAfterCut)
 	}
 	return builder.String()
 }

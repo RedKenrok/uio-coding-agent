@@ -2,18 +2,21 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
 
-// TestBuiltinTasksAreReproducible verifies all ten tasks exist, produce deterministic Git commit hashes across separate workspaces, and start in a failing state before the agent runs.
+// TestBuiltinTasksAreReproducible verifies all twelve tasks exist, produce deterministic Git commit hashes across separate workspaces, and start in a failing state before the agent runs.
 func TestBuiltinTasksAreReproducible(t *testing.T) {
 	tasks := BuiltinTasks()
-	if len(tasks) != 10 {
-		t.Fatalf("expected 10 built-in tasks, got %d", len(tasks))
+	if len(tasks) != 12 {
+		t.Fatalf("expected 12 built-in tasks, got %d", len(tasks))
 	}
 	seenIDs := map[string]bool{}
 	firstRoot := t.TempDir()
@@ -65,9 +68,8 @@ func TestRunnerWithRealBinaryAndComparison(t *testing.T) {
 			{"kind":"tool_result","payload":{"call_id":"c3","result":{"exit_code":1,"output":"apply_patch: no match found in formatter.sh"}}}
 		]
 	}`
-	rereads, gutterFailures := analyzeHistoryEvents([]byte(sampleEvents))
-	if rereads != 1 || gutterFailures != 1 {
-		t.Fatalf("expected 1 reread and 1 gutter failure, got rereads=%d gutterFailures=%d", rereads, gutterFailures)
+	if metrics := analyzeHistoryEvents([]byte(sampleEvents)); metrics != (historyMetrics{rereadsBeforeEdit: 1, gutterFailures: 1}) {
+		t.Fatalf("expected 1 reread and 1 gutter failure, got %+v", metrics)
 	}
 
 	// Verify two-build comparison formatting reports pass rates per model and changed tasks.
@@ -131,6 +133,80 @@ func TestRunnerWithRealBinaryAndComparison(t *testing.T) {
 	}
 	if realReport.Passed != 1 || realReport.Results[0].Steps != 1 {
 		t.Fatalf("expected real uio-test fake/echo pipe task to pass in 1 step: %+v", realReport.Results[0])
+	}
+}
+
+// TestRepeatedAfterCut protects the count of commands that ran again because their output was cut: only a command whose own output was cut counts, also when its result arrived late, and an edit in between makes the new run a reasonable one.
+func TestRepeatedAfterCut(t *testing.T) {
+	const marker = "[212 KiB omitted, about 60000 tokens]"
+	turn := func(id string, commands ...string) string {
+		arguments, err := json.Marshal(map[string]any{"commands": commands})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf(`{"kind":"assistant_turn","payload":{"calls":[{"id":%q,"arguments":%q}]}}`, id, arguments)
+	}
+	first := fmt.Sprintf(`{"call_id":"one","result":{"model_output":%q},"commands":[{"index":1,"label":"[2/3] ls"},{"index":0,"label":"[1/3] make"},{"index":2,"label":"[3/3] slow","running":true}]}`, "$ [2/3] ls (exit 0, 0.1s)\nfile\n$ [1/3] make (exit 1, 2.0s)\nstart\n"+marker+"\nend\nStill running:\n[3/3] slow\n")
+	late := fmt.Sprintf(`{"reason":"late_results","calls":[{"call_id":"one","result":{"model_output":%q},"commands":[{"index":2,"label":"[3/3] slow"}]}]}`, "$ [3/3] slow (exit 0, 9.0s)\n"+marker+"\nend\n")
+	delivered := turn("one", "make", "ls", "slow") + `,{"kind":"tool_result","payload":` + first + `},{"kind":"notice","payload":` + late + `}`
+	for name, testCase := range map[string]struct {
+		next []string
+		want int
+	}{
+		"cut commands":     {[]string{turn("two", "make", "slow")}, 2},
+		"complete command": {[]string{turn("two", "ls")}, 0},
+		"after an edit":    {[]string{turn("two", "sed -i '' s/a/b/ file"), turn("three", "make")}, 0},
+	} {
+		events := `{"events":[` + delivered + "," + strings.Join(testCase.next, ",") + "]}"
+		if metrics := analyzeHistoryEvents([]byte(events)); metrics.repeatedAfterCut != testCase.want {
+			t.Errorf("%s: %+v, want %d", name, metrics, testCase.want)
+		}
+	}
+}
+
+// TestLongOutputTasksCanBeSolved protects the two tasks about long output: the failing entry is far from both ends of the report, the corrected list passes the check, and the answer that the second task expects is what the report says.
+func TestLongOutputTasksCanBeSolved(t *testing.T) {
+	tasks, err := selectTasks("long-log-cause,large-json-two-parts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, _, _, err := prepareWorkspace(t.TempDir(), tasks[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(directory, script string) string {
+		command := exec.Command("sh", "-c", script)
+		command.Dir = directory
+		// The first report exits 1 on purpose.
+		output, _ := command.Output()
+		return string(output)
+	}
+	report := run(log, "sh ./check.sh")
+	position := strings.Index(report, "bolt-2137, price 12,50, not a decimal number")
+	if len(report) < 128<<10 || position < 64<<10 || len(report)-position < 64<<10 {
+		t.Fatal(len(report), position)
+	}
+	if err = os.WriteFile(filepath.Join(log, "prices.txt"), []byte(longLogPrices("12.50")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err = runCheckCommand(context.Background(), log, tasks[0].CheckCommand); err != nil {
+		t.Fatal(err)
+	}
+	orders, _, _, err := prepareWorkspace(t.TempDir(), tasks[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed []struct {
+		Order    int    `json:"order"`
+		Customer string `json:"customer"`
+		Total    string `json:"total"`
+	}
+	output := run(orders, "sh ./orders.sh")
+	if err = json.Unmarshal([]byte(output), &parsed); err != nil || len(parsed) != 2400 || len(output) < 256<<10 {
+		t.Fatal(len(output), len(parsed), err)
+	}
+	if err = tasks[1].CheckAnswer(TaskOutput{Response: parsed[811].Customer + " and " + parsed[1589].Total}); err != nil {
+		t.Fatal(err, parsed[811], parsed[1589])
 	}
 }
 

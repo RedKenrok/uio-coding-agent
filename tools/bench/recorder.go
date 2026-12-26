@@ -211,7 +211,7 @@ func newRecorderWithMode(protocol, root, mode string) (*recorder, error) {
 		case "gemini":
 			response = "data: {\"responseId\":\"synthetic\",\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ok\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":100,\"candidatesTokenCount\":2}}\n\n"
 		}
-		if (workload == "tools" || workload == "tool-large") && step == 1 || workload == "tool-repeat" && step <= 3 {
+		if (workload == "tools" || workload == "tool-large" || workload == "tool-flood") && step == 1 || workload == "tool-repeat" && step <= 3 {
 			var fixtureErr error
 			response, fixtureErr = toolFixture(protocol, workload, step, lists)
 			if fixtureErr != nil {

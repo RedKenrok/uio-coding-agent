@@ -143,7 +143,7 @@ func run() error {
 	samples := flag.Int("samples", 100, "measured invocations per case and binary")
 	warmups := flag.Int("warmups", 10, "warmup invocations per case and binary")
 	outFlag := flag.String("out", "temp/performance", "parent directory for a unique private artifact directory")
-	operation := flag.String("operation", "prompt", "prompt, skill, compact, fork, epoch, tools, tool-large, tool-repeat, near-limit, refusal, retry, cancel, task, fork-prompt, setting or summary-prompt")
+	operation := flag.String("operation", "prompt", "prompt, skill, compact, fork, epoch, tools, tool-large, tool-flood, tool-repeat, near-limit, refusal, retry, cancel, task, fork-prompt, setting or summary-prompt")
 	catalog := flag.String("catalog", "none", "none, empty, global, combined, duplicates, maximum or deep; requires fresh turns")
 	launcher := flag.String("memory-launcher", "", "optional compiled tools/bench-launcher executable")
 	instrument := flag.Bool("instrument", false, "collect bounded child timing spans on a private descriptor")

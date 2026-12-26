@@ -28,7 +28,7 @@ These rules protect startup:
 | `sh tools/performance-native.sh` | uio on [delayed storage](findings.md#native-delayed-filesystem) |
 | `go run ./tools/tokencount` | Tokens that each [Bash output transform](findings.md#bash-output-transforms) saves |
 | `go run ./tools/cachecost` | The cost of a conversation under several [prompt cache lifetimes](findings.md#prompt-cache-lifetimes) |
-| `go run ./tools/eval` | Results of [ten coding tasks](../development.md#verification) with one or two binaries |
+| `go run ./tools/eval` | Results of [twelve tasks](../development.md#verification) with one or two binaries |
 
 ### tools/bench
 
