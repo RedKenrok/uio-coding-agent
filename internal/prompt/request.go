@@ -13,12 +13,6 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 )
 
-// delegationGuidance is the core rule for primary agents that may start subagents.
-const delegationGuidance = "Delegate via uio in Bash with all needed context; subagents cannot delegate."
-
-// parallelDelegationExample shows the command shape for several concurrent subagents, which a limit of one does not allow.
-const parallelDelegationExample = "Parallel: uio --name anne '...' & uio --name bea '...' & wait. Reuse names for follow-ups. Assign separate files or worktrees and review results."
-
 // Admission is everything that shapes the text of one user message.
 type Admission struct {
 	// Previous is the conversation's latest message, including one inherited through a fork or a summary; nil for the first message.
@@ -51,13 +45,8 @@ func Request(admission Admission) (text string, shared int) {
 		discovery.EditFormat = admission.Message.Context.Settings.EditFormat
 		discovery.Images = admission.Message.Context.Settings.Images
 		discovery.PDFs = admission.Message.Context.Settings.PDFs
-		context, specific := Opening(discovery, delegation)
-		text = context
-		// The sandbox text comes before the role's own text, so a subagent's first request shares it with its parent's in the prompt cache. It stays after the project context, which conversations with other sandbox settings share.
-		if sandbox := admission.Message.Context.Settings.Sandbox; admission.Tools && sandbox != "" {
-			text += "---\n" + sandbox + "\n"
-		}
-		text += specific
+		context, specific := Opening(discovery, admission.Message.Context.Settings.Sandbox, delegation)
+		text = context + specific
 		if checks := admission.Message.Context.Settings.Checks; admission.Tools && admission.Settings.Role == core.RolePrimary && len(checks) > 0 {
 			text += "---\n" + ChecksGuidance(checks) + "\n"
 		}
@@ -228,29 +217,27 @@ func listFiles(entries []string) string {
 	return strings.Join(entries[:restoreNoticeFiles], ", ") + fmt.Sprintf(" and %d more", len(entries)-restoreNoticeFiles)
 }
 
-// Delegation explains how a primary run may start subagents under its limits.
+// Delegation explains in one paragraph how a primary run starts subagents under its limits. A subagent that tries it is refused with a reason, so the text does not say that subagents cannot delegate.
 func Delegation(settings core.SubagentSettings) string {
-	guidance := delegationInstructions(settings.MaxSubagents)
-	if settings.MaxSubagents <= 0 || settings.SubagentModel == "" {
-		return guidance
-	}
-	// An empty effort is named in words, because a quoted empty string tells the model nothing and invites it to pass --effort "".
-	if settings.SubagentEffort == "" {
-		return fmt.Sprintf("%s New child model %q at the provider's default effort. Use --model and --effort per child to choose differently. Follow-ups retain their admitted choices unless explicitly changed.", guidance, settings.SubagentModel)
-	}
-	return fmt.Sprintf("%s New child model %q, effort %q. Use --model and --effort per child to choose differently; empty effort uses the provider default. Follow-ups retain their admitted choices unless explicitly changed.", guidance, settings.SubagentModel, settings.SubagentEffort)
-}
-
-// delegationInstructions is the delegation guidance for a limit on concurrent subagents. It stays one paragraph so it can be embedded in notices.
-func delegationInstructions(maximumSubagents int) string {
-	// A zero limit forbids all children, not just parallel children. Do not suggest a command that the root policy would refuse in that case.
-	if maximumSubagents <= 0 {
+	var text string
+	switch {
+	case settings.MaxSubagents <= 0:
+		// A zero limit forbids all children, not just parallel children. Do not suggest a command that the root policy would refuse in that case.
 		return "Delegation is disabled this run; you cannot start subagents."
+	case settings.MaxSubagents == 1:
+		text = "Delegate with uio, giving all needed context, one subagent at a time: uio --name anne '...'."
+	default:
+		text = fmt.Sprintf("Delegate with uio, giving all needed context, to at most %d subagents at once, each on its own files or worktree: uio --name anne '...' & uio --name bea '...' & wait.", settings.MaxSubagents)
 	}
-	if maximumSubagents == 1 {
-		return delegationGuidance + " Concurrent subagents are not allowed. Example: uio '...'."
+	text += " Reuse a name to follow up."
+	if settings.SubagentModel == "" {
+		return text
 	}
-	return fmt.Sprintf("%s %s Maximum concurrent subagents: %d.", delegationGuidance, parallelDelegationExample, maximumSubagents)
+	text += " Default model " + settings.SubagentModel
+	if settings.SubagentEffort != "" {
+		text += ", effort " + settings.SubagentEffort
+	}
+	return text + "; change with --model and --effort."
 }
 
 // settingNotices lists the model-visible settings that differ between two messages, one line each in a stable (sorted) order. Settings the model cannot act on in its current situation are left out: tool and subagent settings without tools, and subagent settings for non-primary roles. A nil previous means there is nothing to compare with, so the initial settings add no noise.

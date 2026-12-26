@@ -18,7 +18,7 @@ func TestLabeledContextAndRelativePaths(t *testing.T) {
 			{Name: "personal", Description: "Personal work", Path: "/home/me/.agents/skills/personal/SKILL.md"},
 		},
 	}
-	text := Context(snapshot)
+	text := Context(snapshot, "", "")
 	for _, expected := range []string{"Environment: darwin/arm64", "Pinned working directory: /home/me/project", "---\nAGENTS.md\n", "- [local](.agents/skills/local/SKILL.md) Local work", "- [personal](../.agents/skills/personal/SKILL.md) Personal work"} {
 		if !strings.Contains(text, expected) {
 			t.Fatal(expected, text)
@@ -32,7 +32,7 @@ func TestLabeledContextAndRelativePaths(t *testing.T) {
 	}
 }
 
-// TestInstructionSectionLayout protects the exact layout of the context, that the role-specific text is kept apart from it so providers can cache the shared prefix, and that a missing AGENTS.md or disabled tools change the text as documented.
+// TestInstructionSectionLayout protects the exact layout of the context, that the guidance of uio comes before the project instructions, that a subagent shares every line up to the delegation guidance, and that a missing AGENTS.md or disabled tools leave out their parts.
 func TestInstructionSectionLayout(t *testing.T) {
 	snapshot := session.Context{
 		Dir: "/repo", Tools: true, OS: "darwin", Arch: "arm64",
@@ -40,27 +40,27 @@ func TestInstructionSectionLayout(t *testing.T) {
 		AgentsPath: "/repo/AGENTS.md", Instructions: "project instructions\n",
 		Skills: []core.Skill{{Name: "local", Description: "Local work", Path: "/repo/.agents/skills/local/SKILL.md"}},
 	}
-	delegation := "Delegate via uio in Bash. Maximum concurrent subagents: 4."
-	shared, specific := Opening(snapshot, delegation)
-	want := "Environment: darwin/arm64\nPinned working directory: /repo\nNon-exhaustive list of available Bash commands: uio, bash, head.\n---\nAGENTS.md\nproject instructions\n---\nIf relevant read the file\n- [local](.agents/skills/local/SKILL.md) Local work\n"
-	if shared != want || specific != "---\n"+delegation+"\n" {
+	sandbox, delegation := "Commands run in a sandbox.", Delegation(core.SubagentSettings{MaxSubagents: 4})
+	shared, specific := Opening(snapshot, sandbox, delegation)
+	guidance := "Environment: darwin/arm64\nPinned working directory: /repo\nNon-exhaustive list of available Bash commands: uio, bash, head.\nCommands run in a sandbox.\n"
+	project := "---\nAGENTS.md\nproject instructions\n---\nIf relevant read the file\n- [local](.agents/skills/local/SKILL.md) Local work\n"
+	if shared != guidance+delegation+"\n"+project || specific != "" {
 		t.Fatalf("unexpected context layout:\n%s%s", shared, specific)
 	}
 	instructionSection := strings.SplitN(shared, "---\n", 2)[0]
 	if strings.Contains(instructionSection, "\n\n") || strings.Contains(instructionSection, "AGENTS.md") || strings.Contains(shared, "Tool access: enabled") {
 		t.Fatal("instructions have redundant spacing or misplaced guidance", shared)
 	}
-	// A subagent or summary target opens with the same bytes and no role-specific text.
-	if other, specific := Opening(snapshot, ""); other != shared || specific != "" {
-		t.Fatal("role changed the shared context", other, specific)
+	if child, specific := Opening(snapshot, sandbox, ""); child != guidance+project || specific != "" {
+		t.Fatal("a subagent gets other text than its parent without the delegation guidance", child, specific)
 	}
 	snapshot.AgentsPath = ""
-	if text := Context(snapshot); !strings.Contains(text, "---\nAGENTS.md\nNo AGENTS.md was discovered.\n") {
-		t.Fatal("missing instruction file not stated", text)
+	if text := Context(snapshot, "", ""); strings.Contains(text, "AGENTS.md") {
+		t.Fatal("a missing instruction file has a section", text)
 	}
 	snapshot.Tools = false
-	shared, specific = Opening(snapshot, delegation)
-	if strings.Contains(shared, RevokedNotice) || specific != "---\n"+RevokedNotice+"\n" || strings.Contains(shared+specific, "Use Bash.") || strings.Contains(shared+specific, "Non-exhaustive") || strings.Contains(shared+specific, "Delegate via") || strings.Contains(shared, "AGENTS.md") {
+	shared, specific = Opening(snapshot, sandbox, delegation)
+	if strings.Contains(shared, RevokedNotice) || specific != "---\n"+RevokedNotice+"\n" || strings.Contains(shared+specific, "Use Bash.") || strings.Contains(shared+specific, "Non-exhaustive") || strings.Contains(shared+specific, "Delegate") || strings.Contains(shared, sandbox) || strings.Contains(shared, "AGENTS.md") {
 		t.Fatal("disabled context contains tool-use instructions", shared, specific)
 	}
 }
