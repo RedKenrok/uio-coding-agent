@@ -54,7 +54,7 @@ uio retry
 uio retry --repeat
 ```
 
-`uio retry` resends the latest stored prompt with the exact same text, piped input, attachments and `--schema`. The earlier attempt stays in history. Without `--repeat`, retry only runs when the previous attempt stopped before running tools, subagents, checks or hooks; it keeps the stricter limits of the earlier run and never renews a one-run `--network`. See [retry](reference/commands.md#retry-details) for all flags.
+`uio retry` resends the latest stored prompt with the exact same text, piped input, attachments and `--schema`. The earlier attempt stays in history. Without `--repeat`, retry only runs when the previous attempt stopped before running tools, subagents, checks or hooks; it keeps the stricter limits of the earlier run. It does not renew tools or network that a flag gave to the earlier run alone. See [retry](reference/commands.md#retry-details) for all flags.
 
 Five ways to change course:
 
@@ -74,16 +74,19 @@ uio status
 Conversation: (unnamed) (jnhpb4)
 Directory: /Users/me/project
 Model: chatgpt/gpt-6.3-astra, effort: provider default
+Subagents: openai/gpt-6-sol, effort: low
+Started with: --max-steps 20 --network
 Context: ~16,769 of 272,000 tokens (6.2%)
 Tokens: 208,725 input, 5,583 output
 Last run: 33,298 input, 66 output
 API-equivalent cost: ~$0.2769 (+ 6 unpriced)
 Undo: run 402ptbsmrygc, 1 file
 Instructions: AGENTS.md (unchanged)
-Sandbox: on, network off
+Sandbox: on, network proxy
 Cleanup: from 2027-01-23 19:37 (kept: attached to a running shell)
 ```
 
+- **Subagents** and **Started with** show what earlier flags chose and the conversation still uses ([how long a flag counts](configuration.md#how-long-a-flag-counts)). Each line is left out when no flag did.
 - **Context** estimates the input of the next request against the active window. uio [compacts](compaction.md) before the window is full.
 - **Tokens** and the cost cover the whole conversation. `unpriced` counts the requests without a known price. The API-equivalent cost is what a subscription's requests would cost at the public API prices.
 - **Undo** names the run that [`uio undo`](data-and-recovery.md#undo-the-file-changes-of-a-run) restores next. `needs --run and --force` means that its snapshots can include other work; `uio undo --dry-run` shows why.
@@ -109,7 +112,7 @@ uio history --runs base alternative
 
 The first message pins the conversation's working directory and project root. Running a prompt from another project exits 2 (`conversation.project_mismatch`) and points to `uio fork --here`, `uio clear` or `uio --new`. Choosing a conversation explicitly with `-c REF` or `--name` still runs in its pinned folder.
 
-`fork` branches at the latest completed run (or `--at EVENT_ID`) and attaches the shell to the fork. `--here` moves the branch to the current folder and appends a notice with the new project's instructions and sandbox rules on its first prompt. File snapshots before the fork stay with the parent. `history --runs REF...` aligns columns across forks so you can compare models, effort, steps, cache reads, cost and answers side by side.
+`fork` branches at the latest completed run (or `--at EVENT_ID`) and attaches the shell to the fork. The fork inherits the model choices and the [flags that started the conversation](configuration.md#how-long-a-flag-counts). `--here` moves the branch to the current folder, keeps only the model choices and appends a notice with the new project's instructions and sandbox rules on its first prompt. File snapshots before the fork stay with the parent. `history --runs REF...` aligns columns across forks so you can compare models, effort, steps, cache reads, cost and answers side by side.
 
 ## Parallel work and Git worktree recipe
 
@@ -147,7 +150,7 @@ uio status --requests
 uio usage cache
 ```
 
-uio keeps every request an exact extension of the previous one so providers reuse their prompt cache; forks reuse their parent's cache, and conversations in the same project share their opening project context. Switching tools off and on (`--no-tools`) keeps the cache. Changing model, provider or endpoint, compacting, or sending a new `--schema` starts a new cached prefix.
+uio keeps every request an exact extension of the previous one so providers reuse their prompt cache; forks reuse their parent's cache, and conversations in the same project share their opening project context. Switching tools off and on (`--no-tools`, `--tools`) keeps the cache. Changing model, provider or endpoint, compacting, or sending a new `--schema` starts a new cached prefix.
 
 `uio status --requests [-c REF]` shows per-request input, cache read/write, read share, output tokens per second, cost and any miss reason (`first`, `rebuilt (CAUSE)`, `below_minimum`, `expired`, `schema`, `unexplained` or `unknown`). `uio usage cache` totals those reasons across all stored requests.
 

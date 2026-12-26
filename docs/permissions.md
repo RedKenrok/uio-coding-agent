@@ -15,11 +15,13 @@ With `sandbox.enabled = false`, the first tool-enabled run prints a one-time war
 ## Shell sandbox
 
 ```sh
-uio --network "update dependencies"               # allowlisted registries via proxy for one run
-uio --network=on "reach an arbitrary host"        # full network for one run
+uio --network "update dependencies"               # allowlisted registries via proxy
+uio --network=on "reach an arbitrary host"        # full network
 uio settings set sandbox.write_paths ~/code/shared
 uio doctor
 ```
+
+On the first prompt of a conversation, `--network` also counts for the prompts after it. On a later prompt it counts once ([how long a flag counts](configuration.md#how-long-a-flag-counts)).
 
 uio does not run commands when the project is your home folder, a folder above it, or `/`, because your keys and private files would then be part of the project. Start uio in a subfolder instead. A Git repository in your home folder, such as one for dotfiles, does not count as the project of the folders below it.
 
@@ -82,13 +84,13 @@ uio also warns you before the first command when Git cannot read its configurati
 
 ### Loosening sandbox settings
 
-- `sandbox.network`: `off` (default), `proxy` or `on`. `proxy` allows ports 80 and 443 to built-in package registries (Go, npm, PyPI, crates.io, RubyGems, Maven Central, Packagist, NuGet, Hex, pub.dev, GitHub archive/release hosts) plus `sandbox.allowed_domains` (such as `*.example.com`), blocking loopback, private networks, `100.64.0.0/10` and cloud metadata endpoints. Bare `--network` enables `proxy` for one run; `--network=on` enables `on`. Commands can listen on a local port only with `on`. So test suites that start a local server need it.
+- `sandbox.network`: `off` (default), `proxy` or `on`. `proxy` allows ports 80 and 443 to built-in package registries (Go, npm, PyPI, crates.io, RubyGems, Maven Central, Packagist, NuGet, Hex, pub.dev, GitHub archive/release hosts) plus `sandbox.allowed_domains` (such as `*.example.com`), blocking loopback, private networks, `100.64.0.0/10` and cloud metadata endpoints. Bare `--network` enables `proxy`; `--network=on` enables `on`. Commands can listen on a local port only with `on`. So test suites that start a local server need it.
 - `sandbox.allow_localhost_ports`: TCP ports on `127.0.0.1` and `::1` (such as `[5432, 6379]`) reachable while `sandbox.network` is `off` or `proxy`. With `off`, programs that verify certificates through macOS, such as Go programs, cannot make a TLS connection to such a port unless they load their own certificate list.
 - `sandbox.read_paths` and `sandbox.write_paths`: extra absolute or `~/` paths commands may read or write.
 - `sandbox.hidden_files`: extra case-insensitive `*`/`?` patterns hidden from commands (such as `*.pem` or `config/secrets.yml`). A project's list is added to yours.
 - `sandbox.pass_env`: extra host variable names or `PREFIX_*` wildcards to pass through. Provider keys are never passed; credential-like names (`TOKEN`, `SECRET`, `PASSWORD`, `KEY`, `PAT`) require their exact name in your own settings file or a flag. A project file can repeat such a name, but cannot add one. uio adds its own values to a forwarded `GOFLAGS`, `GOPROXY`, `MAVEN_OPTS` and `NO_PROXY`.
 
-uio reads the settings files again for every prompt, so a stricter or looser sandbox also reaches the conversations that you already have. A changed `.agents/uio.toml` asks for trust again before its values apply. The model hears about the change in the next message. A project `.agents/uio.toml` cannot set `providers.*` or `sandbox.editable_paths`, and the trust prompt lists every loosened sandbox setting, [check](tools-and-subagents.md#check-commands-after-the-model-finishes) and [hook](tools-and-subagents.md#hooks).
+uio reads the settings files again for every prompt, so a stricter or looser sandbox also reaches the conversations that you already have. A changed `.agents/uio.toml` asks for trust again before its values apply. The model hears about the change in the next message. A `sandbox.*` value that a flag chose when the conversation started stays, also when a file becomes stricter ([how long a flag counts](configuration.md#how-long-a-flag-counts)). A project `.agents/uio.toml` cannot set `providers.*` or `sandbox.editable_paths`, and the trust prompt lists every loosened sandbox setting, [check](tools-and-subagents.md#check-commands-after-the-model-finishes) and [hook](tools-and-subagents.md#hooks).
 
 ### Git, builds and secret redaction
 

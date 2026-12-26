@@ -24,11 +24,41 @@ uio settings --json
 - **User settings:** `$XDG_CONFIG_HOME/uio/config.toml` (normally `~/.config/uio/config.toml`) with sibling `skills/`.
 - **Data folder:** `~/Library/Application Support/uio`, or `$UIO_DATA_DIR`. Run `uio doctor` to see active paths.
 - **Symlinks:** symlinked config folders, config files and data folders (such as dotfile managers or a data folder on another disk) are accepted when the link, its parent folder and every folder on the resolved path belong to you or root and are not writable by group or others; writes resolve the target once so the link itself survives.
-- **Precedence:** CLI flags, then project `.agents/uio.toml`, then user `config.toml`, then built-in defaults. uio never loads `.env`.
+- **Precedence:** the flags of this prompt, then the flags that [started the conversation](#how-long-a-flag-counts), then `UIO_TOOLS` from the environment, then project `.agents/uio.toml`, then user `config.toml`, then built-in defaults. A subagent also never gets more than its root run has. uio never loads `.env`.
 
-The first message walks upward to the project boundary for `.agents/uio.toml` and pins it; later turns reread that path, and new `checks.*` / `hooks.*` in the folder are picked up after trust confirmation. Model and effort defaults apply to new conversations; existing conversations keep their stored model unless overridden by a flag.
+The first message walks upward to the project boundary for `.agents/uio.toml` and pins it; later turns reread that path, and new `checks.*` / `hooks.*` in the folder are picked up after trust confirmation. uio reads both settings files again for every prompt, so a change also reaches the conversations that you already have. There are two exceptions. A conversation keeps its model and effort, because a switch loses the [prompt cache](conversations.md#prompt-cache). It also keeps the settings that the flags of its first prompt chose.
 
 Settings files stay compatible across uio versions: renamed keys still load with a warning naming the new key, and unknown keys from newer versions are ignored with a warning. Known keys with invalid values are refused before any provider or tool work.
+
+## How long a flag counts
+
+The first prompt is the moment to set up a conversation. Each flag of a prompt belongs to one of these categories:
+
+| One prompt only | Sticks when it starts the conversation | Sticks until another prompt changes it |
+| --- | --- | --- |
+| `--file`, `--references`, `--edit`, `--edit-file` | `--no-tools`, `--tools` | `--model` |
+| `--schema` | `--network` | `--effort` |
+| `--output`, `--json`, `--json-stream` | `--quiet`, `--verbose` | `--subagent-model` |
+| `--wait`, `--no-stdin`, `--dry-run` | `--max-steps`, `--max-tokens`, `--timeout` | `--subagent-effort` |
+| `--set retention.*` | `--set` for all other settings | `--set` for the settings of these four flags |
+
+```sh
+uio --new --no-tools --max-steps 5 "explain the parser"
+uio "and the lexer?"                       # no tools, at most 5 steps
+uio --tools "now fix the bug you found"    # tools for this prompt only
+uio status                                 # Started with: --max-steps 5 --no-tools
+```
+
+- **A flag in the middle column counts once on a later prompt.** The prompt after it has the value of the start again. To change the value for good, start a new conversation.
+- **A value from the start wins over the settings files,** also when a file becomes stricter later. From the second prompt on, uio names these values on stderr, except with `--json` or in quiet mode. `uio status` lists them, and `uio settings -c REF` shows which values in the files they hide.
+- **Limits count for each prompt.** With `--max-steps 5` at the start, every prompt gets 5 steps.
+- **The subagent model and effort stick only when a flag chose them.** Otherwise they follow the settings files, and without a setting they follow the main model. `--subagent-model ""` chooses the main model.
+- **The first prompt that uio stores is the start,** also when it fails or is cancelled later. `--dry-run` and a prompt that uio refuses set nothing. `uio clear`, `--new` and a new `--name` begin again.
+- **A [fork](conversations.md#branch-switch-projects-and-compare-models) inherits** the values from the point of the fork. With `--here` it keeps only the model and effort choices, and its first prompt sets new start values. So a network grant does not move to another project.
+- **A subagent has start values of its own,** within the limits of the run that starts or continues it.
+- **[`uio retry`](reference/commands.md#retry-details) never sets start values.** Its flags count for that run. `uio compact` uses the start values, such as the timeout.
+- **`--set retention.*` never sticks,** because cleanup removes other conversations too. `--set providers.NAME.api_key_command` does not stick either, because the command can hold a secret. uio says so when the first prompt has it.
+- **`--trust` has no category.** uio remembers the answer for the folder.
 
 ## Commands the model is told about
 

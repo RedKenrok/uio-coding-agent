@@ -67,7 +67,7 @@ uio status
   `limits.max_context_tokens` (272,000 by default) and `limits.max_output_tokens` still cap these values. The ChatGPT service ignores a lower output ceiling.
 - **Offline prompts:** prompt preparation uses saved metadata offline and reads only the records of the models it uses, so a long saved list does not slow prompts down. `models`, `settings --all` and `settings get` of a model key read the whole list.
 
-`--model` and `--effort` stick to the conversation. Settings provide defaults for new conversations; explicit flags change existing ones. Use the full provider prefix to avoid ambiguity. A short ID uses the current default provider. Empty effort selects the provider default. Supported levels are model-specific members of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; unsupported levels are errors.
+`--model` and `--effort` stick to the conversation, and so does `--set` for these settings ([how long a flag counts](configuration.md#how-long-a-flag-counts)). Settings provide defaults for new conversations; explicit flags change existing ones. Use the full provider prefix to avoid ambiguity. A short ID uses the current default provider. Empty effort selects the provider default. Supported levels are model-specific members of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; unsupported levels are errors.
 
 Switching models or providers keeps history but drops incompatible reasoning and may lose cache reuse. Effort changes keep the request layout but can still affect provider caching. Refresh does not reprice historical runs. To change defaults:
 

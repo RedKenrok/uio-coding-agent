@@ -59,7 +59,7 @@ A few small packages stay separate because of who imports them:
 ## Follow one prompt
 
 1. Parse arguments against the command table and resolve the shell or explicit conversation. Help, version and doctor need no settings or storage.
-2. Load user settings and the selected project path. On the first message, discover and capture the directory, instructions and skill metadata. Read bounded text input and verify trust.
+2. Load user settings, the selected project path and the [start values](requests-and-replay.md#start-values) of the conversation. On the first message, discover and capture the directory, instructions and skill metadata. Read bounded text input and verify trust.
 3. Acquire the conversation lease, recover stale work, validate the model and limits, then atomically admit the run and user message.
 4. Build the immutable projection, check the context window and token limit, record a request attempt before sending, then stream through the adapter.
 5. Persist each completed assistant turn before authorising its tools. Persist each tool result before the next request.
