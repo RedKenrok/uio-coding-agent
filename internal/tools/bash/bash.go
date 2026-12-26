@@ -60,7 +60,7 @@ type Tool struct {
 	ShrinkImages bool
 	// LinkDirectory holds the apply_patch links to this binary and goes first on the commands' PATH; empty when the links could not be made.
 	LinkDirectory string
-	// EditFormat is the model's edit_format, passed to apply_patch --help so it explains that format first.
+	// EditFormat is the model's edit_format, passed to apply_patch --help so it explains that format first. With applypatch.FormatNone the model has no apply_patch, and a call to a tool of that name is refused.
 	EditFormat string
 	// Sandbox runs every command inside a sandbox policy; nil runs commands with all of the user's permissions.
 	Sandbox *Sandbox
@@ -199,7 +199,8 @@ func (tool Tool) Commands(call core.Call) ([]string, error) {
 	if !tool.Enabled {
 		return nil, errors.New("tools are disabled")
 	}
-	if call.Name != "bash" && !bashcall.IsPatchTool(call.Name) {
+	patchCall := bashcall.IsPatchTool(call.Name) && tool.EditFormat != string(applypatch.FormatNone)
+	if call.Name != "bash" && !patchCall {
 		return nil, &core.ArgumentError{Message: fmt.Sprintf("Unknown tool %q. Nothing ran. The only tool is bash.", call.Name)}
 	}
 	if problem := tool.Sandbox.problem(); problem != "" {

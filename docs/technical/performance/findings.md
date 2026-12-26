@@ -217,15 +217,30 @@ The sandbox adds about 10 ms per command, almost all of it `sandbox-exec` itself
 
 ### Editing with apply_patch: live runs
 
-The first message explains `apply_patch` in the format of the `edit_format` of the model, after the list of available commands. Claude models default to `search_replace` and every other model to `apply_patch`. Without a record value the format follows the model family, so a Claude model behind OpenRouter or a custom provider also gets its own format. For edits over several lines, `gpt-6-sol` and `claude-sonnet-5-5` both used `apply_patch` in every run with the guidance, and no edit failed. Claude never used it when the command was only named. The guidance cost GPT 3 to 5% more input tokens. Claude spent 22% less with `search_replace`, because it finished in fewer steps. For single-line edits the guidance neither helped nor caused failures. Live runs also led to these rules:
+These runs had `apply_patch` turned on, as with `tools.apply_patch = true`. The prompt then explains it in the format of the `edit_format` of the model. Claude models default to `search_replace` and every other model to `apply_patch`. Without a record value the format follows the model family, so a Claude model behind OpenRouter or a custom provider also gets its own format. For edits over several lines, `gpt-6-sol` and `claude-sonnet-5-5` both used `apply_patch` in every run with the guidance, and no edit failed. Claude never used it when the command was only named. The guidance cost GPT 3 to 5% more input tokens. Claude spent 22% less with `search_replace`, because it finished in fewer steps. For single-line edits the guidance neither helped nor caused failures. Live runs also led to these rules:
 
 - An `@@` line may hold a bare name or unified diff numbers.
 - A hunk may start at its anchor line.
 - A hunk whose old lines are still in the file is never reported as already applied.
 - `apply_patch` locks the working directory from reading to writing, so parallel commands apply one after another and do not undo each other.
-- On macOS the Bash guidance ends with one line on `sed -i ''`, because Claude otherwise used GNU `sed -i` first. With that line, failed edits went to zero and runs needed one step fewer.
+- Claude used GNU `sed -i` first, which macOS rejects. A line on `sed -i ''` took failed edits to zero and saved one step per run. The prompt holds that line only when `tools.apply_patch` is `false`.
 
 No model used a native edit tool, so uio has none. Measure again with live runs on fresh Git repositories that compare every file byte for byte, with two or more runs per task and arm.
+
+### Editing with git apply, sed and patch
+
+Without `apply_patch`, the prompt explains the commands of macOS. These results come from small test files, not from live model runs:
+
+| Case | `patch` | `git apply` | `sed -i ''` |
+|---|---|---|---|
+| The change does not match | can apply with wrong context lines, exit 0 | writes nothing, exit 1 | writes nothing, exit 0 |
+| One of two changes fails | writes the other one, exit 1 | writes nothing, exit 1 | not tested |
+| The same patch again | reverts the first edit, exit 0 | writes nothing, exit 1 | not tested |
+| Parallel edits of one file | not tested | can lose edits | can lose edits |
+
+- `patch` asks whether to reverse a patch that is already applied. Stdin is empty, so it takes the default answer, yes. `-N` prevents this.
+- `git apply` refuses wrong line counts, which models often write. `--recount` accepts them. With it, a second file in the patch is misread unless a `diff --git` line comes first, so the prompt asks for one file per patch.
+- `git apply` needs unchanged lines around a change. When the same lines occur more than once, it picks a place without a warning.
 
 ## Prompt caching
 

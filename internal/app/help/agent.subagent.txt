@@ -1,0 +1,10 @@
+uio agent usage [--json]
+uio agent compact [--json] < FILE
+
+  usage    show the steps, tokens and time that remain for this subagent run
+  compact  replace the conversation before this step with your own summary,
+           read from stdin (at most 64 KiB)
+
+The summary replaces everything you have read and done so far, so write down
+what the rest of the task needs: rules, decisions, findings, open work and
+paths. The task you were given and the step that runs compact are kept.

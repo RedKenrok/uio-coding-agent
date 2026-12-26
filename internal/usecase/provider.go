@@ -141,7 +141,7 @@ func newTool(dependencies Dependencies, prepared preparedRun, linkDirectory, wor
 		ImageResize:   prepared.plan.Capability.ImageResize,
 		ShrinkImages:  catalog.Tools.ShrinkImages,
 		LinkDirectory: linkDirectory,
-		EditFormat:    editFormat(prepared.plan),
+		EditFormat:    runEditFormat(catalog.Settings, prepared.plan),
 		Sandbox:       shell,
 		KeyVariables:  keyVariables(catalog.Settings),
 		Secrets:       secrets,
@@ -276,12 +276,20 @@ func editFormat(plan models.RunPlan) string {
 	return string(applypatch.FormatApplyPatch)
 }
 
-// linkApplyPatch makes the apply_patch links for a run that can use Bash. A failure only costs the short name, since uio apply_patch keeps working, so it is a warning rather than an error.
+// runEditFormat is the edit format a run records and passes to its commands: the model's, or none when the settings leave apply_patch out.
+func runEditFormat(settings config.Settings, plan models.RunPlan) string {
+	if !settings.Tools.ApplyPatch {
+		return string(applypatch.FormatNone)
+	}
+	return editFormat(plan)
+}
+
+// linkApplyPatch makes the uio link, and the apply_patch links unless tools.apply_patch is false, for a run that can use Bash. A failure only costs the short name, since uio apply_patch keeps working, so it is a warning rather than an error.
 func linkApplyPatch(dependencies Dependencies, catalog models.Catalog) string {
 	if !catalog.Tools.Enabled || dependencies.DataDirectory == "" {
 		return ""
 	}
-	directory, err := applypatch.Link(dependencies.DataDirectory)
+	directory, err := applypatch.Link(dependencies.DataDirectory, catalog.Tools.ApplyPatch)
 	if err != nil {
 		_ = dependencies.Presentation.Line(output.Warning, "uio: uio and apply_patch could not be linked for this run ("+err.Error()+"); commands find them only where PATH has uio.")
 		return ""

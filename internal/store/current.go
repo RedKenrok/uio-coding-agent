@@ -9,30 +9,35 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 )
 
-// CurrentBudget keeps unknown billing separate from a missing limit and child reservations separate from primary spending.
+// ChildBudget is what a primary run may still give to subagents.
+type ChildBudget struct {
+	ChildLimit  int   `json:"child_limit"`
+	Active      int   `json:"active_children"`
+	Slots       int   `json:"available_slots"`
+	ChildTokens int64 `json:"child_token_limit"`
+	ChildSpent  int64 `json:"child_spent_or_reserved"`
+	ChildLeft   int64 `json:"child_remaining_tokens"`
+}
+
+// CurrentBudget keeps unknown billing separate from a missing limit and child reservations separate from primary spending. The child budget is nil for a subagent, which cannot delegate.
 type CurrentBudget struct {
-	Run         string `json:"run_id"`
-	Sampled     int64  `json:"sampled_at_ms"`
-	Steps       int    `json:"steps_used"`
-	StepLimit   int    `json:"step_limit"`
-	StepsLeft   int    `json:"steps_remaining"`
-	Deadline    int64  `json:"deadline_ms"`
-	TimeLeft    int64  `json:"remaining_ms"`
-	TokenLimit  *int64 `json:"token_limit"`
-	Billed      *int64 `json:"billed_tokens"`
-	TokensLeft  *int64 `json:"remaining_tokens"`
-	Pending     int    `json:"pending_requests"`
-	ChildLimit  int    `json:"child_limit"`
-	Active      int    `json:"active_children"`
-	Slots       int    `json:"available_slots"`
-	ChildTokens int64  `json:"child_token_limit"`
-	ChildSpent  int64  `json:"child_spent_or_reserved"`
-	ChildLeft   int64  `json:"child_remaining_tokens"`
+	Run        string `json:"run_id"`
+	Sampled    int64  `json:"sampled_at_ms"`
+	Steps      int    `json:"steps_used"`
+	StepLimit  int    `json:"step_limit"`
+	StepsLeft  int    `json:"steps_remaining"`
+	Deadline   int64  `json:"deadline_ms"`
+	TimeLeft   int64  `json:"remaining_ms"`
+	TokenLimit *int64 `json:"token_limit"`
+	Billed     *int64 `json:"billed_tokens"`
+	TokensLeft *int64 `json:"remaining_tokens"`
+	Pending    int    `json:"pending_requests"`
+	*ChildBudget
 }
 
 // CurrentBudget uses the same ledger and child cap accounting as admission in one read transaction.
 func (store *Store) CurrentBudget(ctx context.Context, parent Parent) (CurrentBudget, error) {
-	result := CurrentBudget{Run: parent.Run, StepLimit: parent.MaxSteps, Deadline: parent.Deadline, ChildLimit: parent.MaxSubagents, ChildTokens: parent.Budget}
+	result := CurrentBudget{Run: parent.Run, StepLimit: parent.MaxSteps, Deadline: parent.Deadline}
 	connection, err := store.DB.Conn(ctx)
 	if err != nil {
 		return result, err
@@ -57,9 +62,14 @@ func (store *Store) CurrentBudget(ctx context.Context, parent Parent) (CurrentBu
 				result.TokensLeft = &left
 			}
 		}
-		result.Active, result.ChildSpent, err = childSpending(ctx, connection, parent.Run)
-		result.Slots = max(0, result.ChildLimit-result.Active)
-		result.ChildLeft = max(0, result.ChildTokens-result.ChildSpent)
+		if parent.Role == core.RoleSubagent {
+			return nil
+		}
+		children := ChildBudget{ChildLimit: parent.MaxSubagents, ChildTokens: parent.Budget}
+		children.Active, children.ChildSpent, err = childSpending(ctx, connection, parent.Run)
+		children.Slots = max(0, children.ChildLimit-children.Active)
+		children.ChildLeft = max(0, children.ChildTokens-children.ChildSpent)
+		result.ChildBudget = &children
 		return err
 	})
 	return result, err

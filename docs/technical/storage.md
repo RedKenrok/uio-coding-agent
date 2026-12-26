@@ -181,7 +181,7 @@ A copy of the conversation in another database gets other local numbers but keep
 - `endpoint_host` is where the run's requests went: the host and port of the provider's `base_url`, or `unix:` and the socket path (`baseurl.Host`). `uio retry` compares it with the current address before it sends stored attachments. It is NULL for a run that did not record it.
 - `status` and `cause` are set together with `finished_at_ms` when the run ends. A CHECK keeps the three together.
 
-`conversations`, `leases`, `meta`, `file_changes` and `file_restores` are operational state and may be updated. `shell_attachments` is append-only routing data. Naming, attaching and leasing are not conversation events.
+`conversations`, `leases`, `meta`, `compaction_requests`, `file_changes` and `file_restores` are operational state and may be updated. `shell_attachments` is append-only routing data. Naming, attaching and leasing are not conversation events.
 
 ### Event kinds
 
@@ -195,7 +195,7 @@ A copy of the conversation in another database gets other local numbers but keep
 | `notice` | Whenever uio gives the model text that is not a user message, tool result or answer (see the reasons below) | `reason`, `role` (`user` or `system`), `text` and `media`, exactly what the model reads, and details for `uio history` that no codec reads |
 | `run_finished` | Last event of a run | `status`, `cause` and `message`, as `core.Ended` decided them (the same values as the `runs` columns). `check`: the result of the project checks after a limit, when they ran. `check_results`: the last outcome of each check in a run with checks. `hook_results`: each hook that ran |
 | `projection_reset` | Before a request with a changed replay contract, or before retrying a rejected reasoning or compaction replay | reason, cause (`rejected_reasoning`, `rejected_checkpoint`, `provider`, `model`, `endpoint` or `renderer`), and for a rejected replay the dropped content. Also `checkpoint_event`: the key of the compaction marker whose checkpoint a `rejected_checkpoint` reset dropped for good. The `reset_event_id` of the new epoch names the event |
-| `context_compacted` | When a run compacts its history, before the request that did not fit | start text and shared context length, summary document, covered boundary, first kept step, kept steps, omitted user messages, cause (`threshold`, `overflow`, `manual`, `switch`), estimates before and after, window, and the summary request ID. The event starts the next epoch ([compaction](compaction.md)) |
+| `context_compacted` | When a run compacts its history, before the request that did not fit | start text and shared context length, summary document, covered boundary, first kept step, kept steps, omitted user messages, cause (`threshold`, `overflow`, `manual`, `switch`, `requested`), estimates before and after, window, and the summary request ID. The event starts the next epoch ([compaction](compaction.md)) |
 
 A `notice` has one of the reasons below. The list can grow, because the codecs render a notice from its `role`, `text` and `media` alone (`Renderer.Event`). Each role renders as follows:
 
@@ -209,6 +209,7 @@ Text that holds command output or other untrusted data is never a `system` notic
 | `late_results` | user, or the end of the last tool result when it directly follows the turn's tool results (a `tool_note` segment) | Before the request after commands of a delivered call ended, and at finalisation | `calls`: per call, the labelled results in the `tool_result` form that ended since the call was delivered |
 | `schema_correction` | user | When the final answer of a run with `--schema` does not match, before the one extra request | none. The text holds the validation error and the instruction to answer again with only matching JSON |
 | `check_failed` | user | When a [project check](../tools-and-subagents.md#check-commands-after-the-model-finishes) or an `after_edit` [hook](../tools-and-subagents.md#hooks) fails after a final answer and the model has an attempt left | `command` and `outcome`, which `uio history` shows, and `hook` for a hook |
+| `compaction_skipped` | user | Before the next request, when a compaction that the agent asked for with `uio agent compact` cannot be applied | none. The text gives the reason |
 | `assistant_partial` | system | On interrupted streaming when text is available | none. The text is the filtered partial text after a line that says no calls ran |
 | `run_recovered` | system | During idempotent stale-run finalisation | none. The text tells the model to check unknown tool outcomes against the files |
 
@@ -310,7 +311,7 @@ A database without a `min_reader` row was written at or before the floor, and it
 
 **Upgrade steps.** `internal/store/migrations.go` lists one `migration` per schema version after the floor. A migration is a Go function that receives the open write transaction, so a step can also rewrite data such as event payloads. A step that an older uio would misread sets `RaisesReader`. This raises `min_reader` to the version of the step. An additive step (a new table, a column with a default, an index) leaves `min_reader` alone, so the release before can still open the database. `schema.sql` stays the full current schema. New databases are created from it.
 
-Schema 32 starts the supported line, and no upgrade steps exist yet. The alpha builds before it have schemas without upgrade steps too. Their databases are refused with the removal command.
+Schema 32 starts the supported line. Schema 33 adds the table `compaction_requests`, which hands a summary from `uio agent compact` to the agent's run ([details](compaction.md#compaction-the-agent-asks-for)). The step is additive. The alpha builds before it have schemas without upgrade steps too. Their databases are refused with the removal command.
 
 **Running an upgrade.** `store.migrate` works in this order:
 
@@ -363,7 +364,7 @@ Opening keeps its `BEGIN IMMEDIATE` schema check, and SQLite keeps its default p
   - It holds a maintenance lease. It refuses if any surviving fork depends on the conversation, directly or through retained ancestors.
   - It purges the subagent conversations that the conversation started. It purges them first, by the same procedure, in the same transaction.
   - The `provider_requests` of the whole group stay, with their links to the purged rows cleared.
-  - The delete order per conversation is: `request_segments`, `projection_epochs`, `file_restores` (which link to user messages), `tool_processes`, tool lifecycle events (`tool_started`, `tool_result`), `tool_calls`, remaining events, the lease, `file_changes`, `conversation_media`, `runs`, and finally the conversation (attachments cascade). A queued instruction refresh in `meta` goes too.
+  - The delete order per conversation is: `request_segments`, `projection_epochs`, `file_restores` (which link to user messages), `tool_processes`, tool lifecycle events (`tool_started`, `tool_result`), `tool_calls`, remaining events, the lease, `file_changes`, `conversation_media`, `runs` (a request in `compaction_requests` cascades), and finally the conversation (attachments cascade). A queued instruction refresh in `meta` goes too.
   - Active budget trees are never touched. A conversation with an unfinished run in its tree is skipped.
 - Direct SQL inspection is supported. Manual SQL writes are outside the guarantees.
 

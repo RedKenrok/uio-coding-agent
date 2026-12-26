@@ -1,0 +1,3 @@
+uio help [COMMAND]
+
+Show what a subagent can do with uio, or details for one command.

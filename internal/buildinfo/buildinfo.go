@@ -8,7 +8,7 @@ var Version = "dev"
 var Revision = "unknown"
 
 // Schema is the version of the SQLite schema. internal/store upgrades an older database and decides from its min_reader whether a newer one opens.
-const Schema = 32
+const Schema = 33
 
 // Renderer is the version of the code that turns stored history into provider requests. Changing it makes stored projections rebuild.
 const Renderer = 2

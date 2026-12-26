@@ -1,8 +1,15 @@
 uio agent checks [--dry-run] [--json]
 uio agent usage [--json]
 uio agent diff [--stat | --name-only] [--json] [-- PATH...]
+uio agent compact [--json] < FILE
 
-Inspect the active primary run:
+Inspect or compact the active run:
   checks   preview configured automatic checks without running them
   usage    show remaining steps, tokens, time and child slots
   diff     compare the project with the run's starting snapshot
+  compact  replace the conversation before this step with your own summary,
+           read from stdin (at most 64 KiB)
+
+The summary replaces everything you have read and done so far, so write down
+what the rest of the task needs: rules, decisions, findings, open work and
+paths. The user's latest message and the step that runs compact are kept.

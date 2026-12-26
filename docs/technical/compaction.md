@@ -26,7 +26,7 @@ The payload of the marker (`store.Compacted`) has these fields:
 | `through` | The key of the latest event the summary covers. |
 | `tail_from` | The key of the first event of the steps kept verbatim. It is absent when no step was kept. |
 | `kept_steps` | The number of steps kept verbatim. |
-| `cause` | `threshold`, `overflow`, `manual` or `switch`. |
+| `cause` | `threshold`, `overflow`, `manual`, `switch` or `requested`. |
 | `estimate_before`, `estimate_after` | The context estimate in tokens before and after the compaction. |
 | `context_window` | The context window in use. |
 
@@ -294,6 +294,19 @@ The context fill in the completion line reads the last turn request. So it drops
 
 A conversation without history exits 2. A subagent conversation is refused. Like other administrative commands, `uio compact` is refused in agent context.
 
+## Compaction the agent asks for
+
+`uio agent compact` hands a summary that the agent wrote to the agent's own run. The process that runs the command holds no lease, so it cannot change the history. The two sides work like this:
+
+1. `requestCompaction` (`internal/app/current.go`) checks the size and the encoding of the text. `Store.RequestCompaction` writes it to `compaction_requests`, with the assistant turn of the call that asked. That call comes from the verified process ancestry.
+2. Before each model request, `Loop.requested` takes the row with `Store.TakeCompaction`. Without a row, this costs one lookup by primary key.
+3. `Compactor.Requested` cuts the history before the turn that asked, like a [history that is too long](#cutting-a-history-that-is-too-long). That turn and everything after it stay whole, because the agent wrote the summary before it saw their results.
+4. `Store.CompactEpoch` saves the marker with the cause `requested`. The run names no request, so nothing in the request journal belongs to the marker.
+
+There is no summary request, so this compaction does not count toward the cap of four. It also does not block the automatic compaction that can follow it. The start uses its own header (`requested-header.txt`), so the agent recognises the text as its own.
+
+A compaction that cannot be applied never stops the run. The loop records a `compaction_skipped` notice with the reason, and the model reads it in the next request. `Store.Finish` removes a request that the run never took.
+
 ## Recovery and subagents
 
 The summary request is an ordinary request of the run. A killed process leaves it pending. The recovery of the next invocation marks it interrupted with unknown usage and never repeats it. The next run compacts again when needed.
@@ -318,6 +331,8 @@ The tests in `e2e/compaction_test.go` use `fake/echo` with a small configured wi
 - A scripted Chat endpoint for the overflow error, a command that runs across a compaction, and a subagent that compacts while its parent waits.
 
 The fake reports the input of a summary request as read from the cache, up to the instructions.
+
+The tests in `e2e/agent_compact_test.go` run `uio agent compact` from a real Bash call, with and without the shell sandbox. They check the next request, the request count, the refusals and that a subagent compacts only itself.
 
 ### Provider compaction tests
 

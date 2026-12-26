@@ -39,17 +39,19 @@ If two prompts start with the same name at the same time, the second one fails w
 
 Read-only inspection stays inside the live primary family. That family is the primary agent's conversation and the subagent conversations it started, without deleted ones (`familyScope` in `internal/store/subagents.go`). `store.Scoped` resolves exact IDs, prefixes and names inside that family. The scope applies before the check for ambiguous prefixes. `Store.WalkInspection` starts from the authorised IDs. It follows only fork edges, and it sets an event boundary at each edge. A match names its visible holder. Project selection first intersects the permitted conversations, and then it matches. Command search first reduces each call to a closed vocabulary of operation labels, and then it matches. It skips patches and the assistant turn that requested the inspection. The model never receives saved command arguments through this search.
 
-`uio agent usage` reads the primary ledger and `childSpending` in one read transaction. Pending billing stays unknown. Child reservations count against the child pool only. `uio status` uses three inputs for its embedded context report: the committed projection, the last completed input count and `core.ContextEstimate`. The admitted window and the tokenizer travel in the stored turn settings. Check runners keep per-command counters in memory. They put the counters in the existing final event. They add no check output to history or replay.
+`uio agent usage` reads the ledger of the inspecting run and, for a primary agent, `childSpending` in one read transaction. Pending billing stays unknown. Child reservations count against the child pool only. `uio status` uses three inputs for its embedded context report: the committed projection, the last completed input count and `core.ContextEstimate`. The admitted window and the tokenizer travel in the stored turn settings. Check runners keep per-command counters in memory. They put the counters in the existing final event. They add no check output to history or replay.
 
 Agent file reports use the verified parent conversation instead of the shell attachment. Before they read a patch or compare files, they check the project root and the hidden-file rules that were captured at admission. A nested preview uses the existing parent lease without acquiring a new one. It never writes a restore intent and never performs recovery. An overlap check reads only whether another run overlapped. It does not read the identity or the files of that run. The active run query restricts `root_run_id` to the verified run before it checks any process owners.
 
 `uio help` shows the agent an overview of only these commands. `uio help COMMAND` shows the agent text of each command. That text is the `agentHelp` field beside the `agent` policy in `internal/app/table.go`. For a person, help and version open no storage. When `UIO_PARENT` is set, they first verify the parent run read-only, and so do refused commands. So the answer fits whoever asks. Help topics carry an `Agent` mark in `internal/app/topics.go`. An agent reads only the marked topics, which are `exit-codes` and `json`. A test scans every text that an agent reads, those topics included, for `uio WORD`. It fails when a text names a command that has no agent policy.
 
-**Commands from a subagent.** A `uio` that a subagent's Bash tool starts runs nothing. Every command exits 5, including help, a prompt and settings inspection. Each prints one message on stderr, which the [invocation constraints](../reference/commands.md#invocation-constraints) give. The message lands in the subagent's tool result.
+**Commands from a subagent.** A `uio` that a subagent's Bash tool starts may only inspect or [compact](compaction.md#compaction-the-agent-asks-for) the subagent's own conversation. The [invocation constraints](../reference/commands.md#invocation-constraints) list the allowed commands and give the refusal message. The message lands in the subagent's tool result.
 
-`authorize` checks this rule before the command's own policy, once the parent run is verified. A subagent's own history is already in its context. If it could inspect its siblings, it might coordinate with them when it should report back.
+Each row in `internal/app/table.go` has a separate `subagent` policy with its own `subagentHelp`. `authorize` applies only that policy once the parent run is verified, and a command without one is refused. So a new command stays closed to subagents until its row says otherwise. Subagents get no context about these commands: the first message does not mention them.
 
-**Advice in errors.** Subagents cannot run uio, so the primary agent reads every agent-facing error. It usually sees the error as a failed subagent run. Lower packages return the cause only, as sentinel errors (fixed error values that callers compare against), such as `prompt.ErrFrozenTools`, `prompt.ErrSkillNotInCatalog` and `openaiauth.ErrNotSignedIn`. Then `dispatch` appends the remedy from one table in `internal/app/remedy.go`. A remedy is one of two kinds:
+`Store.InspectionParent` replaces the verified parent with the subagent's own run, its admitted limits and its own conversation as the scope. So a subagent reaches neither its primary agent nor its siblings. If it could inspect them, it might coordinate with them when it should report back.
+
+**Advice in errors.** Subagents cannot send prompts, so the primary agent reads every error of a prompt that an agent started. It usually sees the error as a failed subagent run. Lower packages return the cause only, as sentinel errors (fixed error values that callers compare against), such as `prompt.ErrFrozenTools`, `prompt.ErrSkillNotInCatalog` and `openaiauth.ErrNotSignedIn`. Then `dispatch` appends the remedy from one table in `internal/app/remedy.go`. A remedy is one of two kinds:
 - a command for a person, such as `use uio clear to start a new conversation`;
 - advice that an agent can follow, such as `this subagent cannot continue; start a new subagent with another --name`.
 
@@ -60,7 +62,7 @@ Environment variables are hints, not authority. A model could run `env -u UIO_PA
 - The store validates the ancestors against active run identities (boot, PID, start time).
 - Internal supervisor processes do not count towards the agent depth.
 - One verified primary ancestor permits a budgeted child.
-- A verified subagent ancestor makes uio refuse every command that opens storage, even without environment variables.
+- A verified subagent ancestor makes uio apply the subagent policy to every command that opens storage, even without environment variables.
 - Help without `UIO_PARENT` opens nothing and shows the human overview, because it acts on nothing.
 - Missing metadata may be recovered from the verified run and tool records. If it cannot be recovered, uio refuses before any provider or tool access.
 - uio never creates an unbudgeted nested conversation with unknown parentage.
@@ -222,7 +224,7 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 
 **Invalid calls.** A problem with the call itself comes back as `core.ArgumentError`. These problems count: arguments that do not decode into the schema's types, an unknown field, an empty list or command, an invalid timeout, or a tool name other than `bash`. `runCall` answers the error through `notRun`, with a `not_run` result that carries the error's message. This is the same path as a refused list. So the stored call gets its `tool_result`, replay pairs it with the provider call ID on every protocol, and the loop sends the next request.
 
-**Patch calls.** The names `apply_patch` and `applypatch` (`bashcall.IsPatchTool`) are the exception. `bashcall.Patch` reads a JSON string, or an object with one string field and no `commands`, as a patch. `bashcall.PatchCommand` turns it into `apply_patch` with a quoted heredoc whose delimiter no line of the patch equals. The heredoc keeps the patch byte for byte, without the size limit of one argument. `bashcall.Commands` returns the same command, so displays and recovery agree with execution. Other arguments under those names decode as a Bash call.
+**Patch calls.** The names `apply_patch` and `applypatch` (`bashcall.IsPatchTool`) are the exception when `tools.apply_patch` is `true`. `bashcall.Patch` reads a JSON string, or an object with one string field and no `commands`, as a patch. `bashcall.PatchCommand` turns it into `apply_patch` with a quoted heredoc whose delimiter no line of the patch equals. The heredoc keeps the patch byte for byte, without the size limit of one argument. `bashcall.Commands` returns the same command, so displays and recovery agree with execution. Other arguments under those names decode as a Bash call.
 
 **Reading `commands`.** The field decodes through `bashcall.List`. It accepts these forms:
 - a plain string, which is one command;
@@ -265,11 +267,12 @@ Delivery events are rendered once. So a rebuilt epoch replays them in the same r
 
 ## Editing with apply_patch
 
-The model edits files with [`apply_patch`](../reference/apply-patch.md). This is a shell command, so uio keeps its single Bash tool.
+When `tools.apply_patch` is `true`, the model edits files with [`apply_patch`](../reference/apply-patch.md). This is a shell command, so uio keeps its single Bash tool. The setting is `false` by default. The rest of this section describes a run with the setting on, unless it says otherwise.
 
-`applypatch.Link` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
+`applypatch.Link` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable. Without the setting, it only makes `uio`. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
 - A directory per executable means that an installed uio and a development build never repoint each other's links. No per-session directories or cleanup are needed.
 - Each link is created under a temporary name and renamed into place. So a concurrent run sees the old or the new link.
+- When `tools.apply_patch` is `false`, only `uio` is linked, in `bin/<digest>-uio`. A separate directory keeps the links of runs with other settings in place.
 - The directory goes first on the commands' `PATH`, once, even when a subagent inherits it.
 - The `uio` link means that the model can always run uio, also when the user's `PATH` has none. A subagent always runs the same build as its parent.
 - A failure only prints a warning, because a `uio` on the user's `PATH` still works.
@@ -296,6 +299,8 @@ The tolerance ladder (`locate`) compares old and file lines one to one. Its last
 The model record's `edit_format` decides which format `apply_patch --help` explains first. The run passes it to commands as `UIO_EDIT_FORMAT`. `usecase.editFormat` fills in an empty value. It chooses `search_replace` when the model ID contains `claude` or the tokenizer is `claude`, and `apply_patch` otherwise. The name check finds Claude behind any provider, such as OpenRouter, where the record may be missing.
 
 The first message names `apply_patch` in its list of available commands (`config.ProvidedHints`). After the list, `prompt.EditGuidance` adds one line in the record's format. The turn settings keep `edit_format`, so a later message whose model has another format announces the change. Claude used the command for multi-line edits only with that line ([findings](performance/findings.md#editing-with-apply_patch-live-runs)). The command never needs the model, because it detects the format from the first line.
+
+`usecase.runEditFormat` records the format `none` when `tools.apply_patch` is `false`. The system prompt then holds `prompt.ShellEditGuidance`, `config.Loaded.Hints` leaves out the name, and `bash.Tool.Commands` refuses the tool name. A change to or from `none` is announced like a change of format. An empty format means that an older conversation recorded none, so it still selects `apply_patch`.
 
 `applypatch.Main` holds an exclusive `flock` (a file lock from the operating system) on the project root around its working directory (`sandbox.ProjectRoot`). It holds the lock from planning to writing. The reason is that commands started in different folders of one project can edit the same file through relative paths. The model can send several `apply_patch` commands in one step, and the Bash tool runs them in parallel. Without the lock, each command would plan against the same original, and the last write would undo the others while all report success.
 
