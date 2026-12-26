@@ -32,7 +32,7 @@ func promptBytes(t *testing.T, body []byte) ([]byte, string) {
 	return head, key
 }
 
-// A main agent, the subagent it starts from Bash and a new conversation in the same directory must send identical bytes up to their role-specific text: system text, tools, and the project context that opens the first message. Only then can a provider serve that context from the cache the first of them wrote. On the Responses API, and on a Chat endpoint that accepts it, they also share the cache key, which routes them to the same cache.
+// Two conversations in the same directory must send identical bytes up to the request: system text, tools, and the project context that opens the first message. Only then can a provider serve that context from the cache the first of them wrote. On the Responses API, and on a Chat endpoint that accepts it, they also share the cache key, which routes them to the same cache. A subagent shares the bytes up to the delegation guidance, which only its parent gets.
 func TestFirstRequestsShareProjectContext(t *testing.T) {
 	for _, protocol := range []string{"openai-chat", "openai-responses", "anthropic"} {
 		t.Run(protocol, func(t *testing.T) {
@@ -75,9 +75,10 @@ func TestFirstRequestsShareProjectContext(t *testing.T) {
 				request int
 				parent  string
 				other   string
+				whole   bool
 			}{
-				{1, "Delegate via uio", "Agent request\nchild task"},
-				{3, "parent task", "another task"},
+				{1, "Delegate with uio", "---\nAGENTS.md\nproject-specific instructions", false},
+				{3, "parent task", "another task", true},
 			} {
 				other, otherKey := promptBytes(t, requests[testCase.request])
 				count := 0
@@ -85,7 +86,10 @@ func TestFirstRequestsShareProjectContext(t *testing.T) {
 					count++
 				}
 				if !bytes.HasPrefix(parent[count:], []byte(jsonText(testCase.parent))) || !bytes.HasPrefix(other[count:], []byte(jsonText(testCase.other))) {
-					t.Fatalf("request %d diverges before the role-specific text:\n%s\n---\n%s", testCase.request, parent[count:min(len(parent), count+80)], other[count:min(len(other), count+80)])
+					t.Fatalf("request %d diverges at the wrong place:\n%s\n---\n%s", testCase.request, parent[count:min(len(parent), count+80)], other[count:min(len(other), count+80)])
+				}
+				if !testCase.whole {
+					continue
 				}
 				if !bytes.Contains(parent[:count], []byte("project-specific instructions")) || !bytes.Contains(parent[:count], []byte("Write release notes.")) {
 					t.Fatal("shared prefix lacks the project context", string(parent[:count]))
