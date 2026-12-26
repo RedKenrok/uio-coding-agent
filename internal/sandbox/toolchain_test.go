@@ -51,6 +51,45 @@ func TestDeveloperToolCache(t *testing.T) {
 	})
 }
 
+// TestToolchainHomes protects the version managers whose starter programs look for the toolchain below HOME: commands have a private HOME, so they get a variable with the real folder when it exists, and the user's own value when there is one.
+func TestToolchainHomes(t *testing.T) {
+	for _, toolchain := range toolchainHomes {
+		t.Setenv(toolchain.variable, "")
+		_ = os.Unsetenv(toolchain.variable)
+	}
+	space := newSandboxed(t, false)
+	if value := variableValue(space.policy.Env, "RUSTUP_HOME"); value != "" {
+		t.Fatalf("RUSTUP_HOME is %q without the folder", value)
+	}
+	for _, toolchain := range toolchainHomes {
+		space.write(map[string]string{"../home/" + toolchain.folder + "/settings": "real\n"})
+	}
+	t.Setenv("VOLTA_HOME", "/own/volta")
+	space.rebuild(nil)
+	space.expect("cat \"$RUSTUP_HOME/settings\" \"$ASDF_DATA_DIR/settings\" \"$MISE_DATA_DIR/settings\"", true)
+	if value := variableValue(space.policy.Env, "VOLTA_HOME"); value != "/own/volta" {
+		t.Fatalf("VOLTA_HOME is %q", value)
+	}
+}
+
+// TestForwardedGoVariables protects the Go settings that sandbox.pass_env forwards: uio adds its own values to them instead of replacing them.
+func TestForwardedGoVariables(t *testing.T) {
+	t.Setenv("GOMODCACHE", "")
+	t.Setenv("GOPATH", "")
+	t.Setenv("GOFLAGS", "-tags=demo")
+	t.Setenv("GOPROXY", "https://modules.example")
+	t.Setenv("GOSUMDB", "sum.example")
+	space := newSandboxed(t, false)
+	space.write(map[string]string{"../home/go/pkg/mod/cache/download/a": ""})
+	space.rebuild(nil)
+	download := "file://" + filepath.Join(space.home, "go/pkg/mod/cache/download")
+	space.expect("test \"$GOFLAGS\" = -modcacherw && test \"$GOPROXY\" = "+download+",https://proxy.golang.org,direct", true)
+	space.rebuild(func(options *Options) { options.PassEnv = []string{"GOFLAGS", "GOPROXY", "GOSUMDB"} })
+	space.expect("test \"$GOFLAGS\" = '-tags=demo -modcacherw' && test \"$GOPROXY\" = "+download+",https://modules.example && test \"$GOSUMDB\" = off", true)
+	space.rebuild(func(options *Options) { options.Network = NetworkOn })
+	space.expect("test \"$GOSUMDB\" = sum.example", true)
+}
+
 // TestJavaBuildVariables protects Maven and Gradle, which find the home folder in the user's account and not in HOME: both get the private home, read the user's downloaded packages as a second repository, and keep options that the user forwards. Maven and Node also learn the address of the network proxy.
 func TestJavaBuildVariables(t *testing.T) {
 	space := newSandboxedMode(t, NetworkProxy, 4321)
@@ -89,12 +128,18 @@ func TestJavaBuildVariables(t *testing.T) {
 	if !strings.HasSuffix(value("MAVEN_OPTS"), " -Xmx1g") || value("GRADLE_USER_HOME") != "/own" || value("GRADLE_RO_DEP_CACHE") != filepath.Join(space.home, ".gradle", "caches") {
 		t.Fatalf("environment %v", space.policy.Env)
 	}
+	if err := space.policy.RemoveTemporary(); err != nil {
+		t.Fatal(err)
+	}
 	space.rebuild(func(options *Options) { options.Network, options.ProxyPort, options.PassEnv = NetworkOff, 0, nil })
 	if strings.Contains(value("MAVEN_OPTS"), "proxy") || value("NODE_USE_ENV_PROXY") != "" {
 		t.Fatalf("environment without a proxy %v", space.policy.Env)
 	}
 	if leftovers := Leftovers(space.options.DataDirectory, []string{space.project}, time.Hour, time.Now()); len(leftovers) != 0 {
 		t.Errorf("leftovers of a project in use: %v", leftovers)
+	}
+	if err := space.policy.RemoveTemporary(); err != nil {
+		t.Fatal(err)
 	}
 	if err := Remove(ProjectFolder(space.options.DataDirectory, space.project)); err != nil {
 		t.Fatal(err)
