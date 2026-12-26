@@ -12,8 +12,7 @@ answer is printed on stdout; progress and errors go to stderr.
   --max-steps N, --max-tokens N, --timeout SECONDS
                         bound each prompt of the subagent; it can only lower
                         this run's limits
-  --tools=off, --tools=on
-                        run the subagent without or with Bash
+  --tools=off, --tools  run the subagent without or with Bash
   --schema FILE         make the answer one JSON value that matches the JSON
                         Schema in FILE, or inline when it starts with {
   --json                print the result envelope as JSON

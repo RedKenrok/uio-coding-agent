@@ -321,7 +321,7 @@ func (currentTurn *turn) requestSkill(ctx context.Context, dependencies Dependen
 		return nil
 	}
 	if !currentTurn.catalog.Tools.Enabled {
-		return exitcode.With(core.ExitUsage, errors.New("explicit skills require tools; add --tools=on, or enable tools in the settings"))
+		return exitcode.With(core.ExitUsage, errors.New("explicit skills require tools; add --tools, or enable tools in the settings"))
 	}
 	skillCatalog := currentTurn.message.Skills
 	if currentTurn.discovered() == nil {

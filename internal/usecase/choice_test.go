@@ -35,7 +35,7 @@ func TestChildChoiceDefaultsOverridesAndStickyFields(t *testing.T) {
 	}
 }
 
-// TestRootRestrictionsHoldStartValues protects that the limits of a root run win over what a subagent started with: no tools stay off although --tools=on started it, and a lower step limit applies. The verbosity it started with counts as chosen, while one from a settings file does not.
+// TestRootRestrictionsHoldStartValues protects that the limits of a root run win over what a subagent started with: no tools stay off although --tools started it, and a lower step limit applies. The verbosity it started with counts as chosen, while one from a settings file does not.
 func TestRootRestrictionsHoldStartValues(t *testing.T) {
 	steps, tools := 30, true
 	start, _, err := config.Overrides{Tools: &tools, MaxSteps: &steps, Verbosity: "verbose"}.StartValues()

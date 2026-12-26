@@ -72,7 +72,7 @@ func TestStartFlagsStay(t *testing.T) {
 		notice   string
 	}{
 		{[]string{"--tools=off"}, "tools.enabled", false, []string{"--tools=on"}, true, "--tools=off"},
-		{[]string{"--tools=on"}, "tools.enabled", true, []string{"--tools=off"}, false, "--tools=on"},
+		{[]string{"--tools=on"}, "tools.enabled", true, []string{"--tools=off"}, false, "--tools"},
 		{[]string{"--network"}, "sandbox.network", "proxy", []string{"--network=off"}, "off", "--network"},
 		{[]string{"--network=on"}, "sandbox.network", "on", []string{"--network"}, "proxy", "--network=on"},
 		{[]string{"--max-steps", "5"}, "limits.max_steps", 5.0, []string{"--max-steps", "4"}, 4.0, "--max-steps 5"},
@@ -284,7 +284,7 @@ func TestStartValueHidesSettings(t *testing.T) {
 	}
 }
 
-// TestToolsFlag protects --tools. It wins over settings that disable tools, takes its value with = or a space, uses the last value when it is repeated, and does not give a model tools that it does not support.
+// TestToolsFlag protects --tools. It wins over settings that disable tools, means on without a value, takes a value only after =, uses the last one when it is repeated, and does not give a model tools that it does not support.
 func TestToolsFlag(t *testing.T) {
 	fixture := setup(t)
 	writeConfig(fixture, "[tools]\nenabled = false\n")
@@ -294,13 +294,14 @@ func TestToolsFlag(t *testing.T) {
 	expectSetting(fixture, "--tools=on", "tools.enabled", true)
 	fixture.run(0, "third")
 	expectSetting(fixture, "after --tools=on", "tools.enabled", false)
-	fixture.run(0, "--tools=off", "--tools", "on", "fourth")
-	expectSetting(fixture, "--tools on", "tools.enabled", true)
-	for _, arguments := range [][]string{{"--tools", "task"}, {"--tools=", "task"}, {"--tools=true", "task"}} {
-		if _, diagnostic := fixture.run(2, arguments...); !strings.Contains(diagnostic, "--tools requires on or off") {
-			t.Fatal(arguments, diagnostic)
+	fixture.run(0, "--tools=off", "--tools", "fourth")
+	expectSetting(fixture, "bare --tools", "tools.enabled", true)
+	for _, testCase := range []struct{ flag, want string }{{"--tools=", "--tools requires a nonempty value after ="}, {"--tools=true", "--tools accepts on or off (default on)"}} {
+		if _, diagnostic := fixture.run(2, testCase.flag, "task"); !strings.Contains(diagnostic, testCase.want) {
+			t.Fatal(testCase, diagnostic)
 		}
 	}
+	fixture.run(2, "--tools", "off", "task")
 	if settings, _ := fixture.run(0, "settings", "--tools=on", "get", "tools.enabled"); !strings.Contains(settings, "tools.enabled = true  (flag --tools)") {
 		t.Fatal(settings)
 	}

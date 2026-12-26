@@ -16,7 +16,6 @@ _uio_complete() {
   done
   case "$prev" in
     --conversation|-c) COMPREPLY=($(compgen -W "$(uio __complete conversations 2>/dev/null)" -- "$cur")); return ;;
-    --tools) COMPREPLY=($(compgen -W 'on off' -- "$cur")); return ;;
     --edit-file)
       COMPREPLY=()
       while IFS= read -r candidate; do COMPREPLY+=("$candidate"); done < <(compgen -f -- "$cur")

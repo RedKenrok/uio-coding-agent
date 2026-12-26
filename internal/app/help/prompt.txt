@@ -20,9 +20,8 @@ Kept until another prompt changes them:
 
 Kept for the whole conversation when they are on its first prompt, and for one
 prompt only on a later one:
-  --tools=on, --tools=off
-                        turn Bash on or off, whatever the settings or the first
-                        prompt chose
+  --tools               turn Bash on, whatever the settings or the first prompt
+                        chose (use --tools=off to turn it off)
   --network             let sandboxed commands use the proxy network (use
                         --network=on for full access)
   --max-steps N, --max-tokens N, --timeout SECONDS

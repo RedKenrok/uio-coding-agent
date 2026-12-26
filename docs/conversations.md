@@ -150,7 +150,7 @@ uio status --requests
 uio usage cache
 ```
 
-uio keeps every request an exact extension of the previous one so providers reuse their prompt cache; forks reuse their parent's cache, and conversations in the same project share their opening project context. Switching tools off and on (`--tools=off`, `--tools=on`) keeps the cache. Changing model, provider or endpoint, compacting, or sending a new `--schema` starts a new cached prefix.
+uio keeps every request an exact extension of the previous one so providers reuse their prompt cache; forks reuse their parent's cache, and conversations in the same project share their opening project context. Switching tools off and on (`--tools=off`, `--tools`) keeps the cache. Changing model, provider or endpoint, compacting, or sending a new `--schema` starts a new cached prefix.
 
 `uio status --requests [-c REF]` shows per-request input, cache read/write, read share, output tokens per second, cost and any miss reason (`first`, `rebuilt (CAUSE)`, `below_minimum`, `expired`, `schema`, `unexplained` or `unknown`). `uio usage cache` totals those reasons across all stored requests.
 

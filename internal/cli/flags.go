@@ -59,7 +59,7 @@ var Flags = []Flag{
 	}},
 	{Names: []string{"--conversation", "-c"}, Value: "REF", Help: "use another conversation", misuse: runOption, set: func(options *Options, value string) error { options.Conversation = value; return nil }},
 	{Names: []string{"--trust"}, Help: "trust this directory", misuse: runOption, set: func(options *Options, _ string) error { options.Trust = true; return nil }},
-	{Names: []string{"--tools"}, Value: "MODE", Choices: []string{"on", "off"}, Help: "turn Bash on or off, whatever the settings or the start of the conversation say", misuse: runOption, set: setTools},
+	{Names: []string{"--tools"}, Value: "MODE", OptionalValue: true, Choices: []string{"on", "off"}, Help: "turn Bash on, whatever the settings or the start of the conversation say (or --tools=off to turn it off)", misuse: runOption, set: setTools},
 	{Names: []string{"--set"}, Value: "KEY=VALUE", Help: "override a setting without changing the settings files (repeatable)", misuse: runOption, set: func(options *Options, value string) error {
 		options.Overrides.Set = append(options.Overrides.Set, value)
 		return nil
@@ -243,12 +243,12 @@ func setVerbosity(options *Options, level string) error {
 	return nil
 }
 
-// setTools parses --tools. Its value is required: with an optional one, "--tools off" would turn the tools on and send "off" as the prompt.
+// setTools parses --tools (defaulting to on when bare, or on or off when given as --tools=MODE).
 func setTools(options *Options, value string) error {
-	if value != "on" && value != "off" {
-		return errors.New("--tools requires on or off")
+	if value != "" && value != "on" && value != "off" {
+		return errors.New("--tools accepts on or off (default on)")
 	}
-	enabled := value == "on"
+	enabled := value != "off"
 	options.Overrides.Tools = &enabled
 	return nil
 }

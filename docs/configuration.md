@@ -45,7 +45,7 @@ The first prompt is the moment to set up a conversation. Each flag of a prompt b
 ```sh
 uio --new --tools=off --max-steps 5 "explain the parser"
 uio "and the lexer?"                       # no tools, at most 5 steps
-uio --tools=on "now fix the bug you found" # tools for this prompt only
+uio --tools "now fix the bug you found"    # tools for this prompt only
 uio status                                 # Started with: --max-steps 5 --tools=off
 ```
 

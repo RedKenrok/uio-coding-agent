@@ -12,7 +12,7 @@ func TestStartValueArgument(t *testing.T) {
 		want  string
 	}{
 		{StartValue{"tools.enabled", false, "--tools"}, "--tools=off"},
-		{StartValue{"tools.enabled", true, "--tools"}, "--tools=on"},
+		{StartValue{"tools.enabled", true, "--tools"}, "--tools"},
 		{StartValue{"sandbox.network", "proxy", "--network"}, "--network"},
 		{StartValue{"sandbox.network", "off", "--network"}, "--network=off"},
 		{StartValue{"limits.max_tokens", 25000000.0, "--max-tokens"}, "--max-tokens 25000000"},

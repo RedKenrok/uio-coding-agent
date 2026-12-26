@@ -24,7 +24,7 @@ type Overrides struct {
 	MaxTokens      *int64
 	// Verbosity is empty when no verbosity flag was given.
 	Verbosity string
-	// Tools is --tools=on or --tools=off, or nil without the flag.
+	// Tools is --tools or --tools=off, or nil without the flag.
 	Tools *bool
 	// Network overrides sandbox.network: "proxy" for bare --network, or an explicit mode such as "on" for --network=on.
 	Network string

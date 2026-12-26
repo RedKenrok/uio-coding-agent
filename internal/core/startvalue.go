@@ -27,10 +27,11 @@ func (start StartValue) Argument() string {
 	case "--quiet", "--verbose":
 		return start.Flag
 	case "--tools":
+		// The bare flag means on.
 		if start.Value == true {
-			return "--tools=on"
+			return start.Flag
 		}
-		return "--tools=off"
+		return start.Flag + "=off"
 	case "--network":
 		// The bare flag means the proxy network.
 		if text == "proxy" {

@@ -98,7 +98,7 @@ after_run = ["./scripts/record-result"]
 
 `--tools=off` (or `tools.enabled = false`) revokes Bash while keeping the frozen tool definition so the [prompt cache](conversations.md#prompt-cache) stays warm. Any model call to Bash returns `not_run` ([exact text](reference/bash-tool.md#arguments)) and counts as a step. A conversation that starts without tools gets the instructions about them with the first prompt that allows them. Malformed Bash calls also return `not_run` with the expected shape so the model can retry.
 
-On the first prompt, `--tools=off` counts for the whole conversation, and on a later prompt it counts once. `--tools=on` gives Bash back for one prompt, also when the settings disable it. A subagent gets no tools that its root run does not have ([how long a flag counts](configuration.md#how-long-a-flag-counts)).
+On the first prompt, `--tools=off` counts for the whole conversation, and on a later prompt it counts once. `--tools` gives Bash back for one prompt, also when the settings disable it. A subagent gets no tools that its root run does not have ([how long a flag counts](configuration.md#how-long-a-flag-counts)).
 
 ## Delegate work
 
