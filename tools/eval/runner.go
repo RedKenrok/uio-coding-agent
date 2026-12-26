@@ -25,6 +25,8 @@ type RunConfig struct {
 	ConfigHome string
 	Timeout    time.Duration
 	Tasks      []Task
+	// Settings are KEY=VALUE pairs that every prompt gets through --set.
+	Settings []string
 }
 
 // TaskResult records the outcome and resource usage of one task run.
@@ -50,6 +52,8 @@ type TaskResult struct {
 	GutterPatchFailures int      `json:"gutter_patch_failures"`
 	// RepeatedAfterCut counts commands that ran again with the same text after their output was cut, without an edit in between.
 	RepeatedAfterCut int `json:"repeated_after_cut"`
+	// SessionScripts counts the commands that ran a script in bash_session.
+	SessionScripts int `json:"session_scripts"`
 }
 
 // SuiteReport holds every task result for one build and model pair.
@@ -170,9 +174,13 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 	environment := buildTaskEnvironment(dataDirectory, config.ConfigHome, task.ID)
 	started := time.Now()
 
+	arguments := slices.Clone(task.Args)
+	for _, setting := range config.Settings {
+		arguments = append(arguments, "--set", setting)
+	}
 	conversationID := ""
 	if task.SetupPrompt != "" {
-		setupArgs := buildPromptArgs(config.Model, "", task.Args, false, "")
+		setupArgs := buildPromptArgs(config.Model, "", arguments, false, "")
 		setupArgs = append(setupArgs, task.SetupPrompt)
 		setupEnvelope, setupCode, setupErr := invokeUIO(taskCtx, config.Binary, repository, environment, "", setupArgs)
 		result.Steps += setupEnvelope.Steps
@@ -201,7 +209,7 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 		}
 	}
 
-	mainArgs := buildPromptArgs(config.Model, conversationID, task.Args, task.Schema != "", task.Schema)
+	mainArgs := buildPromptArgs(config.Model, conversationID, arguments, task.Schema != "", task.Schema)
 	mainArgs = append(mainArgs, task.Prompt)
 	envelope, exitCode, runErr := invokeUIO(taskCtx, config.Binary, repository, environment, task.Stdin, mainArgs)
 	result.ElapsedMS = time.Since(started).Milliseconds()
@@ -219,6 +227,7 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 		result.RereadsBeforeEdit = metrics.rereadsBeforeEdit
 		result.GutterPatchFailures = metrics.gutterFailures
 		result.RepeatedAfterCut = metrics.repeatedAfterCut
+		result.SessionScripts = metrics.sessionScripts
 	}
 
 	afterFiles, err := snapshotWorkspaceFiles(repository)
@@ -440,6 +449,8 @@ type historyMetrics struct {
 	gutterFailures int
 	// repeatedAfterCut counts commands that ran again with the same text after their output was cut. A command that runs again after an edit does not count, because its output can be new.
 	repeatedAfterCut int
+	// sessionScripts counts commands that ran a script in bash_session.
+	sessionScripts int
 }
 
 // inspectHistoryMetrics runs "uio history --events -c ID --json" and counts the habits in it. A history that cannot be read counts nothing.
@@ -464,6 +475,9 @@ var gutterLinePattern = regexp.MustCompile(`(?m)^[ +-]?\s*\d+(?:\t|\s{2,})\S`)
 
 // cutPattern matches the marker that replaces the middle of a cut output.
 var cutPattern = regexp.MustCompile(`(?m)^\[\S+ \S+ omitted, about \d+ tokens`)
+
+// sessionPattern matches a command that calls bash_session with a script.
+var sessionPattern = regexp.MustCompile(`(?m)(?:^|[;&|]\s*)bash_session\s+(?:<<|-c)`)
 
 // deliveredResult is the part of a tool_result payload, or of one call in a late_results notice, that the metrics need.
 type deliveredResult struct {
@@ -549,6 +563,9 @@ func analyzeHistoryEvents(eventsJSON []byte) historyMetrics {
 				commandsByCall[call.ID] = arguments.Commands
 				for _, commandText := range arguments.Commands {
 					trimmed := strings.TrimSpace(commandText)
+					if sessionPattern.MatchString(trimmed) {
+						metrics.sessionScripts++
+					}
 					if cutTexts[trimmed] {
 						metrics.repeatedAfterCut++
 					}
@@ -675,7 +692,7 @@ func FormatReport(report SuiteReport) string {
 		rate = 100.0 * float64(report.Passed) / float64(report.Total)
 	}
 	fmt.Fprintf(&builder, "Build: %s  Model: %s  Pass rate: %d/%d (%.1f%%)\n", report.Build, report.Model, report.Passed, report.Total, rate)
-	builder.WriteString("Task                       Result  Steps  Billed  Cost      Time    Outside  Rereads  GutterFail  Repeats\n")
+	builder.WriteString("Task                       Result  Steps  Billed  Cost      Time    Outside  Rereads  GutterFail  Repeats  Sessions\n")
 	for _, taskResult := range report.Results {
 		verdict := "FAIL"
 		if taskResult.Passed {
@@ -689,10 +706,10 @@ func FormatReport(report SuiteReport) string {
 		if taskResult.CostUSD != nil {
 			cost = fmt.Sprintf("$%.4f", *taskResult.CostUSD)
 		}
-		fmt.Fprintf(&builder, "%-26s %-6s  %-5d  %-6s  %-8s  %-6s  %-7d  %-7d  %-10d  %d\n",
+		fmt.Fprintf(&builder, "%-26s %-6s  %-5d  %-6s  %-8s  %-6s  %-7d  %-7d  %-10d  %-7d  %d\n",
 			taskResult.TaskID, verdict, taskResult.Steps, billed, cost,
 			fmt.Sprintf("%.1fs", float64(taskResult.ElapsedMS)/1000.0),
-			len(taskResult.UnexpectedFiles), taskResult.RereadsBeforeEdit, taskResult.GutterPatchFailures, taskResult.RepeatedAfterCut)
+			len(taskResult.UnexpectedFiles), taskResult.RereadsBeforeEdit, taskResult.GutterPatchFailures, taskResult.RepeatedAfterCut, taskResult.SessionScripts)
 	}
 	return builder.String()
 }

@@ -4,10 +4,9 @@ The model has the command [`bash_session`](../reference/bash-tool.md#bash_sessio
 
 ## Measure the effect
 
-- Add two tasks to `tools/eval` that need the same data in several steps.
-- Let `tools/eval -compare` compare two settings folders with one binary, because the setting is the only difference.
-- Count how often models use `bash_session`.
-- Run it with at least one large and one small model, several times for each arm. This costs money with a hosted model.
+- Run `go run ./tools/eval -model MODEL -compare-set tools.bash_session=false` with at least one large and one small model, several times. This costs money with a hosted model.
+- Compare the tasks `same-data-questions` and `follow-references` first, and then the whole suite. Judge the cost per solved task, not tokens alone. The column `Sessions` counts scripts in `bash_session`.
+- Record the results in the [findings](../technical/performance/findings.md#bash_session). Then remove this plan and its line in the [plan index](README.md).
 
 ## Acceptance
 

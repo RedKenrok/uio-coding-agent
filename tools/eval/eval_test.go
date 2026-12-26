@@ -7,16 +7,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-// TestBuiltinTasksAreReproducible verifies all twelve tasks exist, produce deterministic Git commit hashes across separate workspaces, and start in a failing state before the agent runs.
+// TestBuiltinTasksAreReproducible verifies all fourteen tasks exist, produce deterministic Git commit hashes across separate workspaces, and start in a failing state before the agent runs.
 func TestBuiltinTasksAreReproducible(t *testing.T) {
 	tasks := BuiltinTasks()
-	if len(tasks) != 12 {
-		t.Fatalf("expected 12 built-in tasks, got %d", len(tasks))
+	if len(tasks) != 14 {
+		t.Fatalf("expected 14 built-in tasks, got %d", len(tasks))
 	}
 	seenIDs := map[string]bool{}
 	firstRoot := t.TempDir()
@@ -207,6 +208,104 @@ func TestLongOutputTasksCanBeSolved(t *testing.T) {
 	}
 	if err = tasks[1].CheckAnswer(TaskOutput{Response: parsed[811].Customer + " and " + parsed[1589].Total}); err != nil {
 		t.Fatal(err, parsed[811], parsed[1589])
+	}
+}
+
+// TestStepTasksExpectTheRightAnswers protects the two tasks about one slow report: the expected answers follow from what the scripts print, and no other answer fits equally well.
+func TestStepTasksExpectTheRightAnswers(t *testing.T) {
+	tasks, err := selectTasks("same-data-questions,follow-references")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := func(task Task) []string {
+		workspace, _, _, err := prepareWorkspace(t.TempDir(), task)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name := range task.Files {
+			output, err := exec.Command("sh", filepath.Join(workspace, name)).Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return strings.Split(strings.TrimSpace(string(output)), "\n")
+		}
+		return nil
+	}
+	// most is the key with the highest count, which must be the only one.
+	most := func(counts map[string]int) string {
+		best, tied := "", false
+		for key, count := range counts {
+			if best == "" || count > counts[best] {
+				best, tied = key, false
+			} else if count == counts[best] {
+				tied = true
+			}
+		}
+		if tied {
+			t.Fatal("the answer is not unique", counts)
+		}
+		return best
+	}
+	type delivery struct {
+		supplier, product string
+		days              int
+	}
+	var late []delivery
+	suppliers, products, total := map[string]int{}, map[string]int{}, 0
+	for _, line := range report(tasks[0]) {
+		fields := strings.Split(line, ",")
+		days, err := strconv.Atoi(fields[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if days > 0 {
+			late = append(late, delivery{fields[0], fields[1], days})
+			suppliers[fields[0]]++
+		}
+	}
+	supplier := most(suppliers)
+	for _, item := range late {
+		if item.supplier == supplier {
+			products[item.product]++
+		}
+	}
+	product := most(products)
+	for _, item := range late {
+		if item.supplier == supplier && item.product == product {
+			total += item.days
+		}
+	}
+	if err = tasks[0].CheckAnswer(TaskOutput{Response: fmt.Sprintf("%s, %s, %d", supplier, product, total)}); err != nil {
+		t.Fatal(err, supplier, product, total)
+	}
+	services := map[string][]string{}
+	for _, line := range report(tasks[1]) {
+		fields := strings.Fields(line)
+		services[fields[0]] = fields
+	}
+	current, steps := "service-29", 0
+	for services[current][2] != "-" {
+		current = services[current][2]
+		if steps++; steps > 10 {
+			t.Fatal("the chain does not end")
+		}
+	}
+	if err = tasks[1].CheckAnswer(TaskOutput{Response: strings.Join(services[current], " ")}); err != nil || steps < 4 {
+		t.Fatal(err, services[current], steps)
+	}
+}
+
+// TestSessionScriptsAreCounted protects the measure of whether models use bash_session: scripts count, while other options and a mention of the name do not.
+func TestSessionScriptsAreCounted(t *testing.T) {
+	for command, want := range map[string]int{"bash_session <<'EOF'\nls\nEOF": 1, "cd sub && bash_session -c 'ls'": 1, "bash_session --list": 0, "rg bash_session <<<text": 0} {
+		arguments, err := json.Marshal(map[string]any{"commands": []string{command}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		events := fmt.Sprintf(`{"events":[{"kind":"assistant_turn","payload":{"calls":[{"id":"one","arguments":%q}]}}]}`, arguments)
+		if metrics := analyzeHistoryEvents([]byte(events)); metrics.sessionScripts != want {
+			t.Errorf("%s: %d, want %d", command, metrics.sessionScripts, want)
+		}
 	}
 }
 
