@@ -13,12 +13,6 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 )
 
-// delegationGuidance is the core rule for primary agents that may start subagents.
-const delegationGuidance = "Delegate via uio in Bash with all needed context; subagents cannot delegate."
-
-// parallelDelegationExample shows the command shape for several concurrent subagents, which a limit of one does not allow.
-const parallelDelegationExample = "Parallel: uio --name anne '...' & uio --name bea '...' & wait. Reuse names for follow-ups. Assign separate files or worktrees and review results."
-
 // Admission is everything that shapes the text of one user message.
 type Admission struct {
 	// Previous is the conversation's latest message, including one inherited through a fork or a summary; nil for the first message.
@@ -51,13 +45,8 @@ func Request(admission Admission) (text string, shared int) {
 		discovery.EditFormat = admission.Message.Context.Settings.EditFormat
 		discovery.Images = admission.Message.Context.Settings.Images
 		discovery.PDFs = admission.Message.Context.Settings.PDFs
-		context, specific := Opening(discovery, delegation)
-		text = context
-		// The sandbox text comes before the role's own text, so a subagent's first request shares it with its parent's in the prompt cache. It stays after the project context, which conversations with other sandbox settings share.
-		if sandbox := admission.Message.Context.Settings.Sandbox; admission.Tools && sandbox != "" {
-			text += "---\n" + sandbox + "\n"
-		}
-		text += specific
+		context, specific := Opening(discovery, admission.Message.Context.Settings.Sandbox, delegation)
+		text = context + specific
 		if checks := admission.Message.Context.Settings.Checks; admission.Tools && admission.Settings.Role == core.RolePrimary && len(checks) > 0 {
 			text += "---\n" + ChecksGuidance(checks) + "\n"
 		}
@@ -100,9 +89,10 @@ func contextNotice(previous *store.Message, message store.Message, admission cor
 	}
 	if previous != nil {
 		lines = append(lines, settingNotices(&previous.Context.Settings, message.Context.Settings, tools, admission.Role)...)
-		// A changed delegation limit needs its current guidance, but not a dump of unrelated operational settings. Newly granted tools already include it above.
-		if tools && admission.Role == core.RolePrimary && !justGranted && previous.Context.Settings.MaxSubagents != admission.MaxSubagents {
-			lines = append(lines, Delegation(admission.SubagentSettings))
+		// The guidance depends on the limit only where the example would be refused, so most changes of the limit say nothing. Newly granted tools already include it above.
+		before := core.SubagentSettings{MaxSubagents: previous.Context.Settings.MaxSubagents}
+		if guidance := Delegation(admission.SubagentSettings); tools && admission.Role == core.RolePrimary && !justGranted && guidance != Delegation(before) {
+			lines = append(lines, guidance)
 		}
 	}
 	if len(lines) == 0 {
@@ -228,32 +218,19 @@ func listFiles(entries []string) string {
 	return strings.Join(entries[:restoreNoticeFiles], ", ") + fmt.Sprintf(" and %d more", len(entries)-restoreNoticeFiles)
 }
 
-// Delegation explains how a primary run may start subagents under its limits.
+// Delegation explains in one paragraph how a primary run starts subagents. It leaves out the limit, and the default model and how to change it: the user states a wish for these, uio help explains the options, and uio refuses a subagent over the limit with a reason. A subagent that tries to delegate is refused in the same way.
 func Delegation(settings core.SubagentSettings) string {
-	guidance := delegationInstructions(settings.MaxSubagents)
-	if settings.MaxSubagents <= 0 || settings.SubagentModel == "" {
-		return guidance
-	}
-	// An empty effort is named in words, because a quoted empty string tells the model nothing and invites it to pass --effort "".
-	if settings.SubagentEffort == "" {
-		return fmt.Sprintf("%s New child model %q at the provider's default effort. Use --model and --effort per child to choose differently. Follow-ups retain their admitted choices unless explicitly changed.", guidance, settings.SubagentModel)
-	}
-	return fmt.Sprintf("%s New child model %q, effort %q. Use --model and --effort per child to choose differently; empty effort uses the provider default. Follow-ups retain their admitted choices unless explicitly changed.", guidance, settings.SubagentModel, settings.SubagentEffort)
-}
-
-// delegationInstructions is the delegation guidance for a limit on concurrent subagents. It stays one paragraph so it can be embedded in notices.
-func delegationInstructions(maximumSubagents int) string {
-	// A zero limit forbids all children, not just parallel children. Do not suggest a command that the root policy would refuse in that case.
-	if maximumSubagents <= 0 {
+	// A zero limit forbids all children, not just parallel children. Do not suggest a command that the root policy would refuse, there or for a limit of one.
+	switch {
+	case settings.MaxSubagents <= 0:
 		return "Delegation is disabled this run; you cannot start subagents."
+	case settings.MaxSubagents == 1:
+		return "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up."
 	}
-	if maximumSubagents == 1 {
-		return delegationGuidance + " Concurrent subagents are not allowed. Example: uio '...'."
-	}
-	return fmt.Sprintf("%s %s Maximum concurrent subagents: %d.", delegationGuidance, parallelDelegationExample, maximumSubagents)
+	return "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up."
 }
 
-// settingNotices lists the model-visible settings that differ between two messages, one line each in a stable (sorted) order. Settings the model cannot act on in its current situation are left out: tool and subagent settings without tools, and subagent settings for non-primary roles. A nil previous means there is nothing to compare with, so the initial settings add no noise.
+// settingNotices lists the model-visible settings that differ between two messages, one line each in a stable (sorted) order. Settings the model cannot act on in its current situation are left out: tool and subagent settings without tools, and subagent settings for non-primary roles. The default model and effort of new subagents are left out, because the delegation guidance does not name them. A nil previous means there is nothing to compare with, so the initial settings add no noise.
 func settingNotices(previous *store.ContextSettings, current store.ContextSettings, tools bool, role core.RunRole) []string {
 	if previous == nil {
 		return nil
@@ -261,7 +238,6 @@ func settingNotices(previous *store.ContextSettings, current store.ContextSettin
 	values := func(settings store.ContextSettings) map[string]any {
 		return map[string]any{
 			"model": settings.Model, "effort": settings.Effort,
-			"subagent_model": settings.SubagentModel, "subagent_effort": settings.SubagentEffort,
 			"max_steps":    settings.MaxSteps,
 			"token_budget": settings.TokenBudget, "subagent_budget": settings.SubagentBudget,
 			"run_timeout_seconds": settings.RunTimeout, "tool_timeout_seconds": settings.ToolTimeout,

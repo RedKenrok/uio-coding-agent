@@ -97,7 +97,7 @@ func TestAttachHiddenFileWarns(t *testing.T) {
 	}
 }
 
-// TestUntrackedCredentialsInSandbox protects a key that Git does not track, through a whole run: a command cannot read it, the note names the setting that opens it, a uio started from the sandbox cannot attach it, the model and uio status know the names, and a person who attaches it is warned. A key that a command makes itself is usable in that command.
+// TestUntrackedCredentialsInSandbox protects a key that Git does not track, through a whole run: a command cannot read it, the note names the setting that opens it, a uio started from the sandbox cannot attach it, uio status knows the names, and a person who attaches it is warned. A key that a command makes itself is usable in that command.
 func TestUntrackedCredentialsInSandbox(t *testing.T) {
 	fixture := setup(t)
 	gitProject(t, fixture, map[string]string{"main.go": "package main\n"})
@@ -114,11 +114,6 @@ func TestUntrackedCredentialsInSandbox(t *testing.T) {
 			t.Errorf("tool output lacks %q:\n%s", want, result)
 		}
 	}
-	fakeProvider.mutex.Lock()
-	if !bytes.Contains(fakeProvider.requests[0], []byte("when Git does not track them: credentials.json")) {
-		t.Error("the first message does not name the credential files")
-	}
-	fakeProvider.mutex.Unlock()
 	if status, _ := fixture.runReal(0, "status", "--json"); !strings.Contains(status, `"hidden_untracked_files":["credentials.json"`) {
 		t.Errorf("uio status does not name the credential files:\n%s", status)
 	}

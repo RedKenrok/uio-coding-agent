@@ -24,50 +24,27 @@ const BashProcessGuidance = "Calls start fresh in the pinned directory; cd/expor
 const RevokedNotice = "Tool access has been revoked."
 const GrantedNotice = "Tool access has been granted."
 
-// Sandbox is what the first message tells the model about the shell sandbox: the network mode with its hosts, the user's extra paths, the hidden files, those that are hidden only when Git does not track them, and the files the user protects or opens on top of the built-in ones.
+// Sandbox is what the model is told about the shell sandbox: the network mode with its hosts and the user's extra paths.
 type Sandbox struct {
 	Network        string
 	BuiltinDomains bool
 	AllowedDomains []string
 	ReadPaths      []string
 	WritePaths     []string
-	Hidden         []string
-	Untracked      []string
-	Protected      []string
-	Editable       []string
 }
 
-// SandboxSummary tells the model what its commands can reach, so it does not spend steps finding the limits by trial. It names the user's extra paths, because a task may depend on them.
+// SandboxSummary tells the model the limits that shape how it plans: where commands can write and whether they reach the network. It names the user's extra paths, because a task may depend on them. Everything else, such as the files that commands cannot read, is left out, because the note on a refused command explains it when it matters (see denialNote in internal/tools/bash).
 func SandboxSummary(sandbox Sandbox) string {
-	text := "Commands run in a sandbox. " +
-		"They can read and write the project, $HOME and $TMPDIR (private folders, not the user's), and read system and toolchain folders. " +
-		"They cannot read the rest of the user's home folder, change Git hooks, Git config, shell startup files, files that start programs in editors and coding agents (such as .vscode/tasks.json, .husky and .claude/settings.json) or .agents/uio.toml, or use Unix sockets outside $TMPDIR."
-	if len(sandbox.Editable) > 0 {
-		text += " The user lets them change these after all: " + strings.Join(sandbox.Editable, ", ") + "."
-	}
-	if len(sandbox.Protected) > 0 {
-		text += " Also read-only: " + strings.Join(sandbox.Protected, ", ") + "."
-	}
+	text := "Commands run in a sandbox. They can write only to the project, $TMPDIR and a private $HOME."
 	if len(sandbox.ReadPaths) > 0 {
 		text += " Also readable: " + strings.Join(sandbox.ReadPaths, ", ") + "."
 	}
 	if len(sandbox.WritePaths) > 0 {
 		text += " Also writable: " + strings.Join(sandbox.WritePaths, ", ") + "."
 	}
-	if len(sandbox.Hidden) > 0 {
-		// Without the request to ask, a model that meets a refusal tends to look for the value elsewhere, such as in the shell history or a copy of the file.
-		text += " Secret files are hidden: " + strings.Join(sandbox.Hidden, ", ")
-		if slices.Contains(sandbox.Hidden, ".env.*") {
-			text += " (.env.example, .env.sample, .env.template and .env.dist stay readable)"
-		}
-		if len(sandbox.Untracked) > 0 {
-			text += "; and, when Git does not track them: " + strings.Join(sandbox.Untracked, ", ")
-		}
-		text += ". If the task needs a value from one, ask the user."
-	}
 	switch sandbox.Network {
 	case "on":
-		return text + " Network: on."
+		return text + " Network access allowed."
 	case "proxy":
 		hosts := sandbox.AllowedDomains
 		if sandbox.BuiltinDomains {
@@ -76,23 +53,19 @@ func SandboxSummary(sandbox Sandbox) string {
 		if len(hosts) == 0 {
 			hosts = []string{"no hosts"}
 		}
-		return text + " Network: only through the proxy in HTTPS_PROXY and ALL_PROXY, to " + strings.Join(hosts, ", ") + "."
+		return text + " Network access only through the proxy in HTTPS_PROXY and ALL_PROXY, to " + strings.Join(hosts, ", ") + "."
 	}
-	return text + " Network: off."
+	return text + " Network access disallowed."
 }
 
 // ProjectChange builds the notice text added after inherited history when a conversation is forked into another folder with uio fork --here. It names the new working directory and carries the new project's instructions, skills and sandbox summary, stating that they replace the ones from the start of the conversation.
 func ProjectChange(discovery session.Context, sandbox string, tools bool) string {
 	discovery.Tools = tools
-	context, _ := Opening(discovery, "")
+	context, _ := Opening(discovery, sandbox, "")
 	var builder strings.Builder
 	fmt.Fprintf(&builder, "This conversation was forked into a new folder: %s\n", discovery.Dir)
 	builder.WriteString("The working directory, project instructions, skill catalog and sandbox rules below replace the ones at the start of the conversation. Bash commands now start in this folder.\n---\n")
 	builder.WriteString(strings.TrimSpace(context))
-	if tools && sandbox != "" {
-		builder.WriteString("\n---\n")
-		builder.WriteString(sandbox)
-	}
 	return builder.String()
 }
 
@@ -111,21 +84,21 @@ func BashGuidance(commands []string, _ string, _ string, images, documents bool)
 	return strings.Join(lines, "\n")
 }
 
-// SessionGuidance tells the model what bash_session is for. The list of commands decides whether it is shown, and that list is frozen with the conversation, so a later request repeats the same bytes.
-const SessionGuidance = "To keep variables, functions and cd for later commands of this run, run scripts with bash_session <<'EOF', one at a time; for example, load data once and look at it in steps."
+// SessionGuidance tells the model what bash_session does, and leaves it to the user or the model when to use it. The list of commands decides whether it is shown, and that list is frozen with the conversation, so a later request repeats the same bytes.
+const SessionGuidance = "To keep bash state for later calls, run scripts with bash_session <<'EOF', one at a time."
 
 // ImageGuidance tells a model that reads images how to look at image files. Any whole image in a command's output reaches the model, with the text around it kept, so one short line is enough. The formats are left out: binary output in another format gets a note that names them, so they cost tokens only when they matter.
-const ImageGuidance = "To see image files, print them with cat."
+const ImageGuidance = "Call cat on images to see them."
 
 // FileGuidance is the line that tells a model how to look at the kinds of file it reads, or "" for a model that reads neither images nor PDFs.
 func FileGuidance(images, documents bool) string {
 	switch {
 	case images && documents:
-		return "To see image or PDF files, print them with cat."
+		return "Call cat on images and PDFs to see them."
 	case images:
 		return ImageGuidance
 	case documents:
-		return "To see PDF files, print them with cat."
+		return "Call cat on PDFs to see them."
 	}
 	return ""
 }
@@ -159,16 +132,13 @@ func EditGuidance(format string) string {
 // ShellEditGuidance tells a model without apply_patch how to edit files with the commands of macOS. Each part covers a failure that looks like success or that models run into: git apply --recount accepts the wrong line counts models write but misreads a second file, sed exits 0 when nothing matches and rejects the GNU form of -i, and patch without -N reverts a patch that is already applied, because stdin is empty and its question defaults to yes.
 const ShellEditGuidance = "Edit several lines with git apply --recount <<'EOF', then --- a/PATH, +++ b/PATH and @@ -1,3 +1,3 @@ hunks with unchanged lines around each change, one file per patch. It writes nothing unless every hunk fits. Do not edit one file from parallel commands. macOS sed needs an empty backup suffix to edit in place: sed -i '' 's/old/new/' FILE. It exits 0 when nothing matched, so check the result. Run patch with -N, or it reverts a patch that is already applied."
 
-// Opening renders the start of a conversation's first message as two parts. Shared is the project context from Context. Specific is what differs between roles: the delegation guidance of a primary agent, or the revoked notice of a first message without tool access; it is empty for a subagent or a summary target with tools.
+// Opening renders the start of a conversation's first message as two parts. Shared is the project context from Context. Specific is the revoked notice of a first message without tool access, and is empty with tools.
 //
-// The order matters for prompt caching. Providers reuse only an identical request prefix, so everything that every conversation, subagent and summary target in one directory has in common comes first, and the first byte that differs between them comes after it.
-func Opening(snapshot session.Context, delegation string) (shared, specific string) {
-	shared = Context(snapshot)
-	switch {
-	case !snapshot.Tools:
+// The order matters for prompt caching. Providers reuse only an identical request prefix, so the project context comes first, and new conversations with the same directory, files and settings share all of it. A subagent gets no delegation guidance, so it shares the text above that line with its parent.
+func Opening(snapshot session.Context, sandbox, delegation string) (shared, specific string) {
+	shared = Context(snapshot, sandbox, delegation)
+	if !snapshot.Tools {
 		specific = "---\n" + RevokedNotice + "\n"
-	case delegation != "":
-		specific = "---\n" + delegation + "\n"
 	}
 	return shared, specific
 }
@@ -232,19 +202,21 @@ func formatSkillCatalog(directory, skillsPath, globalSkillsPath string, skills [
 	return builder.String()
 }
 
-// Context renders the project context of a first message: environment, working directory, conversation-specific command/media hints, project instructions and the skill catalog. Fixed harness guidance lives in the system role. Nothing in Context depends on the role, the run's limits or the request, which keeps it byte-identical for every conversation started in the same directory with the same settings and files.
-func Context(snapshot session.Context) string {
+// Context renders the project context of a first message: environment, working directory, command and media hints, the sandbox summary, the delegation guidance of a primary agent, project instructions and the skill catalog. What uio says comes before what the project says. Fixed harness guidance lives in the system role. Nothing in Context depends on the request, which keeps it byte-identical for every conversation that a user starts in the same directory with the same settings and files.
+func Context(snapshot session.Context, sandbox, delegation string) string {
 	var builder strings.Builder
 	if snapshot.OS != "" {
 		fmt.Fprintf(&builder, "Environment: %s/%s\n", snapshot.OS, snapshot.Arch)
 	}
 	fmt.Fprintf(&builder, "Pinned working directory: %s\n", snapshot.Dir)
 	if snapshot.Tools {
-		if hints := BashGuidance(snapshot.Commands, snapshot.OS, snapshot.EditFormat, snapshot.Images, snapshot.PDFs); hints != "" {
-			builder.WriteString(hints + "\n")
+		// The delegation guidance is last, because subagents share the lines above it with their parent in the prompt cache.
+		for _, guidance := range []string{BashGuidance(snapshot.Commands, snapshot.OS, snapshot.EditFormat, snapshot.Images, snapshot.PDFs), sandbox, delegation} {
+			if guidance != "" {
+				builder.WriteString(guidance + "\n")
+			}
 		}
 	}
-	// With tools the model could go looking for an instruction file, so a missing one is stated rather than left out; without tools it could not look anyway.
 	switch {
 	case len(snapshot.InstructionFiles) > 0:
 		builder.WriteString(formatInstructionFiles(snapshot.Dir, snapshot.InstructionFiles))
@@ -254,8 +226,6 @@ func Context(snapshot session.Context) string {
 		if !strings.HasSuffix(snapshot.Instructions, "\n") {
 			builder.WriteByte('\n')
 		}
-	case snapshot.Tools:
-		builder.WriteString("---\nAGENTS.md\nNo AGENTS.md was discovered.\n")
 	}
 	if snapshot.Tools && len(snapshot.Skills) > 0 {
 		builder.WriteString("---\n")

@@ -233,11 +233,11 @@ The first user message of a conversation carries the session context: the workin
 
 A later user message carries a `Context changes` section when the invocation directory, the tool access or an agent-relevant effective setting differs from the preceding admitted message. A tool access change is its first line: "Tool access has been revoked." or "Tool access has been granted." Location notes distinguish the user's directory from the pinned Bash directory.
 
-Primary tool-enabled first messages include the current maximum subagent concurrency alongside the `uio` explanation. They do not include an operational settings dump. The explanation follows the project context. So the context is byte-identical for every conversation and subagent started in the same directory. The event records its length as `shared_context_bytes`, and the conversation records its hash as `context_hash` ([caching across invocations](requests-and-replay.md#caching-across-invocations)). Requests are labelled `User request` for primary agents and `Agent request` for subagents.
+Primary tool-enabled first messages explain how to start subagents with `uio`, without the limit or the default model. They do not include an operational settings dump. The explanation is part of the project context, which is byte-identical for every conversation that a user starts in the same directory with the same settings. The event records its length as `shared_context_bytes`, and the conversation records its hash as `context_hash` ([caching across invocations](requests-and-replay.md#caching-across-invocations)). Requests are labelled `User request` for primary agents and `Agent request` for subagents.
 
 `internal/prompt` renders the context sections once, inside the admitting transaction, after the token limit of the run is fixed (`Message.Render`). The text is stored inside the event and replayed from storage. It is never regenerated. A credential-free `turn_context` snapshot stays in the local event for comparisons. Providers receive only rendered text and separately attributed attachments.
 
-The snapshot does not hold the starting model and effort for new subagents. They are stored once, as `runs.subagent_model` and `subagent_effort`. Loading the previous message fills them from the row of its run (`lastMessage` in `internal/store/context.go`), so a change is still announced.
+The snapshot does not hold the starting model and effort for new subagents. They are stored once, as `runs.subagent_model` and `subagent_effort`. Loading the previous message fills them from the row of its run (`lastMessage` in `internal/store/context.go`), as part of its settings.
 
 ### Write ordering
 

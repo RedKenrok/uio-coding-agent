@@ -78,7 +78,7 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	}
 	fixture.run(0, "--trust", "enabled")
 	enabled := latestMessage(fixture)
-	if !strings.Contains(enabled.Text, prompt.GrantedNotice) || !strings.Contains(enabled.Text, "Non-exhaustive list of available Bash commands:") || !strings.Contains(enabled.Text, "Delegate via uio in Bash") {
+	if !strings.Contains(enabled.Text, prompt.GrantedNotice) || !strings.Contains(enabled.Text, "Non-exhaustive list of available Bash commands:") || !strings.Contains(enabled.Text, "Delegate with uio, ") {
 		t.Fatal(enabled.Text)
 	}
 	currentSystem, currentHash, pending := frozenPrompt(fixture)
@@ -107,7 +107,7 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	}
 }
 
-// TestInitialInstructionsPlacement protects the layout of the first message: instructions appear once, without fences or a redundant tool-access line, and the delegation guidance follows the shared project context.
+// TestInitialInstructionsPlacement protects the layout of the first message: instructions appear once, without fences or a redundant tool-access line, and the guidance of uio, with that on delegation last, comes before them.
 func TestInitialInstructionsPlacement(t *testing.T) {
 	fixture := setup(t)
 	if err := os.WriteFile(filepath.Join(fixture.workingDirectory, "AGENTS.md"), []byte("project-specific instructions\n"), 0600); err != nil {
@@ -123,10 +123,10 @@ func TestInitialInstructionsPlacement(t *testing.T) {
 		t.Fatal("instructions duplicated in user message or redundant tool-access line", system, text)
 	}
 	commands := strings.Index(text, "Non-exhaustive list of available Bash commands:")
-	delegate := strings.Index(text, "Delegate via uio in Bash")
+	delegate := strings.Index(text, "Delegate with uio, ")
 	agents := strings.Index(text, "---\nAGENTS.md\nproject-specific instructions\n")
-	// Delegation guidance is role-specific, so it follows the project context that every conversation and subagent in the directory shares.
-	if commands < 0 || agents <= commands || delegate <= agents {
+	// Only a primary agent gets the delegation guidance, so it follows the lines that a subagent shares.
+	if commands < 0 || delegate <= commands || agents <= delegate {
 		t.Fatal("instruction sections are out of order", text)
 	}
 	if strings.Contains(text[:agents], "---") || strings.Contains(text[:agents], "\n\n") || strings.Count(system, prompt.SharedGuidance) != 1 || strings.Count(system, prompt.BashProcessGuidance) != 1 {
@@ -134,7 +134,7 @@ func TestInitialInstructionsPlacement(t *testing.T) {
 	}
 }
 
-// TestInitialDelegationModes checks the delegation guidance for each concurrency limit, including that the limit is written on the same line as the rest of the guidance.
+// TestInitialDelegationModes checks the delegation guidance for each concurrency limit.
 func TestInitialDelegationModes(t *testing.T) {
 	for _, maximum := range []int{1, 4} {
 		t.Run(fmt.Sprint(maximum), func(t *testing.T) {
@@ -148,16 +148,13 @@ func TestInitialDelegationModes(t *testing.T) {
 			}
 			fixture.run(0, "--trust", "first")
 			text := latestMessage(fixture).Text
-			if strings.Contains(text, "\nMaximum concurrent subagents:") {
-				t.Fatal("concurrency limit is on a separate line", text)
-			}
 			switch maximum {
 			case 1:
-				if !strings.Contains(text, "Concurrent subagents are not allowed. Example: uio '...'.") || strings.Contains(text, "Parallel:") || strings.Contains(text, "Reuse names") {
+				if !strings.Contains(text, "giving all needed context: uio --name anne '...'.") || strings.Contains(text, "& wait") {
 					t.Fatal(text)
 				}
 			case 4:
-				if !strings.Contains(text, "Parallel: uio --name anne '...' & uio --name bea '...' & wait.") || !strings.Contains(text, "review results. Maximum concurrent subagents: 4.") {
+				if !strings.Contains(text, "uio --name anne '...' & uio --name bea '...' & wait.") {
 					t.Fatal(text)
 				}
 			}
@@ -193,7 +190,7 @@ func TestContextDirectorySettingsAndForkBoundary(t *testing.T) {
 		}
 	}
 	fixture.run(0, "--trust", "--max-steps", "10", "first")
-	if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "max steps") || !strings.Contains(message.Text, "Maximum concurrent subagents: 4.") || !strings.HasSuffix(message.Text, "User request\nfirst") {
+	if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "max steps") || strings.Contains(message.Text, "max subagents") || !strings.HasSuffix(message.Text, "User request\nfirst") {
 		t.Fatal("initial context is not concise", message.Text)
 	}
 	var boundary string
@@ -249,7 +246,7 @@ func TestNativeContextNoticesAndEffectiveSettings(t *testing.T) {
 			}
 			fixture.runReal(0, "--no-tools", "disabled first")
 			fixture.runReal(0, "--trust", "enabled")
-			if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "tool timeout") || !strings.Contains(message.Text, "Concurrent subagents are not allowed. Example: uio '...'.") || strings.Contains(message.Text, "Parallel:") || strings.Contains(message.Text, "Reuse names") {
+			if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "tool timeout") || !strings.Contains(message.Text, "giving all needed context: uio --name anne '...'.") || strings.Contains(message.Text, "& wait") {
 				t.Fatal(message.Text)
 			}
 			fixture.runReal(0, "--max-steps", "12", "same effective settings")
@@ -336,7 +333,7 @@ func TestToolDisabledSubagentPrompt(t *testing.T) {
 					continue
 				}
 				found = true
-				if !bytes.Contains(payload, []byte("Agent request")) || bytes.Contains(payload, []byte("Maximum concurrent subagents")) || bytes.Contains(payload, []byte("--name anne")) {
+				if !bytes.Contains(payload, []byte("Agent request")) || bytes.Contains(payload, []byte("--name anne")) {
 					t.Fatal("child request label or delegation context is wrong", string(payload))
 				}
 				if strings.Contains(request.Instructions, "Delegate") || strings.Contains(request.Instructions, "coding agent") || len(request.Tools) == 0 || bytes.Contains(payload, []byte(prompt.RevokedNotice)) != disabled {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
@@ -215,7 +216,7 @@ func (store *Store) childTokenLimit(ctx context.Context, connection *sql.Conn, a
 		return 0, err
 	}
 	if unfinished >= policy.MaxSubagents {
-		return 0, &core.LimitError{Kind: "concurrency_limit", Message: "subagent concurrency pool is full"}
+		return 0, &core.LimitError{Kind: "concurrency_limit", Message: fmt.Sprintf("subagent concurrency pool is full: at most %d at once; wait for one to finish", policy.MaxSubagents)}
 	}
 	share := (policy.Budget - spent) / int64(policy.MaxSubagents-unfinished)
 	if share <= 0 {
