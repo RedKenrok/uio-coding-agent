@@ -125,10 +125,8 @@ func (store *Store) InspectionParent(ctx context.Context, parent *Parent) (*Pare
 	if parent == nil || parent.Role != core.RoleSubagent {
 		return parent, nil
 	}
-	own := Parent{Run: parent.Run, Role: parent.Role, Conversation: parent.Conversation, Scope: parent.Conversation}
-	// The call that is still running holds the inspecting command itself, which a command search leaves out.
-	err := store.DB.QueryRowContext(ctx, `SELECT coalesce(r.deadline_ms,0),coalesce(r.max_steps,0),r.tools,coalesce((SELECT t.call_id FROM tool_processes t WHERE t.conversation_id=r.conversation_id AND t.run_id=r.id AND t.state='authorized' ORDER BY t.rowid DESC LIMIT 1),'')
-		FROM runs r WHERE r.id=? AND r.finished_at_ms IS NULL`, parent.Run).Scan(&own.Deadline, &own.MaxSteps, &own.Tools, &own.Call)
+	own := Parent{Run: parent.Run, Call: parent.Call, Role: parent.Role, Conversation: parent.Conversation, Scope: parent.Conversation}
+	err := store.DB.QueryRowContext(ctx, `SELECT coalesce(deadline_ms,0),max_steps,tools FROM runs WHERE id=? AND finished_at_ms IS NULL`, parent.Run).Scan(&own.Deadline, &own.MaxSteps, &own.Tools)
 	return &own, err
 }
 
