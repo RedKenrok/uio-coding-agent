@@ -455,6 +455,22 @@ func TestDeliveryLabelsMinifiedResults(t *testing.T) {
 	}
 }
 
+// TestDeliveryLabelsNameSavedOutput protects that the model's label passes on the file with the whole output, in place of the advice to run the command again, and that the stored output keeps the plain label.
+func TestDeliveryLabelsNameSavedOutput(t *testing.T) {
+	call := Call{ID: "local", Name: "bash"}
+	minified := &Minification{Transforms: []AppliedTransform{{Name: "strings", Version: 3}}, Bytes: 48213, MinifiedBytes: 39904}
+	for want, record := range map[string]*Minification{
+		"$ make (exit 0, 0.3s; whole output until this run ends: $UIO_OUTPUT/4.txt)\n{}\n":                                      nil,
+		"$ make (exit 0, 0.3s, minified: strings; 47 KiB to 39 KiB; whole output until this run ends: $UIO_OUTPUT/4.txt)\n{}\n": minified,
+	} {
+		delivery := Delivery{Call: call, Finished: []Finished{{Command: call.CommandList([]string{"make"})[0], Result: Result{Status: ToolCompleted, Output: "{\n}\n", ModelOutput: "{}\n", DurationMS: 300, Minified: record, SavedOutput: "$UIO_OUTPUT/4.txt"}}}}
+		event := delivery.Event("wire")
+		if event.Result.ModelOutput != want || event.Result.Output != "$ make (exit 0, 0.3s)\n{\n}\n" || event.Result.SavedOutput != "" || event.Commands[0].SavedOutput != "$UIO_OUTPUT/4.txt" {
+			t.Fatalf("%q %q", event.Result.ModelOutput, event.Result.Output)
+		}
+	}
+}
+
 // awaitLine waits until the store has logged line count times, so a test releases the next command only after the previous one was recorded.
 func awaitLine(t *testing.T, store *listStore, line string, count int) {
 	t.Helper()

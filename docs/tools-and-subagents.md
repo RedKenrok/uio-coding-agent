@@ -37,6 +37,14 @@ uio settings set tools.minify_output lossless   # lossless transforms only
 uio settings set tools.minify_output off        # no rewriting, cut only
 ```
 
+### Whole output
+
+When the model does not see all of a command's text output, uio keeps the whole output in a file until the run ends. The result names the file, so the model can search it instead of running the command again ([details](reference/bash-tool.md#whole-output)):
+
+```text
+[212 KiB omitted, about 60000 tokens; whole output until this run ends: $UIO_OUTPUT/3.txt]
+```
+
 ### Images
 
 When a command prints whole PNG, JPEG, GIF, WebP or PDF files (for example `cat screenshot.png` or `cat report.pdf`) and the model supports them (`image_input` or `pdf_input` = `"supported"`), uio attaches them to the tool result just like [attached images](input-output.md#images) and [PDFs](input-output.md#pdfs). Large images are shrunk to the model's `image_resize` rule ([details](reference/bash-tool.md#images)).

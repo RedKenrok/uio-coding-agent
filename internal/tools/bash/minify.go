@@ -22,13 +22,14 @@ const (
 
 // Minify rewrites a command's captured output for the model's excerpt in auto mode, before the cut to the model limit. Output the model might act on byte for byte, such as a file it is about to patch, stays unchanged; so does output no transform recognizes. The second result is nil whenever the text is returned unchanged.
 func Minify(command, text string, fits func(string) bool) (string, *core.Minification) {
-	return MinifyMode(command, text, MinifyAuto, fits)
+	minified, minification, _ := MinifyMode(command, text, MinifyAuto, fits)
+	return minified, minification
 }
 
-// MinifyMode rewrites a command's captured output according to mode: "off" leaves text unchanged, "lossless" runs only information-preserving Transforms, and "auto" also runs FitTransforms while fits reports the excerpt is still over the model limit.
-func MinifyMode(command, text, mode string, fits func(string) bool) (string, *core.Minification) {
+// MinifyMode rewrites a command's captured output according to mode: "off" leaves text unchanged, "lossless" runs only information-preserving Transforms, and "auto" also runs FitTransforms while fits reports the excerpt is still over the model limit. lossy reports that one of those left information out.
+func MinifyMode(command, text, mode string, fits func(string) bool) (excerpt string, minification *core.Minification, lossy bool) {
 	if mode == "" || mode == MinifyOff || len(text) < minifyFloor || exactBytes(command) {
-		return text, nil
+		return text, nil, false
 	}
 	minified := text
 	var applied []core.AppliedTransform
@@ -46,13 +47,14 @@ func MinifyMode(command, text, mode string, fits func(string) bool) (string, *co
 			if next := fitTransform.Apply(minified, fits); next != minified {
 				minified = next
 				applied = append(applied, core.AppliedTransform{Name: fitTransform.Name, Version: fitTransform.Version})
+				lossy = true
 			}
 		}
 	}
 	if applied == nil {
-		return text, nil
+		return text, nil, false
 	}
-	return minified, &core.Minification{Transforms: applied, Bytes: len(text), MinifiedBytes: len(minified)}
+	return minified, &core.Minification{Transforms: applied, Bytes: len(text), MinifiedBytes: len(minified)}, lossy
 }
 
 // viewers print file contents or differences between them. The model often reads a file this way right before editing it with patch or sed, which must match the exact bytes, so their output is never rewritten even when the model did not ask for verbatim output.

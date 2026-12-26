@@ -129,6 +129,8 @@ type Result struct {
 	ModelOutput string `json:"model_output,omitempty"`
 	// Minified is set when the excerpt was rewritten before it was cut, so the label can say so. A delivery copies it into the command status, never into the combined result the model reads.
 	Minified *Minification `json:"minified,omitempty"`
+	// SavedOutput names the file with the whole output, for the label to pass on. It is empty when no file was kept, and when the excerpt was cut, because the marker in it then names the file.
+	SavedOutput string `json:"saved_output,omitempty"`
 	// Media are what the model sees after the text: the images and PDFs a command printed, or for a combined result, those of its commands in the order of their labels.
 	Media []Media `json:"media,omitempty"`
 }

@@ -25,10 +25,10 @@ uio sends very little built-in guidance of its own, so models follow your own ru
 
 ### Work with large output
 
-The model sees only the start and end of long output, and each command starts in a fresh shell. In the [sandbox](permissions.md), files in `$TMPDIR` last until the run ends, so a later command can read what an earlier one saved. Add rules such as these when your project has slow commands or long logs:
+The model sees only the start and end of long output. uio keeps the [whole output](reference/bash-tool.md#whole-output) in a file that the model can search, so you need no rule for that. But each command starts in a fresh shell. In the [sandbox](permissions.md), files in `$TMPDIR` last until the run ends, so a later command can read what an earlier one filtered or combined. Add rules such as these when your project needs such steps:
 
 ```markdown
-- Save the output of slow or verbose commands to a file in $TMPDIR. Search that file instead of running the command again.
+- Save filtered or combined results that later commands need in $TMPDIR. Do not produce them again.
 - Print only what you need: filter with rg, jq or awk before output reaches you.
 - Combine steps that do not need a decision in between into one script.
 ```
