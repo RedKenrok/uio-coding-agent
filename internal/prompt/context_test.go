@@ -84,9 +84,14 @@ func TestSkillInvocation(t *testing.T) {
 	}
 }
 
-// TestMacSedGuidance protects the line on sed in the system prompt, because the BSD sed of macOS rejects the GNU form of an in-place edit.
-func TestMacSedGuidance(t *testing.T) {
-	if text := SystemText("apply_patch"); !strings.Contains(text, MacSedGuidance) {
-		t.Fatal("system prompt lacks the sed line", text)
+// TestShellEditGuidance protects that the system prompt explains git apply and sed only to a model without apply_patch, so no model reads about two ways to edit files.
+func TestShellEditGuidance(t *testing.T) {
+	if !strings.Contains(System, ShellEditGuidance) || strings.Contains(System, "apply_patch") {
+		t.Fatal("the default system prompt lacks the shell guidance or names apply_patch", System)
+	}
+	for _, format := range []string{"apply_patch", "search_replace"} {
+		if text := SystemText(format); strings.Contains(text, "git apply") || strings.Contains(text, "sed -i") {
+			t.Fatal(format, text)
+		}
 	}
 }

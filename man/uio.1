@@ -487,7 +487,7 @@ a fast uio_prompt function showing the attached conversation's name or short ID.
   uio init fish | source
 .fi
 .SS apply_patch
-Edit files with a patch; Bash runs also find it as apply_patch.
+Edit files with a patch; Bash runs also find it when tools.apply_patch is true.
 .PP
 .nf
 uio apply_patch [\-\-check] [\-\-allow\-outside] [PATCH]
@@ -691,8 +691,8 @@ Without tools the model answers in text and cannot run commands:
   uio settings set tools.enabled false     for every run
 
 Inside an agent run, uio only starts subagents and inspects; it cannot change
-settings, trust or the shell's conversation. A subagent cannot run uio at
-all. Use Git to review and undo what the model changed.
+settings, trust or the shell's conversation. A subagent can only inspect its
+own conversation. Use Git to review and undo what the model changed.
 .fi
 .SH PROVIDERS
 .nf

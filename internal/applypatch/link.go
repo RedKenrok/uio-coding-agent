@@ -11,7 +11,9 @@ import (
 // Link makes sure uio, apply_patch and applypatch exist as symlinks to the running executable in a directory under dataDirectory, and returns that directory for the front of PATH. Linking uio means the model can always run uio, also when the user's PATH has none, and that subagents always run the same build as their parent.
 //
 // The directory is named after a digest of the executable's path, so an installed uio and a development build running at the same time never repoint each other's links. Each link is created under a temporary name and renamed into place, so a concurrent run of the same binary sees either the old link or the new one, never a missing one.
-func Link(dataDirectory string) (string, error) {
+//
+// Without withPatch only uio is linked, in a directory of its own, because runs with other settings use the shared directory at the same time.
+func Link(dataDirectory string, withPatch bool) (string, error) {
 	executable, err := os.Executable()
 	if err != nil {
 		return "", err
@@ -21,10 +23,16 @@ func Link(dataDirectory string) (string, error) {
 	}
 	digest := sha256.Sum256([]byte(executable))
 	directory := filepath.Join(dataDirectory, "bin", hex.EncodeToString(digest[:6]))
+	names := []string{"uio"}
+	if withPatch {
+		names = append(names, Names...)
+	} else {
+		directory += "-uio"
+	}
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return "", err
 	}
-	for _, name := range append([]string{"uio"}, Names...) {
+	for _, name := range names {
 		path := filepath.Join(directory, name)
 		if current, err := os.Readlink(path); err == nil && current == executable {
 			continue

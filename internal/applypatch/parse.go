@@ -16,6 +16,8 @@ const (
 	FormatApplyPatch    Format = "apply_patch"
 	FormatSearchReplace Format = "search_replace"
 	FormatUnified       Format = "unified_diff"
+	// FormatNone stands in for the edit format of a run whose model does not get apply_patch (tools.apply_patch is false). It is not empty, because an empty format in an older conversation means that none was recorded.
+	FormatNone Format = "none"
 )
 
 // Kind is what a change does to its file.

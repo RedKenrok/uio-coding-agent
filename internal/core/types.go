@@ -287,6 +287,9 @@ type History interface {
 	Correction(context.Context, Run, string) error
 	// FailedCheck records the message that sends a failed project check back to the model.
 	FailedCheck(context.Context, Run, CheckFailure) error
+	// TakeCompaction removes and returns the compaction that a command of the run asked for, and reports whether there was one. CompactionSkipped tells the model why it was not applied.
+	TakeCompaction(context.Context, Run) (CompactionRequest, bool, error)
+	CompactionSkipped(ctx context.Context, run Run, reason string) error
 }
 
 // Journal records provider requests and their physical attempts, so billing stays known for requests that produced no turn and for a process that was killed mid-request.

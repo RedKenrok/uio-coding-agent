@@ -67,7 +67,7 @@ func TestCommandSurfaceContracts(t *testing.T) {
 		}
 		return chatReply{text: "done"}
 	})
-	server.configure(checked, fmt.Sprintf(localModels, 100000))
+	server.configure(checked, fmt.Sprintf(localModels, 100000)+"[tools]\napply_patch = true\n")
 	checkStream, _ := checked.runReal(core.ExitUnaccepted, "--trust", "--json-stream", "break state")
 	if !strings.Contains(checkStream, `"exit_code":7`) || !strings.Contains(checkStream, `"cause":"check.failed"`) {
 		t.Fatalf("check.failed missing from --json-stream: %s", checkStream)

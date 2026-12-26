@@ -76,7 +76,7 @@ func TestSystemPromptLengths(t *testing.T) {
 	if !strings.Contains(delegationInstructions(4), "uio in Bash") || !strings.Contains(delegationInstructions(4), "Parallel: uio --name anne '...' & uio --name bea '...' & wait.") {
 		t.Fatal(delegationInstructions(4))
 	}
-	for _, required := range []string{SharedGuidance, BashProcessGuidance, EditGuidance("apply_patch")} {
+	for _, required := range []string{SharedGuidance, BashProcessGuidance, ShellEditGuidance} {
 		if !strings.Contains(System, required) {
 			t.Fatalf("system prompt missing %q:\n%s", required, System)
 		}
@@ -210,6 +210,36 @@ func TestEditFormatGuidance(t *testing.T) {
 	}
 	if text = contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}, admission, true, nil); strings.Contains(text, "Edit format") {
 		t.Fatal("an unchanged format is announced", text)
+	}
+}
+
+// TestEditFormatNone protects a run without apply_patch: its system prompt does not mention the command, a conversation that had it is told that it is gone, also when tools are granted in the same message, and one that gets it back receives the guidance.
+func TestEditFormatNone(t *testing.T) {
+	if text := ContractFor(8, "none").System; strings.Contains(text, "apply_patch") {
+		t.Fatal("the system prompt names apply_patch", text)
+	}
+	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
+	message := func(tools bool, format string) store.Message {
+		return store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: tools, Settings: store.ContextSettings{EditFormat: format}}}
+	}
+	for _, step := range []struct {
+		name     string
+		hadTools bool
+		from, to string
+		want     string
+	}{
+		{"removed", true, "apply_patch", "none", PatchRemovedNotice},
+		{"removed while tools are granted", false, "apply_patch", "none", PatchRemovedNotice},
+		{"restored", true, "none", "search_replace", EditGuidance("search_replace")},
+	} {
+		previous := message(step.hadTools, step.from)
+		if text := contextNotice(&previous, message(true, step.to), admission, true, nil); strings.Count(text, step.want) != 1 {
+			t.Errorf("%s: %s", step.name, text)
+		}
+	}
+	previous := message(true, "none")
+	if text := contextNotice(&previous, message(true, "none"), admission, true, nil); text != "" {
+		t.Error("an unchanged setting is announced", text)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/session"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
@@ -121,8 +122,10 @@ func grantedNotices(previous *store.Message, message store.Message, admission co
 	if hints := BashGuidance(commands, runtime.GOOS, settings.EditFormat, settings.Images, settings.PDFs); hints != "" {
 		lines = append(lines, hints)
 	}
-	if previous != nil && settings.EditFormat != previous.Context.Settings.EditFormat && EditGuidance(settings.EditFormat) != "" {
-		lines = append(lines, "Edit format changed to "+settings.EditFormat+". "+EditGuidance(settings.EditFormat))
+	if previous != nil {
+		if notice := editFormatNotice(previous.Context.Settings.EditFormat, settings.EditFormat); notice != "" {
+			lines = append(lines, notice)
+		}
 	}
 	if admission.Role == core.RolePrimary {
 		lines = append(lines, Delegation(admission.SubagentSettings))
@@ -159,13 +162,30 @@ func toolChangeNotices(previous, current store.ContextSettings, admission core.A
 			lines = append(lines, "Sandbox changed. "+current.Sandbox)
 		}
 	}
-	if current.EditFormat != previous.EditFormat && EditGuidance(current.EditFormat) != "" {
-		lines = append(lines, "Edit format changed to "+current.EditFormat+". "+EditGuidance(current.EditFormat))
+	if notice := editFormatNotice(previous.EditFormat, current.EditFormat); notice != "" {
+		lines = append(lines, notice)
 	}
 	if current.Images && !previous.Images || current.PDFs && !previous.PDFs {
 		lines = append(lines, "This model reads "+ReadableKinds(current.Images, current.PDFs)+". "+FileGuidance(current.Images, current.PDFs))
 	}
 	return lines
+}
+
+// PatchRemovedNotice tells the model that apply_patch is gone, because the frozen system prompt may still ask for it.
+const PatchRemovedNotice = "The apply_patch command is no longer available. " + ShellEditGuidance
+
+// editFormatNotice announces a change of the edit format between two messages, or is empty when the model has nothing to learn from it.
+func editFormatNotice(previous, current string) string {
+	if current == previous {
+		return ""
+	}
+	if current == string(applypatch.FormatNone) {
+		return PatchRemovedNotice
+	}
+	if guidance := EditGuidance(current); guidance != "" {
+		return "Edit format changed to " + current + ". " + guidance
+	}
+	return ""
 }
 
 // ChecksGuidance tells the model which project checks uio runs after its final answer, so it does not spend a step running them first and knows why its answer can come back with their output.

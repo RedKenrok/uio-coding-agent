@@ -343,6 +343,8 @@ func compactionLine(event core.Event, short map[string]string) (string, error) {
 		line += ", kept from event " + shortened(compacted.TailFrom)
 	}
 	switch {
+	case compacted.Cause == core.CompactRequestedCause:
+		line += ", with the agent's own summary"
 	case len(compacted.Checkpoint) > 0:
 		line += ", with the provider's compaction"
 	case compacted.CheckpointReason != "":

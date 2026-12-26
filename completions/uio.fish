@@ -29,7 +29,7 @@ complete -c uio -n 'not __fish_seen_subcommand_from $__uio_subcommands' -a 'doct
 complete -c uio -n 'not __fish_seen_subcommand_from $__uio_subcommands' -a 'login' -d 'sign in to a subscription provider'
 complete -c uio -n 'not __fish_seen_subcommand_from $__uio_subcommands' -a 'logout' -d 'remove a stored provider sign-in'
 complete -c uio -n 'not __fish_seen_subcommand_from $__uio_subcommands' -a 'init' -d 'print shell integration script for zsh, bash or fish'
-complete -c uio -n 'not __fish_seen_subcommand_from $__uio_subcommands' -a 'apply_patch' -d 'edit files with a patch; Bash runs also find it as apply_patch'
+complete -c uio -n 'not __fish_seen_subcommand_from $__uio_subcommands' -a 'apply_patch' -d 'edit files with a patch; Bash runs also find it when tools.apply_patch is true'
 complete -c uio -n 'not __fish_seen_subcommand_from $__uio_subcommands' -a 'help' -d 'show the overview or explain one command or topic'
 complete -c uio -n '__fish_seen_subcommand_from continue' -a '-'
 complete -c uio -n '__fish_seen_subcommand_from usage' -a 'cache'

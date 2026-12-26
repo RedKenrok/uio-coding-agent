@@ -28,7 +28,7 @@ func TestRuntimeSnapshotKeepsOnlyWhatTheRunUsed(t *testing.T) {
 		t.Fatal(effective, origins)
 	}
 	encoded, err := json.Marshal(map[string]any{"effective": effective, "origins": origins})
-	if err != nil || len(encoded) > 10<<10 {
+	if err != nil || len(encoded) > 11<<10 {
 		t.Fatalf("a snapshot of %d bytes: %v", len(encoded), err)
 	}
 	if _, ok := catalog.Models["openrouter/unused"]; !ok {

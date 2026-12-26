@@ -399,28 +399,8 @@ func openStatus(invocation *invocation) error {
 		if err := openInspection(invocation); err != nil {
 			return err
 		}
-		if invocation.parent != nil && invocation.parent.Role == core.RolePrimary && invocation.store != nil {
-			settings, err := invocation.store.SettingsSnapshot(invocation.ctx, invocation.parent.Conversation)
-			if err != nil {
-				return exitcode.With(core.ExitFailure, err)
-			}
-			if settings == nil || settings.RunID != invocation.parent.Run {
-				return exitcode.With(core.ExitRefused, errors.New("cannot verify primary settings"))
-			}
-			invocation.snapshot = settings
-			loaded, loadErr := config.LoadProject(settings.ProjectPath)
-			if loadErr == nil {
-				if firstSnapshot, firstErr := invocation.store.FirstSettingsSnapshot(invocation.ctx, invocation.parent.Conversation); firstErr != nil {
-					loadErr = firstErr
-				} else if firstSnapshot != nil {
-					loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
-				}
-			}
-			invocation.catalog, err = withCatalog(loaded, loadErr)
-			if err != nil {
-				return exitcode.With(core.ExitFailure, err)
-			}
-			return nil
+		if invocation.parent != nil && invocation.store != nil {
+			return pinInspectionSettings(invocation)
 		}
 		catalog, snapshot, err := invocationConfig(invocation.ctx, invocation.options, invocation.route, invocation.store)
 		if err != nil {
@@ -433,7 +413,7 @@ func openStatus(invocation *invocation) error {
 	return openReports(invocation)
 }
 
-// openReports keeps agent reads off the write connection and uses the primary's pinned project rather than settings found under a tool-selected directory. Single-run lookups (history --runs --run RUN_ID) always open read-only so they never create storage or trigger recovery.
+// openReports keeps agent reads off the write connection and uses the agent's pinned project rather than settings found under a tool-selected directory. Single-run lookups (history --runs --run RUN_ID) always open read-only so they never create storage or trigger recovery.
 func openReports(invocation *invocation) error {
 	if invocation.options.Command == "history" && invocation.options.HistoryView == "runs" && invocation.options.Run != "" {
 		return openInspection(invocation)
@@ -441,15 +421,17 @@ func openReports(invocation *invocation) error {
 	if agent, err := openAgentInspection(invocation); err != nil || !agent {
 		return err
 	}
-	if invocation.parent.Role != core.RolePrimary {
-		return nil
-	}
+	return pinInspectionSettings(invocation)
+}
+
+// pinInspectionSettings loads the settings that the inspecting agent's own run was admitted with: its pinned project file and the sandbox of its conversation's first message.
+func pinInspectionSettings(invocation *invocation) error {
 	settings, err := invocation.store.SettingsSnapshot(invocation.ctx, invocation.parent.Conversation)
 	if err != nil {
 		return exitcode.With(core.ExitFailure, err)
 	}
 	if settings == nil || settings.RunID != invocation.parent.Run {
-		return exitcode.With(core.ExitRefused, errors.New("cannot verify primary settings"))
+		return exitcode.With(core.ExitRefused, errors.New("cannot verify the settings of this run"))
 	}
 	invocation.snapshot = settings
 	loaded, err := config.LoadProject(settings.ProjectPath)
