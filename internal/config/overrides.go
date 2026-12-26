@@ -55,10 +55,6 @@ func (loaded *Loaded) Override(overrides Overrides) error {
 	if loaded.Providers[loaded.DefaultProvider].Protocol == "" {
 		loaded.DefaultProvider = "openai"
 	}
-	loaded.sandboxBeforeFlags = nil
-	if overrides.Network != "" || len(overrides.Set) > 0 {
-		loaded.sandboxBeforeFlags = loaded.SandboxValues()
-	}
 	if err := loaded.applySetOverrides(overrides.Set); err != nil {
 		return err
 	}
@@ -94,9 +90,6 @@ func (loaded *Loaded) limitToRootSandbox() {
 		loaded.Origins["sandbox.network"] = origin
 	}
 }
-
-// SandboxBeforeFlags returns the sandbox.* values from before the command-line flags when a flag may have changed them, and nil otherwise. A conversation pins these, because a flag counts for one run only.
-func (loaded Loaded) SandboxBeforeFlags() map[string]any { return loaded.sandboxBeforeFlags }
 
 // applySetOverrides parses and applies --set KEY=VALUE overrides for this invocation only. Unknown keys and invalid literals are refused.
 func (loaded *Loaded) applySetOverrides(entries []string) error {

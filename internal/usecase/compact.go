@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -12,6 +13,8 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/exitcode"
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
+	"github.com/RedKenrok/uio-coding-agent/internal/prompt"
+	"github.com/RedKenrok/uio-coding-agent/internal/session"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 	"github.com/RedKenrok/uio-coding-agent/internal/summary"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
@@ -119,7 +122,9 @@ func compactNow(ctx context.Context, dependencies Dependencies, heldLease *lease
 func automaticCompaction(dependencies Dependencies, loop *core.Loop, run core.Run, prepared preparedRun) *compactionNotices {
 	plan := prepared.plan
 	loop.Window, loop.WindowAssumed = plan.Capability.Context, plan.WindowAssumed
-	loop.Compactor = compaction.NewCompactor(dependencies.Store, run, plan.Capability.Context, loop.Density)
+	compactor := compaction.NewCompactor(dependencies.Store, run, plan.Capability.Context, loop.Density)
+	compactor.SetAccess(func(state compaction.State) (string, error) { return accessChange(dependencies, run, state) })
+	loop.Compactor = compactor
 	// A summary runs no tools, so its request keeps no room for tool output, and it needs no more output than a summary may take.
 	summarySettings := dependencies.Catalog
 	summarySettings.Tools.Enabled = false
@@ -142,6 +147,39 @@ func automaticCompaction(dependencies Dependencies, loop *core.Loop, run core.Ru
 		}
 	}
 	return &compactionNotices{presentation: dependencies.Presentation, quiet: prepared.catalog.Quiet()}
+}
+
+// accessChange returns the notices about tool access and the sandbox that a compacted start repeats, because the frozen system prompt describes the first message of the conversation. It describes the latest message rather than the present settings, so the next prompt, which compares itself with that message, still announces a later change once.
+func accessChange(dependencies Dependencies, run core.Run, state compaction.State) (string, error) {
+	latest := state.Latest
+	access := prompt.Access{Tools: latest.Context.Tools, Discovery: session.Context{}}
+	if latest.LocalSettings != nil && len(latest.LocalSettings.Captured) > 0 {
+		if err := json.Unmarshal(latest.LocalSettings.Captured, &access.Discovery); err != nil {
+			return "", err
+		}
+	}
+	access.Discovery.Dir = run.WorkDir
+	skills, err := dependencies.Store.SkillCatalog(context.Background(), run.Conversation)
+	if err != nil {
+		return "", err
+	}
+	for _, skill := range skills {
+		if !skill.DisableModelInvocation {
+			access.Discovery.Skills = append(access.Discovery.Skills, skill)
+		}
+	}
+	role := core.RolePrimary
+	if run.RootRunID != "" {
+		role = core.RoleSubagent
+	}
+	access.Rules = prompt.Rules{
+		Directory: run.WorkDir,
+		Commands:  access.Discovery.Commands,
+		Settings:  latest.Context.Settings,
+		Role:      role,
+		Subagents: core.SubagentSettings{MaxSubagents: latest.Context.Settings.MaxSubagents},
+	}
+	return prompt.AccessChange(state.Frozen, state.Notes, access), nil
 }
 
 // describeSession makes each compaction during the run repeat what the run's bash_session holds. The compaction removes the scripts that made the state from the history, but the state itself stays. Secrets are removed as from the output of a command, because a directory can have one in its name.

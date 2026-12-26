@@ -239,14 +239,6 @@ func invocationConfig(ctx context.Context, options cli.Options, route procinfo.R
 			if err == nil && parent != nil {
 				err = holdToRootSandbox(ctx, conversationStore, &loaded, *parent)
 			}
-			// Keep the first message's sandbox settings so commands follow the sandbox summary already written into the request bytes.
-			if err == nil && parent == nil && conversation != nil {
-				if firstSnapshot, firstErr := conversationStore.FirstSettingsSnapshot(ctx, conversation.ID); firstErr != nil {
-					err = firstErr
-				} else if firstSnapshot != nil {
-					loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
-				}
-			}
 			catalog, err := withCatalog(loaded, err)
 			return catalog, snapshot, err
 		}
@@ -277,7 +269,7 @@ func invocationConfig(ctx context.Context, options cli.Options, route procinfo.R
 	return catalog, nil, err
 }
 
-// holdToRootSandbox gives a subagent the sandbox its root run has, including the flags of that run and the values its conversation pinned. A root run without stored settings cannot say what it allows, so its subagents are refused.
+// holdToRootSandbox gives a subagent the sandbox its root run has, including the flags of that run. A root run without stored settings cannot say what it allows, so its subagents are refused.
 func holdToRootSandbox(ctx context.Context, conversationStore *store.Store, loaded *config.Loaded, parent store.Parent) error {
 	root, err := conversationStore.SettingsSnapshot(ctx, parent.Conversation)
 	if err != nil {
@@ -424,7 +416,7 @@ func openReports(invocation *invocation) error {
 	return pinInspectionSettings(invocation)
 }
 
-// pinInspectionSettings loads the settings that the inspecting agent's own run was admitted with: its pinned project file and the sandbox of its conversation's first message.
+// pinInspectionSettings loads the settings that the inspecting agent's own run was admitted with: its pinned project file.
 func pinInspectionSettings(invocation *invocation) error {
 	settings, err := invocation.store.SettingsSnapshot(invocation.ctx, invocation.parent.Conversation)
 	if err != nil {
@@ -434,16 +426,7 @@ func pinInspectionSettings(invocation *invocation) error {
 		return exitcode.With(core.ExitRefused, errors.New("cannot verify the settings of this run"))
 	}
 	invocation.snapshot = settings
-	loaded, err := config.LoadProject(settings.ProjectPath)
-	if err == nil {
-		if firstSnapshot, firstErr := invocation.store.FirstSettingsSnapshot(invocation.ctx, invocation.parent.Conversation); firstErr != nil {
-			err = firstErr
-		} else if firstSnapshot != nil {
-			loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
-		}
-	}
-	invocation.catalog, err = withCatalog(loaded, err)
-	if err != nil {
+	if invocation.catalog, err = withCatalog(config.LoadProject(settings.ProjectPath)); err != nil {
 		return exitcode.With(core.ExitFailure, err)
 	}
 	return nil

@@ -71,13 +71,13 @@ func handlePrompt(invocation *invocation) error {
 			hint = agentStatusHint
 		}
 		return withConversation(invocation, func(conversation store.Conversation) error {
-			shell, pinnedDiffs := invocation.conversationSandbox(conversation)
+			shell := invocation.conversationSandbox(conversation)
 			instructions := statusInstructions(invocation, conversation)
 			contextReport, err := buildStatusContext(invocation, conversation)
 			if err != nil {
 				return exitcode.With(core.ExitFailure, err)
 			}
-			return invocation.reporter().Status(invocation.ctx, conversation, shell, pinnedDiffs, instructions, contextReport, false, usecase.CleanupStatus(invocation.ctx, invocation.dependencies(), conversation.ID), hint)
+			return invocation.reporter().Status(invocation.ctx, conversation, shell, instructions, contextReport, false, usecase.CleanupStatus(invocation.ctx, invocation.dependencies(), conversation.ID), hint)
 		})
 	}
 	return withConversation(invocation, func(conversation store.Conversation) error {

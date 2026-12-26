@@ -23,9 +23,11 @@ type CompactionHistory struct {
 	Boundary int64
 	// Users holds every user message of the conversation, including inherited ones and those an earlier compaction summarized: the first carries the project context the new start repeats, the last is the message the run continues from.
 	Users []core.Event
+	// System is the system prompt that the conversation froze with its first message.
+	System string
 }
 
-// CompactionHistory reads the run's history for a compaction. users adds the user messages, which only building the new start needs.
+// CompactionHistory reads the run's history for a compaction. users adds the user messages and the frozen system prompt, which only building the new start needs.
 func (store *Store) CompactionHistory(ctx context.Context, run core.Run, users bool) (CompactionHistory, error) {
 	var compaction CompactionHistory
 	var err error
@@ -35,9 +37,13 @@ func (store *Store) CompactionHistory(ctx context.Context, run core.Run, users b
 	if err = store.DB.QueryRowContext(ctx, `SELECT coalesce(max(id),0) FROM events WHERE conversation_id=?`, run.Conversation).Scan(&compaction.Boundary); err != nil {
 		return compaction, err
 	}
-	if users {
-		compaction.Users, err = userMessages(ctx, store.DB, run.Conversation)
+	if !users {
+		return compaction, nil
 	}
+	if compaction.Users, err = userMessages(ctx, store.DB, run.Conversation); err != nil {
+		return compaction, err
+	}
+	err = store.DB.QueryRowContext(ctx, `SELECT coalesce(p.system_text,'') FROM conversations c LEFT JOIN prompts p ON p.hash=c.prompt_hash WHERE c.id=?`, run.Conversation).Scan(&compaction.System)
 	return compaction, err
 }
 

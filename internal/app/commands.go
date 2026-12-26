@@ -140,7 +140,7 @@ func handleStatus(invocation *invocation, conversation store.Conversation) error
 		}
 		return invocation.reporter().History(invocation.ctx, conversation, "usage", false)
 	}
-	shell, pinnedDiffs := invocation.conversationSandbox(conversation)
+	shell := invocation.conversationSandbox(conversation)
 	instructions := statusInstructions(invocation, conversation)
 	contextReport, err := buildStatusContext(invocation, conversation)
 	if err != nil {
@@ -152,7 +152,7 @@ func handleStatus(invocation *invocation, conversation store.Conversation) error
 	if !detailContext && invocation.store != nil {
 		cleanup = usecase.CleanupStatus(invocation.ctx, invocation.dependencies(), conversation.ID)
 	}
-	return invocation.reporter().Status(invocation.ctx, conversation, shell, pinnedDiffs, instructions, contextReport, detailContext, cleanup, "")
+	return invocation.reporter().Status(invocation.ctx, conversation, shell, instructions, contextReport, detailContext, cleanup, "")
 }
 
 // sandboxState checks the shell sandbox that a prompt from here would get. Without tools no command runs, so the sandbox counts as off.
@@ -162,22 +162,18 @@ func (invocation *invocation) sandboxState() sandbox.State {
 	return sandbox.Describe(settings.Enabled && invocation.catalog.Tools.Enabled, settings.Options(workDirectory, invocation.dataDirectory))
 }
 
-// conversationSandbox describes the shell sandbox that runs in conversation and lists any sandbox.* keys pinned by the first message whose values differ from the current settings file.
-func (invocation *invocation) conversationSandbox(conversation store.Conversation) (sandbox.State, []string) {
+// conversationSandbox describes the shell sandbox that the next prompt of conversation gets.
+func (invocation *invocation) conversationSandbox(conversation store.Conversation) sandbox.State {
 	if invocation.store != nil && conversation.WorkDir != "" {
 		snapshot, err := invocation.store.SettingsSnapshot(invocation.ctx, conversation.ID)
 		if err == nil && snapshot != nil {
 			loaded, loadErr := config.LoadProject(snapshot.ProjectPath)
 			if loadErr == nil {
-				var diffs []string
-				if firstSnapshot, firstErr := invocation.store.FirstSettingsSnapshot(invocation.ctx, conversation.ID); firstErr == nil && firstSnapshot != nil {
-					diffs = loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
-				}
-				return sandbox.Describe(loaded.Sandbox.Enabled && loaded.Tools.Enabled, loaded.Sandbox.Options(conversation.WorkDir, invocation.dataDirectory)), diffs
+				return sandbox.Describe(loaded.Sandbox.Enabled && loaded.Tools.Enabled, loaded.Sandbox.Options(conversation.WorkDir, invocation.dataDirectory))
 			}
 		}
 	}
-	return invocation.sandboxState(), nil
+	return invocation.sandboxState()
 }
 
 // handleLast uses inspection so retrieving an answer never creates storage or needs the original project.

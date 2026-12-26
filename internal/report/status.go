@@ -45,8 +45,6 @@ type statusView struct {
 	LastRunUsage *core.UsageReport `json:"last_run_usage"`
 	// Sandbox is the shell sandbox that the next prompt from this directory gets.
 	Sandbox sandbox.State `json:"sandbox"`
-	// PinnedSandboxDifferences lists sandbox.* keys whose pinned first-message values differ from the current settings file.
-	PinnedSandboxDifferences []string `json:"pinned_sandbox_differences,omitempty"`
 	// Instructions reports each captured instruction file as unchanged, changed, missing or unreadable, without showing its text.
 	Instructions []InstructionStatus `json:"instructions,omitempty"`
 	// Context is the estimated context usage of the next request, including files and instruction sources when requested with --files or --instructions.
@@ -82,13 +80,13 @@ type undoStatus struct {
 	Uncertainty []string `json:"uncertainty"`
 }
 
-// Status shows the conversation, its context usage and cost. pinnedSandboxDifferences names any sandbox.* keys pinned by the first message that differ from the current settings file. instructions reports each captured AGENTS.md file's state on disk without showing its text. detailContext prints the full context breakdown, attachments and instruction sources (for --files and --instructions). hint, when set, follows the text form and tells the reader what to do next; the JSON form leaves it out.
-func (reporter Reporter) Status(ctx context.Context, conversation store.Conversation, shell sandbox.State, pinnedSandboxDifferences []string, instructions []InstructionStatus, contextReport *ContextReport, detailContext bool, cleanup *CleanupStatus, hint string) error {
+// Status shows the conversation, its context usage and cost. instructions reports each captured AGENTS.md file's state on disk without showing its text. detailContext prints the full context breakdown, attachments and instruction sources (for --files and --instructions). hint, when set, follows the text form and tells the reader what to do next; the JSON form leaves it out.
+func (reporter Reporter) Status(ctx context.Context, conversation store.Conversation, shell sandbox.State, instructions []InstructionStatus, contextReport *ContextReport, detailContext bool, cleanup *CleanupStatus, hint string) error {
 	view, err := reporter.conversationStatus(ctx, conversation)
 	if err != nil {
 		return exitcode.With(core.ExitFailure, err)
 	}
-	view.Sandbox, view.PinnedSandboxDifferences, view.Instructions, view.Context, view.Cleanup = shell, pinnedSandboxDifferences, instructions, contextReport, cleanup
+	view.Sandbox, view.Instructions, view.Context, view.Cleanup = shell, instructions, contextReport, cleanup
 	return reporter.Write(statusResult{&view}, func() error {
 		ids := []string{conversation.ID}
 		conversations, err := reporter.conversations(ctx)
@@ -212,9 +210,6 @@ func statusLines(view statusView, short string) []string {
 		lines = append(lines, "Instructions: "+strings.Join(parts, ", "))
 	}
 	lines = append(lines, "Sandbox: "+view.Sandbox.Short())
-	if len(view.PinnedSandboxDifferences) > 0 {
-		lines = append(lines, "Sandbox pinned: "+strings.Join(view.PinnedSandboxDifferences, ", ")+" (differs from the settings file)")
-	}
 	return append(lines, cleanupLines(view.Cleanup)...)
 }
 

@@ -23,16 +23,6 @@ type LocalSettings struct {
 	Origins        map[string]core.SettingOrigin `json:"origins,omitempty"`
 	// The store keeps the captured discovery context as opaque JSON: it never inspects it, and its type belongs to discovery.
 	Captured json.RawMessage `json:"captured,omitempty"`
-	// SandboxBeforeFlags holds the sandbox.* values from before the run's one-run flags, when it had any.
-	SandboxBeforeFlags map[string]any `json:"sandbox_before_flags,omitempty"`
-}
-
-// PinnedSandbox returns the sandbox.* values that later messages of the conversation keep: those of the first message without its one-run flags.
-func (settings LocalSettings) PinnedSandbox() map[string]any {
-	if settings.SandboxBeforeFlags != nil {
-		return settings.SandboxBeforeFlags
-	}
-	return settings.Effective
 }
 
 // OpenRead opens an existing database read-only. It never initializes storage or performs recovery, so inspecting settings cannot change or repair anything.
@@ -78,16 +68,7 @@ func (store *Store) inspect(ctx context.Context, route procinfo.Route, reference
 
 // SettingsSnapshot returns the configuration evidence of the conversation's latest user message in its current project, or nil when it has none (including a fork moved to another folder with --here before its first local message).
 func (store *Store) SettingsSnapshot(ctx context.Context, id string) (*LocalSettings, error) {
-	message, err := findMessage(ctx, store.DB, id, nil, false, false, true, map[string]bool{})
-	if err != nil || message == nil {
-		return nil, err
-	}
-	return message.LocalSettings, nil
-}
-
-// FirstSettingsSnapshot returns the configuration evidence of the first user message in the conversation's current project, whose sandbox summary was written into the request bytes.
-func (store *Store) FirstSettingsSnapshot(ctx context.Context, id string) (*LocalSettings, error) {
-	message, err := findMessage(ctx, store.DB, id, nil, false, true, true, map[string]bool{})
+	message, err := findMessage(ctx, store.DB, id, nil, false, true, map[string]bool{})
 	if err != nil || message == nil {
 		return nil, err
 	}

@@ -30,17 +30,16 @@ type configFile struct {
 
 // settingsView is what "uio settings" shows, in its JSON form. The text form prints the same entries.
 type settingsView struct {
-	GlobalFolder             string               `json:"global_folder"`
-	GlobalSkills             string               `json:"global_skills"`
-	Discovery                *discovery.Paths     `json:"discovery"`
-	Selection                string               `json:"selection"`
-	UserConfig               configFile           `json:"user_config"`
-	ProjectConfig            configFile           `json:"project_config"`
-	ConversationID           *string              `json:"conversation_id"`
-	Settings                 []config.Entry       `json:"settings"`
-	Derived                  map[string]any       `json:"derived"`
-	Snapshot                 *store.LocalSettings `json:"snapshot"`
-	PinnedSandboxDifferences []string             `json:"pinned_sandbox_differences,omitempty"`
+	GlobalFolder   string               `json:"global_folder"`
+	GlobalSkills   string               `json:"global_skills"`
+	Discovery      *discovery.Paths     `json:"discovery"`
+	Selection      string               `json:"selection"`
+	UserConfig     configFile           `json:"user_config"`
+	ProjectConfig  configFile           `json:"project_config"`
+	ConversationID *string              `json:"conversation_id"`
+	Settings       []config.Entry       `json:"settings"`
+	Derived        map[string]any       `json:"derived"`
+	Snapshot       *store.LocalSettings `json:"snapshot"`
 }
 
 // inspected is the conversation whose settings are shown, and the project file it uses.
@@ -49,11 +48,10 @@ type inspected struct {
 	snapshot     *store.LocalSettings
 	historical   *store.SubagentChoice
 	// project is the selected project settings file; empty when there is none.
-	project            string
-	paths              *discovery.Paths
-	selection          string
-	workingDirectory   string
-	pinnedSandboxDiffs []string
+	project          string
+	paths            *discovery.Paths
+	selection        string
+	workingDirectory string
 }
 
 // handleSettings shows the settings a run would use, or writes one setting to the user or project file.
@@ -93,16 +91,6 @@ func handleSettings(invocation *invocation) error {
 	if options.SettingsOperation == "set" || options.SettingsOperation == "unset" || options.SettingsOperation == "add" || options.SettingsOperation == "remove" {
 		if catalog, err = writeSetting(invocation, catalog, &target); err != nil {
 			return err
-		}
-	}
-	// Apply the first message's pinned sandbox settings before CLI overrides so uio settings shows what runs in this conversation and reports when the file differs.
-	if target.conversation != nil && target.snapshot != nil {
-		firstSnapshot, err := invocation.store.FirstSettingsSnapshot(invocation.ctx, target.conversation.ID)
-		if err != nil {
-			return exitcode.With(core.ExitFailure, err)
-		}
-		if firstSnapshot != nil {
-			target.pinnedSandboxDiffs = catalog.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
 		}
 	}
 	if err = catalog.Override(options.Overrides); err != nil {
@@ -320,16 +308,15 @@ func settingsReport(invocation *invocation, catalog models.Catalog, target inspe
 	snapshot := target.snapshot
 	folder := filepath.Dir(catalog.Path)
 	view := settingsView{
-		GlobalFolder:             folder,
-		GlobalSkills:             filepath.Join(folder, "skills"),
-		Discovery:                target.paths,
-		Selection:                target.selection,
-		UserConfig:               configFile{catalog.Path, exists(catalog.Path)},
-		ProjectConfig:            configFile{target.project, exists(target.project)},
-		Settings:                 nil,
-		Derived:                  derived,
-		Snapshot:                 snapshot,
-		PinnedSandboxDifferences: target.pinnedSandboxDiffs,
+		GlobalFolder:  folder,
+		GlobalSkills:  filepath.Join(folder, "skills"),
+		Discovery:     target.paths,
+		Selection:     target.selection,
+		UserConfig:    configFile{catalog.Path, exists(catalog.Path)},
+		ProjectConfig: configFile{target.project, exists(target.project)},
+		Settings:      nil,
+		Derived:       derived,
+		Snapshot:      snapshot,
 	}
 	if target.conversation != nil {
 		view.ConversationID = &target.conversation.ID
@@ -426,9 +413,6 @@ func renderSettings(invocation *invocation, catalog models.Catalog, target inspe
 		if options.SettingsKey == "" {
 			invocation.presentation.Println("User settings: " + fileLabel(catalog.Path))
 			invocation.presentation.Println("Project settings: " + fileLabel(target.project))
-			if len(view.PinnedSandboxDifferences) > 0 {
-				invocation.presentation.Println("Sandbox pinned: " + strings.Join(view.PinnedSandboxDifferences, ", ") + " (differs from the settings file; pinned by the first message)")
-			}
 			invocation.presentation.Println("")
 		}
 		for _, entry := range view.Settings {
@@ -653,8 +637,6 @@ func sourceLabel(origin core.SettingOrigin) string {
 		return "flag " + origin.Detail
 	case "conversation":
 		return "this conversation"
-	case "pinned":
-		return "pinned"
 	case "root_run":
 		return "parent run"
 	case "provider":

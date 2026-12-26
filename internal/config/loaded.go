@@ -30,8 +30,6 @@ type Loaded struct {
 	Warnings []string
 	// files keeps each settings file as decoded, so the model assertions it makes can be read by name instead of parsing every flattened key again.
 	files map[string]map[string]any
-	// sandboxBeforeFlags holds the sandbox.* values that Override found, when a flag may have changed them (see SandboxBeforeFlags).
-	sandboxBeforeFlags map[string]any
 	// rootSandbox and rootRun are the sandbox.* values and the ID of the root run that limits a subagent (see HoldToRootSandbox).
 	rootSandbox map[string]any
 	rootRun     string
@@ -141,19 +139,10 @@ func (loaded Loaded) Effective(origin func([]string) core.SettingOrigin) (map[st
 	return effective, origins
 }
 
-// ApplyPinnedSandbox restores the sandbox.* values recorded in a conversation's first message snapshot onto loaded, because the sandbox summary in the first request bytes describes those values. It returns the sorted names of any sandbox.* keys whose pinned values differ from the current settings files.
-func (loaded *Loaded) ApplyPinnedSandbox(effective map[string]any) []string {
-	if len(effective) == 0 {
-		return nil
-	}
-	if loaded.Origins == nil {
-		loaded.Origins = map[string]core.SettingOrigin{}
-	}
-	var differing []string
-	mark := func(key string) {
-		differing = append(differing, key)
-		loaded.Origins[key] = core.SettingOrigin{Kind: "pinned", Key: key}
-	}
+// restoreSandbox sets the sandbox.* values that the settings snapshot of a run recorded, and returns the names of the keys it changed.
+func (loaded *Loaded) restoreSandbox(effective map[string]any) []string {
+	var changed []string
+	mark := func(key string) { changed = append(changed, key) }
 	if value, ok := effective["sandbox.enabled"].(bool); ok && value != loaded.Sandbox.Enabled {
 		loaded.Sandbox.Enabled = value
 		mark("sandbox.enabled")
@@ -162,40 +151,39 @@ func (loaded *Loaded) ApplyPinnedSandbox(effective map[string]any) []string {
 		loaded.Sandbox.Network = value
 		mark("sandbox.network")
 	}
-	if list, ok := pinnedStringList(effective["sandbox.allowed_domains"]); ok && !slices.Equal(list, loaded.Sandbox.AllowedDomains) {
+	if list, ok := storedStringList(effective["sandbox.allowed_domains"]); ok && !slices.Equal(list, loaded.Sandbox.AllowedDomains) {
 		loaded.Sandbox.AllowedDomains = list
 		mark("sandbox.allowed_domains")
 	}
-	if list, ok := pinnedIntList(effective["sandbox.allow_localhost_ports"]); ok && !slices.Equal(list, loaded.Sandbox.AllowLocalhostPorts) {
+	if list, ok := storedIntList(effective["sandbox.allow_localhost_ports"]); ok && !slices.Equal(list, loaded.Sandbox.AllowLocalhostPorts) {
 		loaded.Sandbox.AllowLocalhostPorts = list
 		mark("sandbox.allow_localhost_ports")
 	}
-	if list, ok := pinnedStringList(effective["sandbox.hidden_files"]); ok && !slices.Equal(list, loaded.Sandbox.HiddenFiles) {
+	if list, ok := storedStringList(effective["sandbox.hidden_files"]); ok && !slices.Equal(list, loaded.Sandbox.HiddenFiles) {
 		loaded.Sandbox.HiddenFiles = list
 		mark("sandbox.hidden_files")
 	}
-	if list, ok := pinnedStringList(effective["sandbox.protected_paths"]); ok && !slices.Equal(list, loaded.Sandbox.ProtectedPaths) {
+	if list, ok := storedStringList(effective["sandbox.protected_paths"]); ok && !slices.Equal(list, loaded.Sandbox.ProtectedPaths) {
 		loaded.Sandbox.ProtectedPaths = list
 		mark("sandbox.protected_paths")
 	}
-	if list, ok := pinnedStringList(effective["sandbox.editable_paths"]); ok && !slices.Equal(list, loaded.Sandbox.EditablePaths) {
+	if list, ok := storedStringList(effective["sandbox.editable_paths"]); ok && !slices.Equal(list, loaded.Sandbox.EditablePaths) {
 		loaded.Sandbox.EditablePaths = list
 		mark("sandbox.editable_paths")
 	}
-	if list, ok := pinnedStringList(effective["sandbox.pass_env"]); ok && !slices.Equal(list, loaded.Sandbox.PassEnv) {
+	if list, ok := storedStringList(effective["sandbox.pass_env"]); ok && !slices.Equal(list, loaded.Sandbox.PassEnv) {
 		loaded.Sandbox.PassEnv = list
 		mark("sandbox.pass_env")
 	}
-	if list, ok := pinnedStringList(effective["sandbox.read_paths"]); ok && !slices.Equal(list, loaded.Sandbox.ReadPaths) {
+	if list, ok := storedStringList(effective["sandbox.read_paths"]); ok && !slices.Equal(list, loaded.Sandbox.ReadPaths) {
 		loaded.Sandbox.ReadPaths = list
 		mark("sandbox.read_paths")
 	}
-	if list, ok := pinnedStringList(effective["sandbox.write_paths"]); ok && !slices.Equal(list, loaded.Sandbox.WritePaths) {
+	if list, ok := storedStringList(effective["sandbox.write_paths"]); ok && !slices.Equal(list, loaded.Sandbox.WritePaths) {
 		loaded.Sandbox.WritePaths = list
 		mark("sandbox.write_paths")
 	}
-	slices.Sort(differing)
-	return differing
+	return changed
 }
 
 // SandboxValues returns the sandbox.* values as a settings snapshot stores them.
@@ -218,24 +206,24 @@ func (loaded *Loaded) HoldToRootSandbox(effective map[string]any, run string) {
 
 // applyRootSandbox restores the root run's sandbox.* values that HoldToRootSandbox recorded.
 func (loaded *Loaded) applyRootSandbox() {
-	for _, key := range loaded.ApplyPinnedSandbox(loaded.rootSandbox) {
+	for _, key := range loaded.restoreSandbox(loaded.rootSandbox) {
 		loaded.Mark(key, "root_run", loaded.rootRun)
 	}
 }
 
-// UserPassEnv returns the entries of the effective sandbox.pass_env that the user's own settings file or a flag names. Only these may forward a variable that looks like a credential. The layers are read themselves, because the effective list can come from a project file or a pinned conversation that repeats the user's entry.
+// UserPassEnv returns the entries of the effective sandbox.pass_env that the user's own settings file or a flag names. Only these may forward a variable that looks like a credential. The layers are read themselves, because the effective list can come from a project file or a root run that repeats the user's entry.
 func (loaded Loaded) UserPassEnv() []string {
 	var names []string
 	for _, kind := range []string{"user_config", "flag"} {
-		if list, ok := pinnedStringList(loaded.Layers[kind]["sandbox.pass_env"]); ok {
+		if list, ok := storedStringList(loaded.Layers[kind]["sandbox.pass_env"]); ok {
 			names = append(names, list...)
 		}
 	}
 	return slices.DeleteFunc(slices.Clone(loaded.Sandbox.PassEnv), func(name string) bool { return !slices.Contains(names, name) })
 }
 
-// pinnedStringList decodes a string list from a hydrated JSON settings snapshot (either []string or []any of strings).
-func pinnedStringList(raw any) ([]string, bool) {
+// storedStringList decodes a string list from a hydrated JSON settings snapshot (either []string or []any of strings).
+func storedStringList(raw any) ([]string, bool) {
 	if raw == nil {
 		return nil, false
 	}
@@ -256,8 +244,8 @@ func pinnedStringList(raw any) ([]string, bool) {
 	return nil, false
 }
 
-// pinnedIntList decodes an integer list from a hydrated JSON settings snapshot (either []int or []any of float64/int64/int).
-func pinnedIntList(raw any) ([]int, bool) {
+// storedIntList decodes an integer list from a hydrated JSON settings snapshot (either []int or []any of float64/int64/int).
+func storedIntList(raw any) ([]int, bool) {
 	if raw == nil {
 		return nil, false
 	}

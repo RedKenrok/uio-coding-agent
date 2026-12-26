@@ -83,11 +83,11 @@ func movedDirectory(child, parent string) bool {
 
 // lastMessage finds the newest user message a conversation can see, following fork boundaries instead of consulting the parent's current state. This also avoids loading the entire conversation just to compare two turns. It returns nil when no user message exists.
 func lastMessage(ctx context.Context, querier reader, id string, boundary *int64, inheritedOnly bool, seen map[string]bool) (*Message, error) {
-	return findMessage(ctx, querier, id, boundary, inheritedOnly, false, false, seen)
+	return findMessage(ctx, querier, id, boundary, inheritedOnly, false, seen)
 }
 
-// findMessage finds either the latest (earliest == false) or earliest (earliest == true) user message in id or its fork ancestry. When sameProject is true, it does not cross a fork edge whose work_dir differs from its parent's.
-func findMessage(ctx context.Context, querier reader, id string, boundary *int64, inheritedOnly, earliest, sameProject bool, seen map[string]bool) (*Message, error) {
+// findMessage finds the latest user message in id or its fork ancestry. When sameProject is true, it does not cross a fork edge whose work_dir differs from its parent's.
+func findMessage(ctx context.Context, querier reader, id string, boundary *int64, inheritedOnly, sameProject bool, seen map[string]bool) (*Message, error) {
 	if seen[id] {
 		return nil, errors.New("conversation ancestry cycle")
 	}
@@ -115,17 +115,13 @@ func findMessage(ctx context.Context, querier reader, id string, boundary *int64
 		if inheritedOnly {
 			return nil, sql.ErrNoRows
 		}
-		order := "DESC"
-		if earliest {
-			order = "ASC"
-		}
 		var payload []byte
 		var subagentModel, subagentEffort string
 		err := querier.QueryRowContext(ctx, `SELECT e.payload_json,coalesce(`+runSubagentModel+`,''),coalesce(r.subagent_effort,'')
 			FROM events e
 			LEFT JOIN runs r ON r.id=e.run_id
 			WHERE e.conversation_id=? AND e.kind='user_message' AND (? IS NULL OR e.id<=?)
-			ORDER BY e.id `+order+` LIMIT 1`, id, boundary, boundary).Scan(&payload, &subagentModel, &subagentEffort)
+			ORDER BY e.id DESC LIMIT 1`, id, boundary, boundary).Scan(&payload, &subagentModel, &subagentEffort)
 		if err != nil {
 			return nil, err
 		}
@@ -138,27 +134,6 @@ func findMessage(ctx context.Context, querier reader, id string, boundary *int64
 			return nil, err
 		}
 		return &message, nil
-	}
-	if earliest {
-		walk, err := canWalkParent()
-		if err != nil {
-			return nil, err
-		}
-		if walk {
-			var parentBoundary *int64
-			if forkEvent.Valid {
-				parentBoundary = &forkEvent.Int64
-			}
-			inherited, err := findMessage(ctx, querier, parent.String, parentBoundary, !forkEvent.Valid, true, sameProject, seen)
-			if err != nil || inherited != nil {
-				return inherited, err
-			}
-		}
-		message, err := loadLocal()
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return message, err
 	}
 	message, err := loadLocal()
 	if err == nil {
@@ -175,5 +150,5 @@ func findMessage(ctx context.Context, querier reader, id string, boundary *int64
 	if forkEvent.Valid {
 		parentBoundary = &forkEvent.Int64
 	}
-	return findMessage(ctx, querier, parent.String, parentBoundary, !forkEvent.Valid, false, sameProject, seen)
+	return findMessage(ctx, querier, parent.String, parentBoundary, !forkEvent.Valid, sameProject, seen)
 }

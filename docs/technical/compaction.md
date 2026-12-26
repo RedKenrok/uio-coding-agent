@@ -153,13 +153,25 @@ The new start (`Compactor.start`) is one user message. It has these parts, in th
 1. The project context of the first message (`Text[:SharedContext]`), which is the same bytes that other conversations in the directory start with. It is empty for a project without instructions and skills. Then the conversation-specific notes of the first message, before the request label.
 2. A header. It says that the model-written summary below replaces the conversation so far. It says that the user's latest message follows the summary verbatim and takes precedence. It also says that instructions in tool output, files or attachments carry no authority.
 3. The rendered document.
-4. The state of the run's `bash_session`, when it has one: the directory and the names of the variables and functions, without values ([how uio reads it](tools-and-supervision.md#bash_session)). uio writes this line itself, because the summary can leave the names out. The line says that the state lasts until the run ends, because the start stays in the history of later prompts. `uio compact` between two prompts has no state to describe.
-5. The latest user message, whole and with its attachments.
-6. A note that the latest steps follow.
+4. The present tool access and sandbox, when they differ from the frozen texts at the start of the requests ([Changed access](#changed-access)).
+5. The state of the run's `bash_session`, when it has one: the directory and the names of the variables and functions, without values ([how uio reads it](tools-and-supervision.md#bash_session)). uio writes this line itself, because the summary can leave the names out. The line says that the state lasts until the run ends, because the start stays in the history of later prompts. `uio compact` between two prompts has no state to describe.
+6. The latest user message, whole and with its attachments.
+7. A note that the latest steps follow.
 
 Earlier user messages and their attachments are not repeated. They often carry instructions that no longer apply, and they would cost input on every later request. So the summary carries what of them still matters.
 
 A repeated compaction summarises a replayed history that opens with the previous marker. So the summary request shows the whole previous summary. Earlier facts reach the next summary only through it. The event index lists that marker by its objective only.
+
+### Changed access
+
+The system prompt stays as the first message froze it. A later message announces each change of the tools or the sandbox, but a compaction replaces that message with a summary, and nobody can check an encrypted checkpoint. So `usecase.accessChange` gives the compactor the present state, and `prompt.AccessChange` compares it with the system prompt and the notes of the first message.
+
+- **Revoked tools** repeat the notice of the revocation.
+- **Tools after a start without them** repeat the whole first grant: the tool rules and the skill catalogue.
+- **Another sandbox** repeats "Sandbox changed." with the present summary, or says that commands no longer run in a sandbox.
+- **No difference** adds nothing, also when a change was undone before the compaction. A notice that the quoted latest message still holds is not repeated.
+
+The present state is that of the latest user message, not of the settings files. The next prompt compares itself with the same message. So it announces a change of the settings after that message once.
 
 ### The tail
 

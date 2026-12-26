@@ -169,7 +169,7 @@ func TestNetworkModeFromFile(t *testing.T) {
 	}
 }
 
-// TestUserPassEnv protects exact credential names in sandbox.pass_env: an entry of the user's own file counts, also when a project file repeats it or a conversation pinned an older list, while an entry that only the project names never does.
+// TestUserPassEnv protects exact credential names in sandbox.pass_env: an entry of the user's own file counts, also when a project file or a root run repeats it, while an entry that only the project names never does.
 func TestUserPassEnv(t *testing.T) {
 	directory := t.TempDir()
 	user, project := filepath.Join(directory, "config.toml"), filepath.Join(directory, "uio.toml")
@@ -188,7 +188,7 @@ func TestUserPassEnv(t *testing.T) {
 	if loaded, err = LoadPaths(user, ""); err != nil {
 		t.Fatal(err)
 	}
-	loaded.ApplyPinnedSandbox(map[string]any{"sandbox.pass_env": []any{"NPM_TOKEN"}})
+	loaded.restoreSandbox(map[string]any{"sandbox.pass_env": []any{"NPM_TOKEN"}})
 	if names := strings.Join(loaded.UserPassEnv(), " "); names != "NPM_TOKEN" {
 		t.Fatal(names)
 	}
