@@ -61,6 +61,12 @@ A sandboxed command can use all memory and start processes until the user's own 
 
 Every Bash command ends its process group, so a dev server started in one step is gone in the next. Today a single command can start a server, wait, test and stop it. A process that leaves its group with `setsid` survives, because macOS cannot hand such a process to the supervisor; that is a known gap, not a mechanism to rely on. The lightest design keeps the existing Bash tool: a field such as `background: true` that keeps a command's group alive until the run ends and writes its output to a file in the private temporary folder for `tail`. It changes the tool definition once, so pair it with another renderer epoch.
 
+### A persistent REPL for the agent
+
+Each Bash command starts a fresh shell, so its variables are gone in the next one. The model must write a result to a file or compute it again. A command such as `uio agent repl` could send code to a session that keeps its variables until the run ends. The model could then load data once, look at a small part and decide the next step, while the full data stays out of the context. As a command it would leave the Bash tool and the prompt cache unchanged.
+
+It needs a process that lives as long as the run, so design it together with [background processes](#background-processes-during-a-run). Today, files in the private temporary folder, SQLite or one longer script do part of this work. Deferred until stored runs show how often agents read or compute the same data again. Decide which language it uses without adding a dependency, how it stays inside the sandbox, how time and output limits apply to each call, what the model learns when the session is lost, and whether each subagent gets its own session.
+
 ### Enterprise sign-in
 
 AWS Bedrock, Google Vertex and Azure OpenAI need their own signing; plan a sign-in hook in `internal/provider/transport` once a real account is available to test against.
