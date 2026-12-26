@@ -16,10 +16,11 @@ type cliOutput struct {
 	Comparisons []ModelComparison `json:"comparisons,omitempty"`
 }
 
-// main runs the uio task evaluation suite against one or two uio binaries and one or more models.
+// main runs the uio task evaluation suite against one or two uio binaries, or one binary with other settings, and one or more models.
 func main() {
 	binaryPath := flag.String("binary", "./bin/uio", "path to the baseline uio binary")
 	comparePath := flag.String("compare", "", "optional path to a second uio binary to compare against -binary")
+	compareSettings := flag.String("compare-set", "", "comma-separated KEY=VALUE settings for the second arm, such as tools.bash_session=false; without -compare it uses the same binary")
 	modelsFlag := flag.String("model", "", "comma-separated list of models to evaluate (empty uses uio default)")
 	tasksFlag := flag.String("tasks", "", "comma-separated list of task IDs to run (empty runs all tasks)")
 	configHome := flag.String("config", "", "optional XDG_CONFIG_HOME directory for provider configuration")
@@ -40,6 +41,9 @@ func main() {
 		return
 	}
 
+	if *compareSettings != "" && *comparePath == "" {
+		*comparePath = *binaryPath
+	}
 	models := parseCSV(*modelsFlag)
 	if len(models) == 0 {
 		models = []string{""}
@@ -73,6 +77,7 @@ func main() {
 				ConfigHome: *configHome,
 				Timeout:    *timeout,
 				Tasks:      tasks,
+				Settings:   parseCSV(*compareSettings),
 			})
 			if candErr != nil {
 				fmt.Fprintf(os.Stderr, "eval candidate (%s): %v\n", model, candErr)

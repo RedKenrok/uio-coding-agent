@@ -38,7 +38,7 @@ type TaskOutput struct {
 	Output   json.RawMessage
 }
 
-// BuiltinTasks returns the twelve reproducible evaluation tasks in a stable order.
+// BuiltinTasks returns the fourteen reproducible evaluation tasks in a stable order.
 func BuiltinTasks() []Task {
 	return []Task{
 		{
@@ -349,6 +349,56 @@ awk 'BEGIN {
 				return nil
 			},
 		},
+		{
+			ID:    "same-data-questions",
+			Title: "Answer three questions that build on each other from one slow report",
+			Files: map[string]string{
+				"deliveries.sh": `#!/bin/sh
+# Prints one line for each delivery: supplier, product, and days late (negative when early). The report takes a few seconds.
+sleep 5
+awk 'BEGIN {
+  split("Alder Birch Cedar Elm Hazel Maple Rowan", names, " ")
+  for (line = 1; line <= 1500; line++) {
+    supplier = names[(line * line + 3 * line) % 7 + 1]; product = (line * line * 3 + line) % 13; days = (line * line * 5 + line) % 9 - 4
+    if (line % 11 == 0) { supplier = "Rowan"; product = line % 3 == 0 ? 7 : line % 13; days = 3 }
+    printf "%s,part-%d,%d\n", supplier, product, days
+  }
+}'
+`,
+			},
+			Prompt:      "Run sh ./deliveries.sh, which prints a report. Which supplier has the most late deliveries? Which product of that supplier is late most often? How many days late are the late deliveries of that product from that supplier together? Do not edit any files.",
+			CheckAnswer: containsAll("Rowan", "part-7", "156"),
+		},
+		{
+			ID:    "follow-references",
+			Title: "Follow a chain of references through one slow listing",
+			Files: map[string]string{
+				"services.sh": `#!/bin/sh
+# Prints one line for each service: its name, its owner, and the service it depends on, or "-". The listing takes a few seconds.
+sleep 5
+awk 'BEGIN {
+  split("Abel Bakker Cohen Dijkstra Evers Fokker Groot Hendriks Ibsen Jansen Kuiper", names, " ")
+  for (service = 1; service <= 400; service++) {
+    printf "service-%d %s %s\n", service, names[service * 5 % 11 + 1], (service % 37 == 0 ? "-" : "service-" ((service * 13 + 11) % 401))
+  }
+}'
+`,
+			},
+			Prompt:      "Run sh ./services.sh, which prints a listing. Start at service-29 and follow the dependencies until a service depends on nothing. Name that last service and its owner. Do not edit any files.",
+			CheckAnswer: containsAll("service-148", "Dijkstra"),
+		},
+	}
+}
+
+// containsAll is a check that passes when the answer holds every given text.
+func containsAll(wanted ...string) func(TaskOutput) error {
+	return func(result TaskOutput) error {
+		for _, text := range wanted {
+			if !strings.Contains(result.Response, text) {
+				return fmt.Errorf("answer did not name %s", text)
+			}
+		}
+		return nil
 	}
 }
 
