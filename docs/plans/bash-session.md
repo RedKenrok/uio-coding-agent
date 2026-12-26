@@ -62,7 +62,7 @@ The state changes only as a whole. In these cases, the state from before the scr
 - The script replaced the `EXIT` trap, or replaced the shell with `exec`.
 - The state is larger than 1 MiB. The message names the largest variable and suggests a file in `$TMPDIR`.
 
-When the process is still alive, it prints the line itself. A script that ends with an error or calls `exit` saves its state. A script with a syntax error changes nothing.
+When the process is still alive, it prints the line itself. A script that ends with an error or calls `exit` saves its state. Bash reads a script step by step, so a script with a syntax error keeps what ran before that line.
 
 When the working directory is gone, the script starts in the directory of the run, with a line that says so.
 
@@ -77,15 +77,15 @@ Each call starts a new Bash, reads the state, runs the script and writes the sta
 The `uio` binary answers to the name `bash_session`, as it does to `apply_patch`. It runs the `bash` on `PATH` as a child with a small wrapper, and it stays the parent:
 
 1. It takes a lock, which refuses a second session. The lock is free as soon as the process ends, also after a kill.
-2. The wrapper writes the variables of the fresh shell. Then it sources the state and the script at top level, so `declare` and `return` work as expected.
+2. The wrapper writes the variables of the fresh shell to a pipe, so a secret from the environment does not reach the disk. Then it sources the state and the script at top level, so `declare` and `return` work as expected.
 3. An `EXIT` trap writes the variables, the functions and the directory, separated by NUL characters.
 4. uio removes what the fresh shell had already, checks the size and moves the new state into place in one step.
 
-A prototype showed three limits that the implementation must respect. They hold for Bash 3.2, which is the Bash of macOS:
+Three limits shape the implementation. They hold for Bash 3.2, which is the Bash of macOS:
 
 - **`declare -p` damages control characters.** With one `\x01` in a variable, the state doubled in size with every call, up to 537 MB in the test. `printf '%q'` writes the same value exactly. So use `declare -p` for the attributes only.
 - **An array assigned as a whole has the same fault.** Write each element as an assignment of its own. When a script itself makes such an array in one assignment, Bash 3.2 damages the value before uio sees it. The damage then does not grow.
-- **A subshell per variable is slow.** It cost about 90 ms per call. Without subshells, a call took about 14 ms with Bash 5.3. With 1 MB of state, a call took 150 to 200 ms, and with an array of 20,000 elements 280 to 550 ms. This is the reason for the limit of 1 MiB.
+- **A subshell per variable is slow.** It cost about 90 ms per call. Without subshells, a call takes about 13 ms more than `bash -c`. With 1 MB of text it takes about 60 ms, and with an array of 20,000 elements 80 to 300 ms. This is the reason for the limit of 1 MiB.
 
 One fault remains: with Bash 5.3, `exit` inside a function also saves the local variables of that function.
 
@@ -109,22 +109,9 @@ A conversation that started without the command does not get this line. The user
 
 ## Steps
 
-Each step is a pull request that passes the checks in `AGENTS.md`.
+The command itself is in `internal/bashsession`. Nothing sets `UIO_SESSION` yet, so no run can use it. Each step below is a pull request that passes the checks in `AGENTS.md`.
 
-### 1. The command
-
-Add `internal/bashsession` with the wrapper, the state file and `Main`. It reads its folder from `UIO_SESSION` and refuses to run without it. Nothing sets that variable yet.
-
-Tests, each with `/bin/bash` and with the `bash` on `PATH`:
-
-- Text with quotes, newlines, control characters and characters outside ASCII, indexed and sparse arrays, integers, exported and read-only variables, and functions come back as they were.
-- A state with a control character has the same size after ten calls.
-- A value of the environment, such as a token, is not in the state. A changed `PATH` is.
-- Killed scripts, a replaced `EXIT` trap, `exec`, a syntax error, `exit` in a function, a state over the limit and a missing directory behave as described above.
-- Two sessions at the same time: one runs, the other is refused, and the state is that of the first.
-- A fuzz test for the values of variables.
-
-### 2. Give it to the model
+### 1. Give it to the model
 
 - Add the setting `tools.bash_session` and its place in the command list. Run `go generate ./internal/app`.
 - Extend `applypatch.Link`, which makes the links on `PATH`, with the new name, and move it out of that package. Each combination of settings needs its own folder of links.
@@ -142,7 +129,7 @@ End-to-end tests with a scripted provider:
 
 Documentation: the user guide for tools, the reference pages for the Bash tool and the settings, permissions, privacy, and the technical page for tools.
 
-### 3. Measure the effect
+### 2. Measure the effect
 
 - Add two tasks to `tools/eval` that need the same data in several steps.
 - Let `tools/eval -compare` compare two settings folders with one binary, because the setting is the only difference.
@@ -151,7 +138,7 @@ Documentation: the user guide for tools, the reference pages for the Bash tool a
 
 ## Acceptance
 
-- All tests of steps 1 and 2 pass, together with the checks in `AGENTS.md`.
+- All tests of step 1 pass, together with the checks in `AGENTS.md`.
 - A call with little state takes less than 30 ms more than the same script with `bash -c`.
 - No state outlives its run, apart from a crash followed by `uio cleanup`.
 - The evaluation shows no lower solve rate and no higher cost per solved task than with the setting off. If it does, turn the setting off by default until the cause is known. If models do not use the command, remove it.
