@@ -22,7 +22,7 @@ func Parse(text string) (Query, error) {
 	var current strings.Builder
 	quoted := false
 	add := func() {
-		// White space inside a phrase is collapsed, so a phrase typed across a line break still matches text written on one line.
+		// White space inside a phrase is collapsed. A space in a term matches any run of white space in a message.
 		term := strings.ToLower(strings.Join(strings.Fields(current.String()), " "))
 		if term != "" {
 			query.terms = append(query.terms, term)
@@ -58,7 +58,9 @@ func (query Query) Find(text string) (start, end int, found bool) {
 	start = -1
 	for _, term := range query.terms {
 		var termStart, termEnd int
-		if sameLength {
+		if word, _, phrase := strings.Cut(term, " "); sameLength && phrase {
+			termStart, termEnd = indexPhrase(text, lower, word, term)
+		} else if sameLength {
 			termStart = strings.Index(lower, term)
 			termEnd = termStart + len(term)
 		} else {
@@ -74,6 +76,21 @@ func (query Query) Find(text string) (start, end int, found bool) {
 	return start, end, true
 }
 
+// indexPhrase finds a term of several words in text. lower is text in lower case with the same offsets, in which the first word of the term is found quickly. It returns the byte range in text, or -1 when term does not appear.
+func indexPhrase(text, lower, word, term string) (int, int) {
+	for offset := 0; ; {
+		found := strings.Index(lower[offset:], word)
+		if found < 0 {
+			return -1, -1
+		}
+		start := offset + found
+		if length, ok := prefixFold(text[start:], term); ok {
+			return start, start + length
+		}
+		offset = start + 1
+	}
+}
+
 // indexFold finds term, which is already lower case, in text without regard to case. It returns the byte range in text, or -1 when term does not appear.
 func indexFold(text, term string) (int, int) {
 	for start := 0; start < len(text); {
@@ -86,7 +103,7 @@ func indexFold(text, term string) (int, int) {
 	return -1, -1
 }
 
-// prefixFold reports whether text starts with term without regard to case, and how many bytes of text the match covers.
+// prefixFold reports whether text starts with term without regard to case, and how many bytes of text the match covers. A space in term covers a whole run of white space.
 func prefixFold(text, term string) (int, bool) {
 	position := 0
 	for _, want := range term {
@@ -94,6 +111,14 @@ func prefixFold(text, term string) (int, bool) {
 			return 0, false
 		}
 		got, size := utf8.DecodeRuneInString(text[position:])
+		if want == ' ' {
+			rest := strings.TrimLeftFunc(text[position:], unicode.IsSpace)
+			if len(rest) == len(text)-position {
+				return 0, false
+			}
+			position = len(text) - len(rest)
+			continue
+		}
 		if unicode.ToLower(got) != want {
 			return 0, false
 		}

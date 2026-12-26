@@ -253,6 +253,15 @@ func (outputFile *atomicOutput) commit() error {
 	return nil
 }
 
+// content returns what was written so far, or nothing when it cannot be read. It reads by path, because the delivery of the answer can have closed the file.
+func (outputFile *atomicOutput) content() string {
+	written, err := os.ReadFile(outputFile.tempPath)
+	if err != nil {
+		return ""
+	}
+	return string(written)
+}
+
 // abort closes and removes the temporary file, leaving target untouched.
 func (outputFile *atomicOutput) abort() {
 	_ = outputFile.file.Close()
@@ -334,8 +343,16 @@ func runPresented(arguments []string, presentation *output.Presentation, recorde
 				return exitcode.With(core.ExitFailure, commitErr)
 			}
 		} else {
+			// The JSON result of a failed run names its run, cause and usage, so it goes to the real stdout instead of being lost with the file.
+			result := ""
+			if options.JSON {
+				result = outputFile.content()
+			}
 			outputFile.abort()
 			presentation.SetStdout(os.Stdout, false)
+			if result != "" {
+				_ = presentation.Print(result)
+			}
 		}
 	}
 	return err
@@ -356,7 +373,10 @@ func startStream(presentation *output.Presentation) {
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 }
 
-// interruptible cancels the returned context on the first SIGINT, SIGTERM or SIGHUP so runs finalize, and exits at once on a second signal when finalization is stuck.
+// repeatedSignalWindow is how long after the first signal a repeated SIGTERM or SIGHUP counts as part of the same stop. It is shorter than procinfo.StopGrace, after which the stop turns into SIGKILL.
+const repeatedSignalWindow = time.Second
+
+// interruptible cancels the returned context on the first SIGINT, SIGTERM or SIGHUP so runs finalize, and exits at once on a later signal when finalization is stuck. A repeated SIGTERM or SIGHUP right after the first is ignored: one stop of a subagent reaches it from its process group, its supervisor and the server of its caller, and none of those asks for a harder stop. A second Ctrl+C always ends uio.
 func interruptible(parent context.Context) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(parent)
 	finished := make(chan struct{})
@@ -373,10 +393,17 @@ func interruptible(parent context.Context) (context.Context, func()) {
 			}
 			cancel()
 		}
-		select {
-		case <-signals:
-			os.Exit(core.InterruptExit())
-		case <-finished:
+		first := time.Now()
+		for {
+			select {
+			case received := <-signals:
+				if received != os.Interrupt && time.Since(first) < repeatedSignalWindow {
+					continue
+				}
+				os.Exit(core.InterruptExit())
+			case <-finished:
+				return
+			}
 		}
 	}()
 	return ctx, func() {
@@ -408,7 +435,7 @@ func runCommand(invocation *invocation) error {
 		}
 	}
 	if err := authorize(invocation, selected); err != nil {
-		// A refusal judged by the routing hint alone could be the wrong one, because a subagent gets the same refusal for every command. Verifying first costs a read-only open only for commands that are refused anyway.
+		// A refusal judged by the routing hint alone could be the wrong one, because a subagent gets other refusals than a primary agent. Verifying first costs a read-only open only for commands that are refused anyway.
 		if !invocation.route.Agent || invocation.parent != nil {
 			return err
 		}

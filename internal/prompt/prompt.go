@@ -8,15 +8,16 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
 	"github.com/RedKenrok/uio-coding-agent/internal/buildinfo"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
-// System is the default system prompt text for conversations using the default apply_patch edit format.
-var System = SystemText("apply_patch")
+// System is the system prompt text of a conversation with the default settings, which leave out apply_patch.
+var System = SystemText(string(applypatch.FormatNone))
 
-// SystemText builds the fixed harness guidance placed in the system role: shared behavior rules, Bash execution rules, the model's apply_patch edit format, and the note on the sed of macOS. Project-specific context stays in the first user message.
+// SystemText builds the fixed harness guidance placed in the system role: shared behavior rules, Bash execution rules, and how to edit files, which is the model's apply_patch format or, without apply_patch, the use of git apply and sed. Project-specific context stays in the first user message.
 func SystemText(editFormat string) string {
 	lines := []string{
 		SharedGuidance,
@@ -25,7 +26,6 @@ func SystemText(editFormat string) string {
 	if guidance := EditGuidance(editFormat); guidance != "" {
 		lines = append(lines, guidance)
 	}
-	lines = append(lines, MacSedGuidance)
 	return strings.Join(lines, "\n")
 }
 
@@ -48,8 +48,8 @@ func ToolSchema(limit int) string {
 		`"required":["commands","timeout_seconds","verbatim"],"additionalProperties":false}}]`, description, limit)
 }
 
-// Contract is the prompt that new conversations freeze using the default apply_patch edit format, with the command list limit of the run that admits their first message.
-func Contract(limit int) store.Prompt { return ContractFor(limit, "apply_patch") }
+// Contract is the prompt that new conversations freeze with the default settings, with the command list limit of the run that admits their first message.
+func Contract(limit int) store.Prompt { return ContractFor(limit, string(applypatch.FormatNone)) }
 
 // ContractFor builds the frozen prompt contract for a conversation with the given command list limit and apply_patch edit format. Subagents use the same shape with their own model's edit format.
 func ContractFor(limit int, editFormat string) store.Prompt {

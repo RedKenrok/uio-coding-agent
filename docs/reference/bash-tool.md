@@ -8,7 +8,7 @@ The model has one tool, `bash`. A conversation freezes the declaration of this t
 
 This is tool schema version 3. A conversation that was frozen with another schema is refused. The error asks you to start a new conversation (`uio clear`).
 
-Commands find [`apply_patch`](apply-patch.md) on `PATH`. This is a patch command built into uio. `UIO_EDIT_FORMAT` names the edit format of the model of the run. The first message names the format in the list of available commands. It also explains the edit format of the model in one line.
+When `tools.apply_patch` is `true`, commands find [`apply_patch`](apply-patch.md) on `PATH`. This is a patch command built into uio. `UIO_EDIT_FORMAT` names the edit format of the model of the run. The first message names the format in the list of available commands. It also explains the edit format of the model in one line. By default the setting is `false`, and the system prompt explains `git apply` and `sed` instead.
 
 ## Arguments
 
@@ -38,15 +38,16 @@ A call whose arguments do not match the schema runs nothing. The run continues w
 - an unknown field
 - an empty list
 - an empty command
+- a command that holds a NUL character (the character with code zero)
 - a `timeout_seconds` that is not positive
-- a call to a tool other than `bash` or `apply_patch`
+- a call to a tool other than `bash`, or `apply_patch` when `tools.apply_patch` is `true`
 
 The result has status `not_run`, exit code 0 and a text. The text names the problem and repeats the expected shape. For example: `Invalid bash arguments: commands holds a JSON number, but it must be an array of non-empty strings. Nothing ran. Send a JSON object such as {"commands":["first command","second command"],"timeout_seconds":null,"verbatim":null}.`
 
 Other cases have their own results:
 
 - A call to another tool gets `Unknown tool "NAME". Nothing ran. The only tool is bash.`
-- A call to a tool named `apply_patch` or `applypatch` runs as Bash instead. Models that were trained with such a tool call it even when it is not declared.
+- When `tools.apply_patch` is `true`, a call to a tool named `apply_patch` or `applypatch` runs as Bash instead. Models that were trained with such a tool call it even when it is not declared. By default it is refused like any other tool.
   - Arguments with `commands` run as a Bash call.
   - A patch given as a JSON string, or as a string field of an object (such as `{"patch": "..."}` or `{"command": "..."}`), runs as `apply_patch` with the patch on stdin. Next to the patch, the object may only hold `timeout_seconds` and `verbatim`.
   - `timeout_seconds` and `verbatim` may be text, such as `"30"` or `"false"`. The tool is not declared, so a model server does not know their types.
@@ -76,7 +77,7 @@ A command that cannot run at all stops the others and ends the run, as a single 
 
 Two events stop only the command that caused them:
 
-- The command reaches its timeout.
+- The command reaches its timeout. While a subagent works in the command, uio waits. The command then gets its full timeout again for the work that follows.
 - The command prints more than the total output limit.
 
 The result of such a command has the status `timed_out` or `output_limit`. Its exit code is 124, which is what the `timeout` command reports for a command that it stopped. The result holds the output that the command printed until then. The run continues. The label says what happened, such as `(stopped at its timeout after 60.0s, output so far)`.
@@ -219,7 +220,7 @@ Output stays unchanged, whatever its content, in three cases:
 
 A line that redraws itself with carriage returns keeps only its final frame, as a terminal shows it. This holds for every output.
 
-Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[SIZE omitted, about T tokens]` sits between the two parts, with a size such as `12 KiB`. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
+Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[SIZE omitted, about T tokens]` sits between the two parts, with a size such as `12 KiB`. The size includes what uio did not store of an output of more than 256 KiB. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
 
 #### Token counting
 

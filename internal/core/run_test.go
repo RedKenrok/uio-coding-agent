@@ -56,6 +56,11 @@ func (store *budgetStore) EndAttempt(context.Context, Run, int64, AttemptResult)
 	return nil
 }
 
+// TakeCompaction reports that no command asked for a compaction.
+func (store *budgetStore) TakeCompaction(context.Context, Run) (CompactionRequest, bool, error) {
+	return CompactionRequest{}, false, nil
+}
+
 // FailRequest accepts a request that produced no turn.
 func (store *budgetStore) FailRequest(context.Context, Run) error { return nil }
 

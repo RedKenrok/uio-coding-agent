@@ -24,6 +24,8 @@ const (
 	NoticeProjectChanged NoticeReason = "project_changed"
 	// NoticeInstructionsRefreshed carries updated AGENTS.md instructions appended after history by "uio status --refresh" without rewriting the cached prompt prefix.
 	NoticeInstructionsRefreshed NoticeReason = "instructions_refreshed"
+	// NoticeCompactionSkipped tells the model that the compaction it asked for with "uio agent compact" was not applied.
+	NoticeCompactionSkipped NoticeReason = "compaction_skipped"
 )
 
 // NoticeRole is the role a notice is shown to the model with. It is a fixed pair: a new role would need every codec to learn it.
@@ -88,6 +90,11 @@ func PartialNotice(text string) Notice {
 // RecoveredNotice warns the model that commands of the interrupted run may have changed files without a recorded result.
 func RecoveredNotice() Notice {
 	return Notice{Reason: NoticeRunRecovered, Role: NoticeSystem, Text: "The previous run was interrupted. Tool outcomes marked unknown must be checked against the filesystem."}
+}
+
+// CompactionSkippedNotice says why the history stays as it was. It is a user message, because the reason can name an attachment, and that name is untrusted data.
+func CompactionSkippedNotice(reason string) Notice {
+	return Notice{Reason: NoticeCompactionSkipped, Role: NoticeUser, Text: "The compaction you asked for was not applied: " + reason + ". The conversation is unchanged."}
 }
 
 // ProjectChangedNotice introduces a new working directory and project context after a fork with --here. It uses the user role because it carries repository instructions and skill metadata.

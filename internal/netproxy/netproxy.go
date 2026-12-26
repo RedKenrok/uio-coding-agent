@@ -47,10 +47,34 @@ type Proxy struct {
 	lock      sync.Mutex
 	closed    bool
 	active    map[net.Conn]struct{}
-	// refused holds each refused host once, with the number of the latest refusal, so a command that retries a host for the whole run does not grow the list. refusals counts every refusal, which gives Refused its positions.
-	refused  map[string]int
+	// refused holds each refusal once, with the number of the latest one, so a command that retries a host for the whole run does not grow the list. refusals counts every refusal, which gives Refused its positions.
+	refused  map[Refusal]int
 	refusals int
 }
+
+// Reason is why the proxy refused a connection.
+type Reason int
+
+const (
+	// HostNotAllowed is a host that no allowed name covers, which the user can allow.
+	HostNotAllowed Reason = iota
+	// PortClosed is a port other than 80 and 443, which no setting opens in the proxy.
+	PortClosed
+	// LocalAddress is a name that leads to this machine or a private network, which stays closed for an allowed host too.
+	LocalAddress
+)
+
+// Refusal is a destination the proxy refused and the reason. Port is set only when the port is the reason.
+type Refusal struct {
+	Host, Port string
+	Reason     Reason
+}
+
+// refusedError is the answer to a client whose destination the rules refuse, as opposed to a network fault.
+type refusedError struct{ message string }
+
+// Error returns the message the client reads.
+func (refused *refusedError) Error() string { return refused.message }
 
 // dialTimeout bounds how long the proxy waits for a host, so a command that names an unreachable host fails like a direct connection would. defaultHandshakeTimeout bounds idle client handshakes, and defaultMaxConnections bounds concurrent connections through one proxy.
 const (
@@ -125,19 +149,19 @@ func (proxy *Proxy) untrack(connection net.Conn) {
 	proxy.lock.Unlock()
 }
 
-// Refused returns the hosts refused from position on, and the position to ask from next time, so a caller can name the hosts one command was refused.
-func (proxy *Proxy) Refused(position int) ([]string, int) {
+// Refused returns the refusals from position on, and the position to ask from next time, so a caller can name what was refused while one command ran.
+func (proxy *Proxy) Refused(position int) ([]Refusal, int) {
 	proxy.lock.Lock()
 	defer proxy.lock.Unlock()
-	var hosts []string
-	for host, latest := range proxy.refused {
+	var refusals []Refusal
+	for refusal, latest := range proxy.refused {
 		if latest >= position {
-			hosts = append(hosts, host)
+			refusals = append(refusals, refusal)
 		}
 	}
-	// The hosts are named in the order they were last refused, so the order does not depend on the map.
-	slices.SortFunc(hosts, func(first, second string) int { return proxy.refused[first] - proxy.refused[second] })
-	return hosts, proxy.refusals
+	// The refusals are named in the order they last happened, so the order does not depend on the map.
+	slices.SortFunc(refusals, func(first, second Refusal) int { return proxy.refused[first] - proxy.refused[second] })
+	return refusals, proxy.refusals
 }
 
 // serve accepts connections until the listener closes, enforcing the concurrency cap so a runaway command cannot exhaust goroutines.
@@ -168,7 +192,7 @@ func (proxy *Proxy) serve() {
 	}
 }
 
-// handle tells SOCKS5 from HTTP by the first byte, which is the version 5 for SOCKS and a letter of the method for HTTP. It enforces handshakeTimeout until the tunnel or request forwarding begins.
+// handle tells SOCKS5 from HTTP by the first byte, which is the version 5 for SOCKS and a letter of the method for HTTP. It enforces handshakeTimeout while the client sends its request and while it receives the answer, but not while the proxy resolves and connects, which dialTimeout bounds.
 func (proxy *Proxy) handle(connection net.Conn) {
 	if proxy.handshakeTimeout > 0 {
 		_ = connection.SetDeadline(time.Now().Add(proxy.handshakeTimeout))
@@ -185,16 +209,39 @@ func (proxy *Proxy) handle(connection net.Conn) {
 	proxy.http(connection, reader)
 }
 
+// answering bounds how long the client may take to receive the answer to its request.
+func (proxy *Proxy) answering(connection net.Conn) {
+	if proxy.handshakeTimeout > 0 {
+		_ = connection.SetDeadline(time.Now().Add(proxy.handshakeTimeout))
+	}
+}
+
+// fail answers a request whose destination could not be reached: 403 when the rules refuse it, 504 when the network took too long and 502 for any other network fault, so a fault does not read as a refusal.
+func (proxy *Proxy) fail(connection net.Conn, err error) {
+	status := http.StatusBadGateway
+	var refused *refusedError
+	var fault net.Error
+	switch {
+	case errors.As(err, &refused):
+		status = http.StatusForbidden
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &fault) && fault.Timeout():
+		status = http.StatusGatewayTimeout
+	}
+	proxy.answering(connection)
+	_, _ = fmt.Fprintf(connection, "HTTP/1.1 %d %s\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n%s\n", status, http.StatusText(status), err)
+}
+
 // http serves one HTTP request: CONNECT opens a tunnel, any other method is forwarded and the connection closes after the response.
 func (proxy *Proxy) http(connection net.Conn, reader *bufio.Reader) {
 	request, err := http.ReadRequest(reader)
 	if err != nil {
 		return
 	}
+	_ = connection.SetDeadline(time.Time{})
 	if request.Method == http.MethodConnect {
 		upstream, err := proxy.dial(request.Host, "443")
 		if err != nil {
-			_, _ = fmt.Fprintf(connection, "HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n%s\n", err)
+			proxy.fail(connection, err)
 			return
 		}
 		if !proxy.track(upstream) {
@@ -204,6 +251,7 @@ func (proxy *Proxy) http(connection net.Conn, reader *bufio.Reader) {
 			proxy.untrack(upstream)
 			_ = upstream.Close()
 		}()
+		proxy.answering(connection)
 		if _, err = io.WriteString(connection, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
 			return
 		}
@@ -212,12 +260,13 @@ func (proxy *Proxy) http(connection net.Conn, reader *bufio.Reader) {
 		return
 	}
 	if request.URL.Host == "" {
+		proxy.answering(connection)
 		_, _ = io.WriteString(connection, "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
 		return
 	}
 	upstream, err := proxy.dial(request.URL.Host, "80")
 	if err != nil {
-		_, _ = fmt.Fprintf(connection, "HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n%s\n", err)
+		proxy.fail(connection, err)
 		return
 	}
 	if !proxy.track(upstream) {
@@ -231,7 +280,6 @@ func (proxy *Proxy) http(connection net.Conn, reader *bufio.Reader) {
 	request.Close = true
 	request.Header.Del("Proxy-Connection")
 	request.Header.Del("Proxy-Authorization")
-	_ = connection.SetDeadline(time.Time{})
 	if err = request.Write(upstream); err != nil {
 		return
 	}
@@ -287,9 +335,17 @@ func (proxy *Proxy) socks(connection net.Conn, reader *bufio.Reader) {
 	if _, err := io.ReadFull(reader, portBytes); err != nil {
 		return
 	}
+	_ = connection.SetDeadline(time.Time{})
 	upstream, err := proxy.dial(net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(portBytes)))), "")
+	proxy.answering(connection)
 	if err != nil {
-		reply(2)
+		// 2 is a connection that the rules do not allow, and 4 a host that cannot be reached.
+		var refused *refusedError
+		if errors.As(err, &refused) {
+			reply(2)
+		} else {
+			reply(4)
+		}
 		return
 	}
 	if !proxy.track(upstream) {
@@ -304,7 +360,7 @@ func (proxy *Proxy) socks(connection net.Conn, reader *bufio.Reader) {
 	Splice(connection, reader, upstream)
 }
 
-// dial checks the host and connects to one of its addresses. The address is checked after the name is resolved and then dialled directly, so a name cannot resolve to a public address for the check and to a local one for the connection.
+// dial checks the host and connects to one of its addresses. The address is checked after the name is resolved and then dialled directly, so a name cannot resolve to a public address for the check and to a local one for the connection. A *refusedError means that the rules refuse the destination; any other error is a network fault.
 func (proxy *Proxy) dial(hostPort, defaultPort string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(hostPort)
 	if err != nil {
@@ -313,12 +369,12 @@ func (proxy *Proxy) dial(hostPort, defaultPort string) (net.Conn, error) {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	// Package downloads use HTTP and HTTPS. Other ports reach services such as SSH or SMTP on an allowed host, which could carry data out in ways the host name does not suggest.
 	if port != "80" && port != "443" && !proxy.localAllowed {
-		proxy.refuse(host)
-		return nil, fmt.Errorf("uio: the shell sandbox's network proxy only connects to ports 80 and 443, not %s on %s", host, port)
+		proxy.refuse(Refusal{Host: host, Port: port, Reason: PortClosed})
+		return nil, &refusedError{fmt.Sprintf("uio: the shell sandbox's network proxy only connects to ports 80 and 443, not to port %s of %s", port, host)}
 	}
 	if !Allowed(host, proxy.allowed) {
-		proxy.refuse(host)
-		return nil, fmt.Errorf("uio: the shell sandbox's network proxy does not allow %s", host)
+		proxy.refuse(Refusal{Host: host, Reason: HostNotAllowed})
+		return nil, &refusedError{fmt.Sprintf("uio: the shell sandbox's network proxy does not allow %s", host)}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 	defer cancel()
@@ -331,16 +387,21 @@ func (proxy *Proxy) dial(hostPort, defaultPort string) (net.Conn, error) {
 	var dialer net.Dialer
 	for _, address := range addresses {
 		if local(address.IP) && !proxy.localAllowed {
-			proxy.refuse(host)
-			return nil, fmt.Errorf("uio: the shell sandbox's network proxy does not connect to the local address of %s", host)
+			proxy.refuse(Refusal{Host: host, Reason: LocalAddress})
+			return nil, &refusedError{fmt.Sprintf("uio: the shell sandbox's network proxy does not connect to the local address of %s", host)}
 		}
 	}
-	for _, address := range addresses {
-		if connection, dialError := dialer.DialContext(ctx, "tcp", net.JoinHostPort(address.IP.String(), port)); dialError == nil {
+	deadline, _ := ctx.Deadline()
+	for index, address := range addresses {
+		// Each address gets an equal part of the time that is left, so a first address that never answers leaves time for the next.
+		part := time.Until(deadline) / time.Duration(len(addresses)-index)
+		attempt, cancelAttempt := context.WithTimeout(ctx, part)
+		connection, dialError := dialer.DialContext(attempt, "tcp", net.JoinHostPort(address.IP.String(), port))
+		cancelAttempt()
+		if dialError == nil {
 			return connection, nil
-		} else {
-			err = dialError
 		}
+		err = dialError
 	}
 	if err == nil {
 		err = errors.New("no address for " + host)
@@ -348,14 +409,14 @@ func (proxy *Proxy) dial(hostPort, defaultPort string) (net.Conn, error) {
 	return nil, err
 }
 
-// refuse records a refused host for Refused.
-func (proxy *Proxy) refuse(host string) {
+// refuse records a refusal for Refused.
+func (proxy *Proxy) refuse(refusal Refusal) {
 	proxy.lock.Lock()
 	defer proxy.lock.Unlock()
 	if proxy.refused == nil {
-		proxy.refused = map[string]int{}
+		proxy.refused = map[Refusal]int{}
 	}
-	proxy.refused[host] = proxy.refusals
+	proxy.refused[refusal] = proxy.refusals
 	proxy.refusals++
 }
 

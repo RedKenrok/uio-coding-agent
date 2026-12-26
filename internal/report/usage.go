@@ -77,6 +77,13 @@ func requestUsage(events []core.Event, nested map[string]bool, timings store.Tim
 		case core.EventRunFinished:
 			flush(event.Run, event.Conversation, 0)
 		case core.EventAssistantTurn, core.EventContextCompacted:
+			if event.Kind == core.EventContextCompacted {
+				var compacted store.Compacted
+				// The agent wrote this summary in its own turn, so no request belongs to the marker.
+				if json.Unmarshal(event.Payload, &compacted) == nil && compacted.Cause == core.CompactRequestedCause {
+					continue
+				}
+			}
 			request := timings.Requests[event.ID]
 			flush(event.Run, event.Conversation, request.ID)
 			key := event.Key

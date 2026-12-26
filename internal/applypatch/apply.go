@@ -32,10 +32,16 @@ type file struct {
 	// regular is false for a symlink, device or other special file, which can be deleted but not edited; link keeps a deleted symlink's destination for a restore.
 	regular bool
 	link    string
+	// info identifies the file on disk, to recognize it under another spelling of its name.
+	info fs.FileInfo
 	// exists and current describe the file after the changes planned so far.
 	exists  bool
 	current *state
 	added   bool
+	// moved is the content of a file that an update moved here without reading it as text, or nil.
+	moved []byte
+	// renameTo is the new spelling of the name on disk, when the patch changes only that, or empty.
+	renameTo string
 	// notes are the per-hunk remarks, and skipped counts hunks found already applied.
 	notes   []string
 	hunks   int
@@ -125,6 +131,15 @@ func (planned *planner) load(display string, follow bool) (*file, error) {
 	}
 	loaded := &file{display: display, target: target, mode: 0o644 &^ fs.FileMode(umask())}
 	info, err := os.Lstat(target)
+	if err == nil {
+		for _, known := range planned.order {
+			if known.info != nil && os.SameFile(info, known.info) && sameEntry(target, known.target) {
+				planned.byTarget[target] = known
+				return known, nil
+			}
+		}
+		loaded.info = info
+	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
@@ -152,6 +167,53 @@ func (planned *planner) load(display string, follow bool) (*file, error) {
 	return loaded, nil
 }
 
+// sameEntry reports whether two paths to one file name the same entry of a folder. The default file system of macOS ignores case and the Unicode form of a name, so Readme.md and README.md can be one file. Two hard links are different entries, and then the folder lists both names.
+func sameEntry(first, second string) bool {
+	firstFolder, firstErr := os.Stat(filepath.Dir(first))
+	secondFolder, secondErr := os.Stat(filepath.Dir(second))
+	if firstErr != nil || secondErr != nil || !os.SameFile(firstFolder, secondFolder) {
+		return false
+	}
+	if filepath.Base(first) == filepath.Base(second) {
+		return true
+	}
+	entries, err := os.ReadDir(filepath.Dir(first))
+	if err != nil {
+		return false
+	}
+	listed := 0
+	for _, entry := range entries {
+		if entry.Name() == filepath.Base(first) || entry.Name() == filepath.Base(second) {
+			listed++
+		}
+	}
+	return listed < 2
+}
+
+// respell plans the spelling of path as the new name of a file on disk, and reports whether that differs from the present one.
+func (planned *planner) respell(loaded *file, path string) bool {
+	name, present := filepath.Base(planned.absolute(path)), filepath.Base(loaded.target)
+	if loaded.renameTo != "" {
+		present = filepath.Base(loaded.renameTo)
+	}
+	if !loaded.existed || name == present {
+		return false
+	}
+	loaded.renameTo = ""
+	if name != filepath.Base(loaded.target) {
+		loaded.renameTo = filepath.Join(filepath.Dir(loaded.target), name)
+	}
+	return true
+}
+
+// before is the content that the first hunk of a file edits.
+func (loaded *file) before() []byte {
+	if loaded.moved != nil {
+		return loaded.moved
+	}
+	return loaded.original
+}
+
 // text returns the planned content of a file for editing, refusing content that is not text.
 func (loaded *file) text() (*state, error) {
 	if loaded.current != nil {
@@ -160,11 +222,12 @@ func (loaded *file) text() (*state, error) {
 	if !loaded.regular {
 		return nil, &NotFitError{Message: fmt.Sprintf("%s is not a regular file", loaded.display)}
 	}
-	probe := loaded.original[:min(len(loaded.original), binaryProbe)]
+	content := loaded.before()
+	probe := content[:min(len(content), binaryProbe)]
 	if bytes.IndexByte(probe, 0) >= 0 {
 		return nil, &NotFitError{Message: fmt.Sprintf("%s is a binary file; apply_patch edits text only", loaded.display)}
 	}
-	loaded.current = &state{file: parseDocument(string(loaded.original))}
+	loaded.current = &state{file: parseDocument(string(content))}
 	return loaded.current, nil
 }
 
@@ -184,6 +247,13 @@ func (planned *planner) apply(change Change, blocks map[string]int) error {
 		}
 		loaded.exists, loaded.added = true, true
 		loaded.current = &state{file: parseDocument(change.Content)}
+		if change.Executable {
+			loaded.mode |= 0o111 &^ fs.FileMode(umask())
+		}
+		// A patch can delete a file and add it again with other capitals in its name.
+		if planned.respell(loaded, change.Path) {
+			loaded.display = change.Path
+		}
 		return nil
 	case Delete:
 		loaded, err := planned.load(change.Path, false)
@@ -196,6 +266,12 @@ func (planned *planner) apply(change Change, blocks map[string]int) error {
 		loaded.exists, loaded.current = false, nil
 		return nil
 	}
+	if change.MoveTo != "" {
+		// Following the link would move the file that it points to, and leave the link without a target.
+		if link, err := os.Readlink(planned.absolute(change.Path)); err == nil {
+			return &NotFitError{Message: fmt.Sprintf("cannot move %s: it is a symbolic link to %s; move the link with mv, and change the text in %s", change.Path, link, link)}
+		}
+	}
 	loaded, err := planned.load(change.Path, true)
 	if err != nil {
 		return err
@@ -207,6 +283,19 @@ func (planned *planner) apply(change Change, blocks map[string]int) error {
 		}
 		return &NotFitError{Message: fmt.Sprintf("%s does not exist; %s", change.Path, hint)}
 	}
+	if len(change.Hunks) > 0 {
+		if err := loaded.placeHunks(change, blocks); err != nil {
+			return err
+		}
+	}
+	if change.MoveTo == "" {
+		return nil
+	}
+	return planned.move(loaded, change)
+}
+
+// placeHunks edits the planned content of a file with the hunks of a change.
+func (loaded *file) placeHunks(change Change, blocks map[string]int) error {
 	current, err := loaded.text()
 	if err != nil {
 		return err
@@ -236,17 +325,30 @@ func (planned *planner) apply(change Change, blocks map[string]int) error {
 			current.file.finalNewline = *hunk.FinalNewline
 		}
 	}
-	if change.MoveTo == "" {
-		return nil
+	return nil
+}
+
+// move plans the new name of an updated file.
+func (planned *planner) move(loaded *file, change Change) error {
+	if !loaded.regular && !loaded.added {
+		return &NotFitError{Message: fmt.Sprintf("%s is not a regular file", loaded.display)}
 	}
 	destination, err := planned.load(change.MoveTo, false)
 	if err != nil {
 		return err
 	}
+	if destination == loaded && planned.respell(loaded, change.MoveTo) {
+		loaded.movedFrom, loaded.display = change.Path, change.MoveTo
+		return nil
+	}
 	if destination.exists {
 		return &NotFitError{Message: fmt.Sprintf("cannot move %s to %s: %s already exists", change.Path, change.MoveTo, change.MoveTo)}
 	}
-	destination.exists, destination.added, destination.current, destination.mode = true, true, current, loaded.mode
+	destination.exists, destination.added, destination.current, destination.mode = true, true, loaded.current, loaded.mode
+	if loaded.current == nil {
+		destination.moved = append([]byte{}, loaded.before()...)
+	}
+	planned.respell(destination, change.MoveTo)
 	destination.movedFrom, destination.notes, destination.hunks, destination.skipped = change.Path, loaded.notes, loaded.hunks, loaded.skipped
 	loaded.exists, loaded.current, loaded.notes = false, nil, nil
 	return nil
@@ -255,14 +357,14 @@ func (planned *planner) apply(change Change, blocks map[string]int) error {
 // content is the planned bytes of a file that exists after the patch.
 func (loaded *file) content() []byte {
 	if loaded.current == nil {
-		return loaded.original
+		return loaded.before()
 	}
 	return []byte(loaded.current.file.String())
 }
 
 // changed reports whether the patch changes the file on disk.
 func (loaded *file) changed() bool {
-	if loaded.exists != loaded.existed {
+	if loaded.exists != loaded.existed || (loaded.exists && loaded.renameTo != "") {
 		return true
 	}
 	return loaded.exists && !bytes.Equal(loaded.content(), loaded.original)
@@ -275,8 +377,8 @@ func (result *Result) Report() string {
 		switch {
 		case loaded.movedFrom != "":
 			line := fmt.Sprintf("Moved %s to %s", loaded.movedFrom, loaded.display)
-			if ranges := rangesText(loaded.current.ranges); ranges != "" {
-				line += ": " + ranges
+			if loaded.current != nil && len(loaded.current.ranges) > 0 {
+				line += ": " + rangesText(loaded.current.ranges)
 			}
 			lines = append(lines, line)
 		case loaded.added && loaded.exists:
@@ -312,13 +414,7 @@ func (result *Result) Write() error {
 		if !loaded.changed() {
 			continue
 		}
-		var err error
-		if loaded.exists {
-			err = writeAtomic(loaded.target, loaded.content(), loaded.mode)
-		} else {
-			err = os.Remove(loaded.target)
-		}
-		if err != nil {
+		if err := loaded.write(); err != nil {
 			restoreErr := restore(done)
 			if restoreErr != nil {
 				return fmt.Errorf("writing %s failed: %w; restoring the files written before it also failed: %w", loaded.display, err, restoreErr)
@@ -330,11 +426,38 @@ func (result *Result) Write() error {
 	return nil
 }
 
+// write brings one file on disk to its planned state. When it fails, the file is as it was.
+func (loaded *file) write() error {
+	switch {
+	case !loaded.exists:
+		return os.Remove(loaded.target)
+	case loaded.renameTo == "":
+		return writeAtomic(loaded.target, loaded.content(), loaded.mode)
+	}
+	// Both names lead to one file, so a write to the new name and a removal of the old one would delete it.
+	if err := os.Rename(loaded.target, loaded.renameTo); err != nil {
+		return err
+	}
+	if loaded.regular && bytes.Equal(loaded.content(), loaded.original) {
+		return nil
+	}
+	if err := writeAtomic(loaded.renameTo, loaded.content(), loaded.mode); err != nil {
+		return errors.Join(err, os.Rename(loaded.renameTo, loaded.target))
+	}
+	return nil
+}
+
 // restore puts written files back as they were before the patch.
 func restore(done []*file) error {
 	var failures []error
 	for index := len(done) - 1; index >= 0; index-- {
 		loaded := done[index]
+		if loaded.exists && loaded.renameTo != "" {
+			if err := os.Rename(loaded.renameTo, loaded.target); err != nil {
+				failures = append(failures, fmt.Errorf("%s: %w", loaded.display, err))
+				continue
+			}
+		}
 		var err error
 		switch {
 		case loaded.link != "":

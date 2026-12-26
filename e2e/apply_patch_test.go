@@ -90,7 +90,7 @@ func TestApplyPatchFromBash(t *testing.T) {
 	parent := "echo \"format=$UIO_EDIT_FORMAT\"; command -v apply_patch uio; apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: a.txt\n-one\n+two\n*** End Patch\nEOF\nuio --name worker 'edit b'"
 	fakeProvider := delegateRecorder(t, parent)
 	fakeProvider.childCommand = "echo \"format=$UIO_EDIT_FORMAT\"; apply_patch <<'EOF'\nb.txt\n<<<<<<< SEARCH\nalpha\n=======\nbeta\n>>>>>>> REPLACE\nEOF"
-	fakeProvider.configure(fixture, "")
+	fakeProvider.configure(fixture, "[tools]\napply_patch = true\n")
 	path := filepath.Join(filepath.Dir(fixture.dataDirectory), "config", "uio", "config.toml")
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -129,5 +129,35 @@ func TestApplyPatchFromBash(t *testing.T) {
 	}
 	if len(guidance) != 0 {
 		t.Fatal("first requests lack the edit guidance of", guidance)
+	}
+}
+
+// TestApplyPatchOffByDefault protects the default settings: the parent and its subagent find uio but not apply_patch on PATH, the first request does not name the command, and git apply works in the sandbox in the form the guidance explains.
+func TestApplyPatchOffByDefault(t *testing.T) {
+	fixture := setup(t)
+	path := filepath.Join(fixture.workingDirectory, "a.txt")
+	if err := os.WriteFile(path, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fakeProvider := delegateRecorder(t, "command -v uio; command -v apply_patch applypatch || echo parent-without; git apply --recount <<'EOF'\n--- a/a.txt\n+++ b/a.txt\n@@ -1,9 +1,9 @@\n one\n-two\n+TWO\n three\nEOF\nuio --name worker 'look'")
+	fakeProvider.childCommand = "command -v apply_patch applypatch || echo child-without"
+	fakeProvider.configure(fixture, "")
+	fixture.runReal(0, "--trust", "look around")
+	if content, err := os.ReadFile(path); err != nil || string(content) != "one\nTWO\nthree\n" {
+		t.Fatal(string(content), err)
+	}
+	output := toolOutput(fixture)
+	if !regexp.MustCompile(regexp.QuoteMeta(filepath.Join(fixture.dataDirectory, "bin")) + `/[0-9a-f]+-uio/uio\\n`).MatchString(output) {
+		t.Fatal("uio must come from the run's links:", output)
+	}
+	for _, want := range []string{"parent-without", "child-without"} {
+		if !strings.Contains(output, want) {
+			t.Fatal(want, output)
+		}
+	}
+	fakeProvider.mutex.Lock()
+	defer fakeProvider.mutex.Unlock()
+	if len(fakeProvider.requests) == 0 || bytes.Contains(fakeProvider.requests[0], []byte("apply_patch")) {
+		t.Fatal("the first request names apply_patch")
 	}
 }

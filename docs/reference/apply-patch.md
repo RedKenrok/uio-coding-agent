@@ -1,6 +1,6 @@
 # apply_patch
 
-`apply_patch` edits files with a patch. It is built into the uio binary, so it works on every system that runs uio, without installing anything. Every command of a run with Bash finds it on `PATH` as `apply_patch` and `applypatch`, and `uio apply_patch` is the same command. A model that calls `apply_patch` as a tool instead of through Bash gets the same command ([Bash tool](bash-tool.md)). People, primary agents and subagents may all run it. It opens no database and reads no settings.
+`apply_patch` edits files with a patch. It is built into the uio binary, so it works on every system that runs uio, without installing anything. You can always run it as `uio apply_patch`. The model only gets it when [`tools.apply_patch`](#give-it-to-the-model) is `true`: every command of a run with Bash then finds it on `PATH` as `apply_patch` and `applypatch`. A model that then calls `apply_patch` as a tool instead of through Bash gets the same command ([Bash tool](bash-tool.md)). People, primary agents and subagents may all run it. It opens no database and reads no settings.
 
 ```text
 apply_patch [--check] [--allow-outside] [PATCH]
@@ -58,14 +58,17 @@ src/calc.py
 - The SEARCH part may be part of one line instead of whole lines, as with Claude Code's `Edit` tool. Whole lines are tried first.
 - A block may contain more than one `=======` line, for example a reStructuredText underline. Each such line is tried as the separator, from the last to the first, and the first reading whose SEARCH part fits the file applies. The longest SEARCH part that fits explains the most of the file, so an underline in the file stays an underline. When no reading fits, the patch is malformed.
 
-**Unified diff**, as `git diff` prints it. Hunk header numbers are ignored, because hunks are placed by their content and models often miscount them. `/dev/null` sides add or delete a file, git's extended headers are skipped, and `\ No newline at end of file` after an added line removes the final newline.
+**Unified diff**, as `git diff` prints it. Hunk header numbers are ignored, because hunks are placed by their content and models often miscount them. `/dev/null` sides add or delete a file, and `\ No newline at end of file` after an added line removes the final newline. Codes in quoted names, such as `"b/na\303\257ve.txt"`, are decoded.
+
+- The headers of git after a `diff --git` line also work without text changes: a rename, an empty new or deleted file, and a new file that is a program (mode `100755`).
+- A diff is refused as a whole when it holds a change that a text patch cannot make: a binary file, other permissions, a copy, or a new symbolic link or submodule. The message names the line, so you can leave that part out.
 
 ## Placing a change
 
 The old lines of a hunk are its unchanged and removed lines; for a block, its SEARCH part.
 
 - **Order.** Hunks of one file are placed in file order, each after the previous one. A hunk with an `@@` line takes the first match after that line. When nothing matches after it, the hunk may start at that line itself, because models often repeat the named line as the first old line. A hunk without old lines is added at the end of the file. A search_replace block is searched in the whole file instead.
-- **Tolerance.** Exact lines are tried first, then lines without trailing whitespace, then lines with Unicode quotes, dashes and spaces mapped to ASCII, then one uniform indentation change: the same whitespace added to or removed from every non-blank line. The new lines then get the same change. The last step ignores how many blank lines separate two old lines, also none, with the comparison of the Unicode step: the file keeps its own blank lines there. A removed blank line must still match the file's count, and blank lines before the first or after the last non-blank old line are ignored. Every step after the exact one is reported. Unchanged lines keep the file's text, so a tolerant match never rewrites a line the patch does not change. Any other indentation difference fails.
+- **Tolerance.** Exact lines are tried first, then lines without trailing whitespace, then lines with Unicode quotes, dashes and spaces mapped to ASCII, then one uniform indentation change: the same whitespace added to or removed from every non-blank line. The new lines then get the same change. The last step ignores how many blank lines separate two old lines, also none, with the comparison of the Unicode step: the file keeps its own blank lines there, and an added line stays on its side of them. A removed blank line must still match the file's count, and blank lines before the first or after the last non-blank old line are ignored. Every step after the exact one is reported. Unchanged lines keep the file's text, so a tolerant match never rewrites a line the patch does not change. Any other indentation difference fails.
 - **Pasted line-number gutters.** When a hunk or SEARCH block does not match directly and every old line begins with consecutive 1-based line numbers (as pasted from `cat -n` or `nl -ba`) that match the file at those exact line numbers, `apply_patch` strips the pasted gutter and prints a note (`stripped pasted line-number gutter`). When the replacement lines also carry a gutter, their gutter is stripped too. Files whose real content begins with numbers still match directly first and are never altered by this rule.
 - **One place only.** Old lines that fit at more than one place fail with every line number, unless an `@@` line chose the place.
 - **Already applied.** When the old lines are nowhere in the file but the new lines are present exactly once, the hunk is reported as already applied and skipped. So sending a patch again changes nothing twice.
@@ -74,7 +77,9 @@ The old lines of a hunk are its unchanged and removed lines; for a block, its SE
 
 - **All or nothing.** Every change is placed in memory first. If one does not fit, no file is written. Each file is written to a temporary file in its directory and renamed into place. When a write fails, the files written before it are restored.
 - **Line endings.** Each line keeps its ending, so a CRLF file keeps CRLF, and new lines take the file's first ending. A file keeps or lacks its final newline as before, unless a unified diff marker changes it.
-- **Files.** A file keeps its permissions; a new file gets `0644` minus the umask. An update of a symlink edits the file it points to. Adding a file over any existing path fails. Binary files (a NUL byte in the first 8 KiB) and files over 16 MiB are refused.
+- **Files.** A file keeps its permissions; a new file gets `0644` minus the umask. An update of a symlink edits the file it points to. A move of a symlink is refused, because it would take that file away from the link. Adding a file over any existing path fails. Binary files (a NUL byte in the first 8 KiB) and files over 16 MiB are refused, but a move without hunks also works for a binary file.
+- **Capitals in names.** The default disk of a Mac treats `readme.md` and `README.md` as one file. Changes under both names go to that one file, and a move can change only the capitals.
+- **Byte order mark.** Some editors start a file with this invisible character. It does not count when a hunk is placed, and the file keeps it.
 
 ## Output and exit codes
 
@@ -105,10 +110,16 @@ Nothing was written; fix this part and send the whole patch again.
 
 ## Edit formats per model
 
+This section applies when `tools.apply_patch` is `true`.
+
 The model record field `edit_format` (`apply_patch` or `search_replace`) decides which format the first message shows the model and `apply_patch --help` explains first. When the record leaves it empty, Claude models get `search_replace`, the written form of the exact replacement Claude is trained on. Every other model gets `apply_patch`, the format OpenAI models are trained on. uio counts a model as Claude when its name contains `claude` or its `tokenizer` is `claude`, so this also works through OpenRouter or a custom provider. A run passes the format to its commands as `UIO_EDIT_FORMAT`. Set the field for any model in the [settings](settings.md#additional-setting-leaves).
 
 The first message names the command in its list of available commands. After the list, one line asks the model to edit files with it and sketches the record's format: the `*** Begin Patch` envelope for `apply_patch`, or a path line with SEARCH and REPLACE parts for `search_replace`. A later message announces a change of format, for example after a switch to a model of another family. In live runs, Claude used the command for multi-line edits only with this line, and both OpenAI and Claude models then made no failed edit ([findings](../technical/performance/findings.md#editing-with-apply_patch-live-runs)).
 
 Commands that run in the same project apply one after another, also when they start in different folders of it. A model may send two `apply_patch` commands for one file in a single step, and uio runs them in parallel. Each command locks the project root from reading its files to writing them, so the second one reads what the first one wrote. The project root is the Git work tree around the working directory, or the working directory itself outside Git.
+
+## Give it to the model
+
+`tools.apply_patch` is `false` by default. The model then does not get the command. The prompt explains `git apply` and `sed` instead, commands do not find `apply_patch` or `applypatch` on uio's part of `PATH`, and a call to a tool with one of these names gets `Unknown tool`. `UIO_EDIT_FORMAT` is `none`. `uio apply_patch` still works. A conversation keeps the system prompt of its first message, so a later change of the setting is announced in the next message. A `--set` value applies to that run only; its subagents read the settings files.
 
 [Reference index](README.md)

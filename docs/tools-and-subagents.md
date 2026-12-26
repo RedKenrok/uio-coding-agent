@@ -9,6 +9,16 @@ uio --max-steps 10 --max-tokens 20000 --timeout 120 "investigate this failure"
 
 Defaults: 50 steps, 30-minute run timeout, 60-second tool timeout and 8192 tokens of model-visible output per command (`tools.output_tokens`, keeping the first quarter and last three quarters around an omission marker). Stored capture is 256 KiB and hard command output cap is 16 MiB. Hitting a step, token, time or context limit stops cleanly with exit 4.
 
+## Which Bash runs
+
+Commands run in the first `bash` on your `PATH`, whatever shell you use yourself. They do not load your shell profile, so your aliases and shell functions do not exist there. macOS comes with Bash 3.2, which lacks newer features such as associative arrays (`declare -A`) and `mapfile`. To give the model a newer version, install one and put its folder before `/bin` on your `PATH`. The standard setup of Homebrew does this for you:
+
+```sh
+brew install bash
+```
+
+With the sandbox on, commands must be able to read the folder of that `bash`. Homebrew's folder is readable. Add another folder to [`sandbox.read_paths`](permissions.md#loosening-sandbox-settings) if needed.
+
 ## Parallel commands and output minification
 
 One Bash call can run up to `tools.max_parallel_commands` independent commands (default 8) at once; dependent steps stay chained with `&&`. Failing commands do not stop siblings, and results arrive early as each command finishes:
@@ -33,7 +43,9 @@ When a command prints whole PNG, JPEG, GIF, WebP or PDF files (for example `cat 
 
 ## Editing files
 
-Every tool-enabled run puts `apply_patch` on `PATH` (also available as `uio apply_patch`). It accepts Codex patches, SEARCH/REPLACE blocks and unified diffs, applying changes only when every hunk matches uniquely so a failed patch never leaves a half-edited file. Claude models see SEARCH/REPLACE first and other models see Codex format first; override per model with `models."PROVIDER/MODEL".edit_format` ([apply_patch reference](reference/apply-patch.md)).
+The model edits files with ordinary commands. The prompt explains two of them: `git apply` for several lines, which writes nothing unless every change fits, and `sed` for short replacements.
+
+uio also has its own patch command, `apply_patch`, which is off by default. Turn it on with `uio settings set tools.apply_patch true`, or for one prompt with `--set tools.apply_patch=true`. The model then finds `apply_patch` on `PATH`, and the prompt explains it instead of `git apply` and `sed`. It accepts Codex patches, SEARCH/REPLACE blocks and unified diffs, applying changes only when every hunk matches uniquely so a failed patch never leaves a half-edited file. Claude models see SEARCH/REPLACE first and other models see Codex format first; override per model with `models."PROVIDER/MODEL".edit_format` ([apply_patch reference](reference/apply-patch.md)). It also makes parallel edits to one file safe, which `git apply` and `sed` do not. The setting does not limit what commands can change; see [permissions](permissions.md) for that. You can always run `uio apply_patch` yourself.
 
 ## Check commands after the model finishes
 
@@ -98,6 +110,6 @@ uio diff --all --stat
 uio undo --dry-run -- README.md
 ```
 
-Agents cannot switch conversations, inspect hidden files, write settings, or apply real restores. Subagents cannot run `uio` at all ([invocation constraints](reference/commands.md#invocation-constraints)). Ctrl+C stops provider requests and tracked tool groups ([recovery](data-and-recovery.md)).
+Agents cannot switch conversations, inspect hidden files, write settings, or apply real restores. Subagents can only inspect themselves, with `uio agent usage`, `uio status`, `uio history`, `uio search` and `uio help`, and [compact their own history](compaction.md#let-the-agent-compact-itself) ([invocation constraints](reference/commands.md#invocation-constraints)). uio does not tell a subagent about these commands, so name them in the task when they are useful. Ctrl+C stops provider requests and tracked tool groups ([recovery](data-and-recovery.md)).
 
 [User documentation](README.md) | [Implementation](technical/tools-and-supervision.md)

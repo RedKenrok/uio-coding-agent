@@ -216,6 +216,18 @@ func (store *Store) Clear(ctx context.Context, route procinfo.Route) (conversati
 	return
 }
 
+// attachOther attaches the shell to a conversation unless it is the shell's current one. A second row for the same conversation would make "continue -" return to it instead of to the one before.
+func attachOther(ctx context.Context, connection *sql.Conn, route procinfo.Route, id string) error {
+	attached, err := current(ctx, connection, route.Key)
+	if err == nil && attached.ID == id {
+		return nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	return attach(ctx, connection, route, id)
+}
+
 // Continue attaches the shell to an existing conversation. The reference "-" means the conversation the shell was attached to before the current one.
 func (store *Store) Continue(ctx context.Context, route procinfo.Route, reference string) (conversation Conversation, err error) {
 	err = store.transaction(ctx, func(connection *sql.Conn) error {
@@ -233,7 +245,7 @@ func (store *Store) Continue(ctx context.Context, route procinfo.Route, referenc
 		if operationErr != nil {
 			return operationErr
 		}
-		return attach(ctx, connection, route, conversation.ID)
+		return attachOther(ctx, connection, route, conversation.ID)
 	})
 	return
 }
@@ -250,7 +262,7 @@ func (store *Store) ContinueMatching(ctx context.Context, route procinfo.Route, 
 		for _, candidate := range candidates {
 			if match(candidate.WorkDir) {
 				conversation = candidate
-				return attach(ctx, connection, route, conversation.ID)
+				return attachOther(ctx, connection, route, conversation.ID)
 			}
 		}
 		return ErrNotFound
@@ -258,20 +270,24 @@ func (store *Store) ContinueMatching(ctx context.Context, route procinfo.Route, 
 	return
 }
 
-// Name gives a conversation a name. A conversation held by a running process cannot be renamed, so a rename never races with a run that holds the lease.
+// Name gives a conversation a name. A conversation held by a running process cannot be renamed, so a rename never races with a run that holds the lease. The lease of a stopped process does not matter: a rename leaves the history alone, so the unfinished run can be recovered later.
 func (store *Store) Name(ctx context.Context, id, name string) error {
 	return store.transaction(ctx, func(connection *sql.Conn) error {
 		if err := validateName(ctx, connection, name); err != nil {
 			return err
 		}
-		var count int
-		if err := connection.QueryRowContext(ctx, `SELECT count(*) FROM leases WHERE conversation_id=?`, id).Scan(&count); err != nil {
+		var owner procinfo.Identity
+		err := connection.QueryRowContext(ctx, `SELECT owner_boot_id,owner_pid,owner_start_us FROM leases WHERE conversation_id=?`, id).Scan(&owner.Boot, &owner.PID, &owner.Start)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if count > 0 {
-			return &BusyError{PID: 0}
+		if err == nil {
+			// An owner that cannot be checked counts as running.
+			if alive, aliveErr := store.alive(owner); aliveErr != nil || alive {
+				return &BusyError{PID: owner.PID}
+			}
 		}
-		_, err := connection.ExecContext(ctx, `UPDATE conversations SET name=? WHERE id=? AND deleted_at_ms IS NULL`, name, id)
+		_, err = connection.ExecContext(ctx, `UPDATE conversations SET name=? WHERE id=? AND deleted_at_ms IS NULL`, name, id)
 		return err
 	})
 }

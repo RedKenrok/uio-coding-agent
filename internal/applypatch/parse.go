@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -16,6 +17,8 @@ const (
 	FormatApplyPatch    Format = "apply_patch"
 	FormatSearchReplace Format = "search_replace"
 	FormatUnified       Format = "unified_diff"
+	// FormatNone stands in for the edit format of a run whose model does not get apply_patch (tools.apply_patch is false). It is not empty, because an empty format in an older conversation means that none was recorded.
+	FormatNone Format = "none"
 )
 
 // Kind is what a change does to its file.
@@ -36,7 +39,9 @@ type Change struct {
 	MoveTo string
 	// Content is the full text of an added file.
 	Content string
-	Hunks   []Hunk
+	// Executable is set for an added file that git marks as a program.
+	Executable bool
+	Hunks      []Hunk
 }
 
 // Line is one line of a hunk. Kind is ' ' for an unchanged context line, '-' for a removed line and '+' for an added line.
@@ -457,105 +462,240 @@ func parseBlocks(lines []string, offset int) ([]Change, error) {
 	return changes, nil
 }
 
-// unifiedPath reads the path of a --- or +++ line: a tab-separated timestamp is dropped, and so are the a/ and b/ prefixes git writes.
-func unifiedPath(value string) string {
+// withoutSide drops the a/ and b/ prefixes that git writes before the old and the new name of a file.
+func withoutSide(path string) string {
+	if strings.HasPrefix(path, "a/") || strings.HasPrefix(path, "b/") {
+		return path[2:]
+	}
+	return path
+}
+
+// unifiedPath reads the path of a --- or +++ line, or of a header line of git when sides is false: only the first kind has a/ and b/ prefixes. A tab-separated timestamp is dropped. Git puts a name with special characters in double quotes and writes those characters as codes, as in a C string.
+func unifiedPath(value string, sides bool, line int) (string, error) {
+	drop := func(path string) string {
+		if sides {
+			return withoutSide(path)
+		}
+		return path
+	}
+	if quoted, err := strconv.QuotedPrefix(value); err == nil && value[0] == '"' {
+		if path, err := strconv.Unquote(quoted); err == nil && path != "" && !strings.ContainsRune(path, 0) {
+			return filepath.Clean(drop(path)), nil
+		}
+	}
 	value, _, _ = strings.Cut(value, "\t")
 	value = strings.Trim(strings.TrimSpace(value), "\"")
 	if value == "/dev/null" {
-		return value
+		return value, nil
 	}
-	if strings.HasPrefix(value, "a/") || strings.HasPrefix(value, "b/") {
-		return value[2:]
+	return cleanPath(drop(value), line)
+}
+
+// headerPath returns the name in a "diff --git" line when both sides name the same file, still quoted when git quoted it, or empty. Git does not quote spaces, so the line is split in the middle.
+func headerPath(names string) string {
+	names = strings.TrimSpace(names)
+	if quoted, err := strconv.QuotedPrefix(names); err == nil && names[0] == '"' {
+		return quoted
 	}
-	return value
+	middle := len(names) / 2
+	if len(names)%2 == 0 || names[middle] != ' ' || withoutSide(names[:middle]) != withoutSide(names[middle+1:]) {
+		return ""
+	}
+	return names[:middle]
+}
+
+// gitHeader is what git says about one file before its --- and +++ lines. Git leaves those lines out when no text changed, as for a rename without edits or an empty file.
+type gitHeader struct {
+	line       int
+	path       string
+	from, to   string
+	added      bool
+	deleted    bool
+	executable bool
+}
+
+// unified holds the state of parseUnified: the finished changes, the header of git and the change being read, and its open hunk.
+type unified struct {
+	changes []Change
+	header  *gitHeader
+	current *Change
+	hunk    *Hunk
+}
+
+// finish adds the change being read to the finished ones. A header without --- and +++ lines is a change by itself when it adds, deletes or renames a file.
+func (parser *unified) finish() error {
+	header, current := parser.header, parser.current
+	parser.header, parser.current, parser.hunk = nil, nil, nil
+	if current == nil {
+		if header == nil || (!header.added && !header.deleted && (header.from == "" || header.to == "")) {
+			return nil
+		}
+		if header.from != "" {
+			parser.changes = append(parser.changes, Change{Kind: Update, Path: header.from, MoveTo: header.to})
+			return nil
+		}
+		path, err := unifiedPath(header.path, true, header.line)
+		if err != nil {
+			return err
+		}
+		change := Change{Kind: Delete, Path: path}
+		if header.added {
+			change.Kind, change.Executable = Add, header.executable
+		}
+		parser.changes = append(parser.changes, change)
+		return nil
+	}
+	if current.Kind == Add {
+		for _, candidate := range current.Hunks {
+			for _, line := range candidate.Lines {
+				current.Content += line.Text + "\n"
+			}
+			if candidate.FinalNewline != nil && !*candidate.FinalNewline {
+				current.Content = strings.TrimSuffix(current.Content, "\n")
+			}
+		}
+		current.Hunks = nil
+	}
+	parser.changes = append(parser.changes, *current)
+	return nil
+}
+
+// start begins the change that a --- and a +++ line name.
+func (parser *unified) start(oldLine, newLine string, number int) error {
+	if parser.current != nil {
+		if err := parser.finish(); err != nil {
+			return err
+		}
+	}
+	header := parser.header
+	if header == nil {
+		header = &gitHeader{}
+	}
+	parser.header = nil
+	oldPath, err := unifiedPath(oldLine[4:], true, number)
+	if err != nil {
+		return err
+	}
+	newPath, err := unifiedPath(newLine[4:], true, number+1)
+	if err != nil {
+		return err
+	}
+	if header.from != "" && header.to != "" {
+		oldPath, newPath = header.from, header.to
+	}
+	switch {
+	case oldPath == "/dev/null" && newPath == "/dev/null":
+		return malformed(number, "both sides are /dev/null")
+	case oldPath == "/dev/null":
+		parser.current = &Change{Kind: Add, Path: newPath, Executable: header.executable}
+	case newPath == "/dev/null":
+		parser.current = &Change{Kind: Delete, Path: oldPath}
+	default:
+		parser.current = &Change{Kind: Update, Path: oldPath}
+		if newPath != oldPath {
+			parser.current.MoveTo = newPath
+		}
+	}
+	return nil
+}
+
+// extended reads one of git's header lines. A change that a patch of text cannot make is refused, because leaving it out would report success for a part of the diff.
+func (parser *unified) extended(raw string, number int) error {
+	header := parser.header
+	name, value := "", ""
+	for _, candidate := range []string{"rename from", "rename to", "copy from", "new file mode", "deleted file mode", "old mode"} {
+		if rest, found := strings.CutPrefix(raw, candidate+" "); found {
+			name, value = candidate, strings.TrimSpace(rest)
+		}
+	}
+	// Git writes 120000 for a symbolic link and 160000 for a submodule.
+	special := value == "120000" || value == "160000"
+	var err error
+	switch {
+	case name == "rename from":
+		header.from, err = unifiedPath(value, false, number)
+	case name == "rename to":
+		header.to, err = unifiedPath(value, false, number)
+	case name == "copy from":
+		return malformed(number, "the diff copies %s, which apply_patch cannot do; copy the file with cp and send only its changes", value)
+	case name == "old mode":
+		return malformed(number, "the diff changes the permissions of a file, which apply_patch cannot do; use chmod and leave the \"old mode\" and \"new mode\" lines out")
+	case name == "new file mode" && special, name == "deleted file mode" && value == "160000":
+		return malformed(number, "the diff adds or removes a symbolic link or a submodule, which apply_patch cannot do; leave this file out")
+	case name == "new file mode":
+		header.added, header.executable = true, value == "100755"
+	case name == "deleted file mode":
+		header.deleted = true
+	}
+	return err
+}
+
+// line reads one line that is not a --- and +++ pair.
+func (parser *unified) line(raw string, number int) error {
+	if names, found := strings.CutPrefix(raw, "diff --git "); found {
+		if err := parser.finish(); err != nil {
+			return err
+		}
+		parser.header = &gitHeader{line: number, path: headerPath(names)}
+		return nil
+	}
+	if strings.HasPrefix(raw, "Binary files ") || strings.HasPrefix(raw, "GIT binary patch") {
+		return malformed(number, "the diff changes a binary file; apply_patch edits text only, so leave this file out")
+	}
+	if strings.HasPrefix(raw, "@@") {
+		if parser.current == nil {
+			return malformed(number, "a hunk before the --- and +++ lines that name its file")
+		}
+		parser.current.Hunks = append(parser.current.Hunks, Hunk{Number: len(parser.current.Hunks) + 1})
+		parser.hunk = &parser.current.Hunks[len(parser.current.Hunks)-1]
+		return nil
+	}
+	hunk := parser.hunk
+	if strings.HasPrefix(raw, "\\") {
+		if hunk == nil || len(hunk.Lines) == 0 {
+			return malformed(number, "a \\ No newline marker outside a hunk")
+		}
+		// The marker belongs to the line before it: after an added or context line the new file has no final newline; after a removed line only the old file lacked it.
+		final := hunk.Lines[len(hunk.Lines)-1].Kind == '-'
+		hunk.FinalNewline = &final
+		return nil
+	}
+	if hunk != nil && (raw == "" || raw[0] == ' ' || raw[0] == '-' || raw[0] == '+') {
+		line, err := hunkLine(raw, number)
+		if err != nil {
+			return err
+		}
+		hunk.Lines = append(hunk.Lines, line)
+		return nil
+	}
+	parser.hunk = nil
+	if parser.header != nil {
+		return parser.extended(raw, number)
+	}
+	return nil
 }
 
 // parseUnified reads a unified diff. Hunk header numbers are ignored, because hunks are placed by their content and models often miscount them.
 func parseUnified(lines []string, offset int) ([]Change, error) {
-	var changes []Change
-	var current *Change
-	var hunk *Hunk
-	finish := func() {
-		if current == nil {
-			return
-		}
-		if current.Kind == Add {
-			for _, candidate := range current.Hunks {
-				for _, line := range candidate.Lines {
-					current.Content += line.Text + "\n"
-				}
-				if candidate.FinalNewline != nil && !*candidate.FinalNewline {
-					current.Content = strings.TrimSuffix(current.Content, "\n")
-				}
-			}
-			current.Hunks = nil
-		}
-		changes = append(changes, *current)
-		current, hunk = nil, nil
-	}
+	parser := unified{}
 	for index := 0; index < len(lines); index++ {
 		raw, number := lines[index], offset+index+1
+		var err error
 		// A removed line whose text starts with "-- " looks like a file header, so a header is only taken when the +++ line follows.
 		if strings.HasPrefix(raw, "--- ") && index+1 < len(lines) && strings.HasPrefix(lines[index+1], "+++ ") {
-			finish()
-			oldPath, newPath := unifiedPath(raw[4:]), unifiedPath(lines[index+1][4:])
+			err = parser.start(raw, lines[index+1], number)
 			index++
-			switch {
-			case oldPath == "/dev/null" && newPath == "/dev/null":
-				return nil, malformed(number, "both sides are /dev/null")
-			case oldPath == "/dev/null":
-				path, err := cleanPath(newPath, number)
-				if err != nil {
-					return nil, err
-				}
-				current = &Change{Kind: Add, Path: path}
-			case newPath == "/dev/null":
-				path, err := cleanPath(oldPath, number)
-				if err != nil {
-					return nil, err
-				}
-				current = &Change{Kind: Delete, Path: path}
-			default:
-				path, err := cleanPath(oldPath, number)
-				if err != nil {
-					return nil, err
-				}
-				current = &Change{Kind: Update, Path: path}
-				if target := filepath.Clean(newPath); target != path {
-					current.MoveTo = target
-				}
-			}
-			continue
+		} else {
+			err = parser.line(raw, number)
 		}
-		if strings.HasPrefix(raw, "@@") {
-			if current == nil {
-				return nil, malformed(number, "a hunk before the --- and +++ lines that name its file")
-			}
-			current.Hunks = append(current.Hunks, Hunk{Number: len(current.Hunks) + 1})
-			hunk = &current.Hunks[len(current.Hunks)-1]
-			continue
+		if err != nil {
+			return nil, err
 		}
-		if strings.HasPrefix(raw, "\\") {
-			if hunk == nil || len(hunk.Lines) == 0 {
-				return nil, malformed(number, "a \\ No newline marker outside a hunk")
-			}
-			// The marker belongs to the line before it: after an added or context line the new file has no final newline; after a removed line only the old file lacked it.
-			final := hunk.Lines[len(hunk.Lines)-1].Kind == '-'
-			hunk.FinalNewline = &final
-			continue
-		}
-		if hunk != nil && (raw == "" || raw[0] == ' ' || raw[0] == '-' || raw[0] == '+') {
-			line, err := hunkLine(raw, number)
-			if err != nil {
-				return nil, err
-			}
-			hunk.Lines = append(hunk.Lines, line)
-			continue
-		}
-		// git's extended headers (index, mode, rename and similarity lines) carry nothing a content-placed patch needs.
-		hunk = nil
 	}
-	finish()
+	if err := parser.finish(); err != nil {
+		return nil, err
+	}
+	changes := parser.changes
 	if len(changes) == 0 {
 		return nil, &MalformedError{Message: "the diff names no file; it needs --- a/PATH and +++ b/PATH lines"}
 	}

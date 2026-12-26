@@ -17,7 +17,7 @@ Missing optional commands (`rg`, `fd`, `sd`, `ast-grep`, `jq`, `pgrep`) are info
 | Signed in to ChatGPT, still asks for `OPENAI_API_KEY` | Login does not switch the default model. Run `uio --model chatgpt/gpt-6-sol "..."` or `uio settings set model chatgpt/gpt-6-sol`. |
 | Missing commands in `uio doctor` | Add the command's folder to the invoking shell's `PATH` (Bash does not source shell profiles), or remove it from `tools.executable_hints`. |
 | Unexpected new conversation | Compare `routing.key_digest` in `uio doctor --json`, inspect `UIO_SHELL_KEY`/`UIO_CONVERSATION`, or use `uio continue REF` / `-c REF`. |
-| Busy, exit 3 | Check `uio list --active`, pass `--wait`, or use a separate `--name`. Stale leases after a crash recover automatically on the next operation. |
+| Busy, exit 3 | Check `uio list --active`, pass `--wait`, or use a separate `--name`. Stale leases after a crash recover automatically on the next prompt or `uio cleanup`. The message names the process that holds the conversation. |
 | Provider unavailable or rate limited, exit 9 | Wait and run `uio retry` (add `--repeat` if the failed run already ran commands; see [retry](conversations.md#retry-a-prompt)). |
 | Context limit, exit 4 | [Compaction](compaction.md#when-it-happens) could not free enough space. Send a shorter prompt, `uio fork --at EVENT_ID`, or `uio clear`. |
 | Trust required, exit 6 | Confirm on `/dev/tty`, pass `--trust` explicitly, or use `--no-tools` ([permissions](permissions.md)). |

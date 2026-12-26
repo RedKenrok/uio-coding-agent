@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestAllowed protects host matching: a name matches itself, a "*." pattern matches names below its domain but not the domain itself or a name that only ends with the same letters.
@@ -83,8 +84,65 @@ func TestHTTPProxy(t *testing.T) {
 	if !strings.Contains(string(rest), "reached tunnel") {
 		t.Fatal(string(rest))
 	}
-	if hosts, _ := proxy.Refused(0); len(hosts) != 1 || hosts[0] != "other.test" {
+	if hosts, _ := proxy.Refused(0); len(hosts) != 1 || hosts[0].Host != "other.test" {
 		t.Fatal(hosts)
+	}
+}
+
+// TestSlowHostStillGetsAnAnswer protects a slow network: resolving a host may take longer than the client has for its request, and the client still reads whether the connection succeeded or why it failed. A fault of the network is not reported as a refusal.
+func TestSlowHostStillGetsAnAnswer(t *testing.T) {
+	for _, test := range []struct {
+		name, want string
+		fault      error
+	}{{"connected", "200", nil}, {"not found", "502", &net.DNSError{Err: "no such host", Name: "allowed.test", IsNotFound: true}}, {"timeout", "504", context.DeadlineExceeded}} {
+		t.Run(test.name, func(t *testing.T) {
+			_, port := testProxy(t)
+			proxy, err := startWithLimits([]string{"allowed.test"}, 100*time.Millisecond, defaultMaxConnections)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = proxy.Close() }()
+			proxy.localAllowed = true
+			proxy.lookup = func(context.Context, string) ([]net.IPAddr, error) {
+				time.Sleep(300 * time.Millisecond)
+				return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, test.fault
+			}
+			connection, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", proxy.Port()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = connection.Close() }()
+			_, _ = fmt.Fprintf(connection, "CONNECT allowed.test:%s HTTP/1.1\r\nHost: allowed.test:%s\r\n\r\n", port, port)
+			status, err := bufio.NewReader(connection).ReadString('\n')
+			if err != nil || !strings.Contains(status, test.want) {
+				t.Fatal(status, err)
+			}
+			if refusals, _ := proxy.Refused(0); len(refusals) != 0 {
+				t.Fatal("a network fault counts as a refusal", refusals)
+			}
+		})
+	}
+}
+
+// TestRefusalsKeepTheirReason protects the advice that follows a refusal: only a host that is not allowed can be allowed by the user, while a closed port and a local address stay closed.
+func TestRefusalsKeepTheirReason(t *testing.T) {
+	proxy, err := Start([]string{"allowed.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = proxy.Close() }()
+	proxy.lookup = func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
+	}
+	for _, destination := range []string{"other.test:443", "allowed.test:8443", "allowed.test:443"} {
+		if connection, err := proxy.dial(destination, ""); err == nil {
+			_ = connection.Close()
+			t.Fatal("reached", destination)
+		}
+	}
+	want := []Refusal{{Host: "other.test"}, {Host: "allowed.test", Port: "8443", Reason: PortClosed}, {Host: "allowed.test", Reason: LocalAddress}}
+	if refusals, _ := proxy.Refused(0); !slices.Equal(refusals, want) {
+		t.Fatal(refusals)
 	}
 }
 
@@ -158,18 +216,18 @@ func TestLocalAddressRefused(t *testing.T) {
 func TestRefusedHostsStayBounded(t *testing.T) {
 	proxy := &Proxy{}
 	for range 1000 {
-		proxy.refuse("retry.test")
+		proxy.refuse(Refusal{Host: "retry.test"})
 	}
-	proxy.refuse("other.test")
+	proxy.refuse(Refusal{Host: "other.test"})
 	hosts, position := proxy.Refused(0)
-	if !slices.Equal(hosts, []string{"retry.test", "other.test"}) {
+	if !slices.Equal(hosts, []Refusal{{Host: "retry.test"}, {Host: "other.test"}}) {
 		t.Fatal(hosts)
 	}
 	if len(proxy.refused) != 2 {
 		t.Fatalf("the proxy keeps %d entries for 2 hosts", len(proxy.refused))
 	}
-	proxy.refuse("retry.test")
-	if hosts, _ = proxy.Refused(position); !slices.Equal(hosts, []string{"retry.test"}) {
+	proxy.refuse(Refusal{Host: "retry.test"})
+	if hosts, _ = proxy.Refused(position); !slices.Equal(hosts, []Refusal{{Host: "retry.test"}}) {
 		t.Fatal("a host refused again was not named for the later command", hosts)
 	}
 }

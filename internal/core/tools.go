@@ -138,6 +138,14 @@ func (tracker *late) pending() bool {
 	return tracker.following > 0 || len(tracker.finished) > 0 || tracker.err != nil
 }
 
+// recordingContext is the context to record results with. Commands stopped at the run deadline return their results after the deadline has ended ctx, and those results must still be recorded before the run finishes.
+func recordingContext(ctx context.Context) context.Context {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return context.WithoutCancel(ctx)
+	}
+	return ctx
+}
+
 // follow records the remaining results of a batch as its commands exit. run is a copy, because the loop changes its own run state between requests.
 func (loop Loop) follow(ctx context.Context, tracker *late, run Run, commandBatch *batch) {
 	tracker.mutex.Lock()
@@ -151,7 +159,7 @@ func (loop Loop) follow(ctx context.Context, tracker *late, run Run, commandBatc
 			exited, failed := commandBatch.next()
 			var err error
 			if len(exited) > 0 {
-				err = loop.Store.FinishCommands(ctx, run, exited, nil)
+				err = loop.Store.FinishCommands(recordingContext(ctx), run, exited, nil)
 			}
 			if err == nil && failed != nil {
 				err = failed.err
@@ -293,12 +301,7 @@ func (loop Loop) runCall(ctx context.Context, state *runState, call Call, early 
 		}
 		var recordErr error
 		if len(exited) > 0 || delivery != nil {
-			// Commands stopped at the run deadline return their results after the deadline has ended ctx, and those results must still be recorded before the run finishes.
-			recording := ctx
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				recording = context.WithoutCancel(ctx)
-			}
-			recordErr = loop.Store.FinishCommands(recording, state.run, exited, delivery)
+			recordErr = loop.Store.FinishCommands(recordingContext(ctx), state.run, exited, delivery)
 		}
 		for _, entry := range exited {
 			loop.observer().ToolFinished(entry, nil)

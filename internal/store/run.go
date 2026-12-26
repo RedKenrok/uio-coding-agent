@@ -720,6 +720,10 @@ func (store *Store) Finish(ctx context.Context, run core.Run, outcome core.Outco
 		if _, err = connection.ExecContext(ctx, `UPDATE runs SET finished_at_ms=?,status=?,cause=? WHERE id=?`, now(), outcome.Status, nullable(string(outcome.Cause)), run.ID); err != nil {
 			return err
 		}
+		// A request the run never took must not outlive it.
+		if _, err = connection.ExecContext(ctx, `DELETE FROM compaction_requests WHERE run_id=?`, run.ID); err != nil {
+			return err
+		}
 		if outcome.Release {
 			_, err = connection.ExecContext(ctx, `DELETE FROM leases WHERE conversation_id=? AND token=?`, run.Conversation, run.Token)
 		} else {

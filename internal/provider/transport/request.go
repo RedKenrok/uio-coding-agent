@@ -183,6 +183,16 @@ func (options Options) StreamFailure(label, message string) error {
 	return &core.ProviderError{Cause: core.CauseProviderUnavailable, Err: errors.New(label + " stream failed: " + message)}
 }
 
+// StreamRejection reports an answer that the provider refused because of its content, in the same bounded form as StreamFailure. The same request would be refused again, so it is not retried.
+func (options Options) StreamRejection(label, message string) error {
+	err := options.StreamFailure(label, message)
+	var failure *core.ProviderError
+	if errors.As(err, &failure) {
+		failure.Cause = core.CauseProviderRejected
+	}
+	return err
+}
+
 // ErrMemoryPressure marks a stream that a local server stopped because the machine ran low on memory. The partial answer is discarded and the turn retried within core.PhysicalAttempts.
 var ErrMemoryPressure = errors.New("provider stream failed (memory_pressure): local server ran out of memory while answering; use a shorter prompt or compact the conversation")
 

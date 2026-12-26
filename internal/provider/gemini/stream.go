@@ -24,6 +24,9 @@ type streamChunk struct {
 		} `json:"content"`
 		FinishReason string `json:"finishReason"`
 	} `json:"candidates"`
+	PromptFeedback struct {
+		BlockReason string `json:"blockReason"`
+	} `json:"promptFeedback"`
 	UsageMetadata *streamUsage `json:"usageMetadata"`
 	Error         *struct {
 		Code    int    `json:"code"`
@@ -110,6 +113,9 @@ func (stream *geminiStream) handle(data []byte) error {
 		if err := stream.setUsage(chunk.UsageMetadata); err != nil {
 			return err
 		}
+	}
+	if reason := chunk.PromptFeedback.BlockReason; reason != "" {
+		return stream.provider.StreamRejection("gemini", "the prompt was blocked: "+reason)
 	}
 	if len(chunk.Candidates) == 0 {
 		return nil
@@ -247,8 +253,11 @@ func (stream *geminiStream) finish() (core.Turn, error) {
 	case "":
 		return core.Turn{}, transport.Incomplete("gemini")
 	case "MAX_TOKENS":
-		return core.Turn{}, transport.OutputLimit()
+		return core.Turn{}, transport.OutputLimit(stream.usage)
 	case "STOP":
+	// Gemini stopped because of the content, so it would stop the same request again.
+	case "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT", "IMAGE_RECITATION":
+		return core.Turn{}, stream.provider.StreamRejection("gemini", "the answer was blocked: "+stream.finishReason)
 	default:
 		return core.Turn{}, stream.provider.StreamFailure("gemini", "finish reason "+stream.finishReason)
 	}

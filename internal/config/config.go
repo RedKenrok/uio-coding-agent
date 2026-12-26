@@ -218,6 +218,8 @@ type Settings struct {
 	} `toml:"subagents"`
 	Tools struct {
 		Enabled bool `toml:"enabled"`
+		// ApplyPatch gives the model the apply_patch command, which is off by default: its guidance, its place in the command list and its links on PATH.
+		ApplyPatch bool `toml:"apply_patch"`
 		// ExecutableHints adds commands to the built-in hint list.
 		ExecutableHints []string `toml:"executable_hints"`
 		BuiltinHints    bool     `toml:"-"`

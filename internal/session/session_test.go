@@ -38,7 +38,7 @@ func discoverHints(directory string, tools bool, instructionsLimit, skillsLimit 
 	return DiscoverSelected(directory, paths, folder, tools, instructionsLimit, skillsLimit, hints, sandbox.Hidden{Builtin: true})
 }
 
-// TestFullExecutableSnapshot protects the executable hints: all built-in hints found on PATH are listed in order, uio and apply_patch among them because every run puts them on PATH, and none of them is executed.
+// TestFullExecutableSnapshot protects the executable hints: all built-in hints found on PATH are listed in order, uio among them because every run puts it on PATH, and none of them is executed.
 func TestFullExecutableSnapshot(t *testing.T) {
 	directory := t.TempDir()
 	t.Setenv("PATH", directory)
@@ -54,7 +54,7 @@ func TestFullExecutableSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const expected = "bash, cat, head, tail, find, grep, patch, sed, awk, uio, apply_patch, rg, fd, sd, ast-grep, jq, pgrep"
+	const expected = "bash, cat, head, tail, find, grep, patch, sed, awk, uio, rg, fd, sd, ast-grep, jq, pgrep"
 	if strings.Join(discovered.Commands, ", ") != expected {
 		t.Fatal("missing or duplicate executable hints", discovered.Commands)
 	}
@@ -85,7 +85,7 @@ func TestEnvironmentSnapshot(t *testing.T) {
 			t.Fatal(discovered.OS, discovered.Arch)
 		}
 		if tools {
-			if strings.Join(discovered.Commands, ", ") != "head, tail, uio, apply_patch, rg" {
+			if strings.Join(discovered.Commands, ", ") != "head, tail, uio, rg" {
 				t.Fatal(discovered.Commands)
 			}
 		} else if len(discovered.Commands) != 0 {

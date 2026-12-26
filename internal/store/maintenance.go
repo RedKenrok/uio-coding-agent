@@ -36,7 +36,7 @@ func (store *Store) ResolveDeleted(ctx context.Context, reference string) (conve
 }
 
 // maintenanceCheck verifies that the caller holds the conversation's lease with no active run, that the conversation is in the live or deleted state the operation needs, and that no work is still extending it.
-func maintenanceCheck(ctx context.Context, connection *sql.Conn, run core.Run, deleted bool) error {
+func (store *Store) maintenanceCheck(ctx context.Context, connection *sql.Conn, run core.Run, deleted bool) error {
 	if run.ID != "" {
 		return errors.New("maintenance requires a lease without an active run")
 	}
@@ -50,11 +50,11 @@ func maintenanceCheck(ctx context.Context, connection *sql.Conn, run core.Run, d
 	if tombstone.Valid != deleted {
 		return errors.New("conversation no longer has the required live/deleted state")
 	}
-	return idle(ctx, connection, run.Conversation)
+	return store.idle(ctx, connection, run.Conversation)
 }
 
-// idle refuses a conversation with an unfinished run, or with a subagent that is still running or leased, because maintenance would change history that work still extends.
-func idle(ctx context.Context, connection *sql.Conn, id string) error {
+// idle refuses a conversation with an unfinished run, or with a subagent that is still running or leased, because maintenance would change history that work still extends. The lease of a subagent that stopped before its run started counts for nothing: its owner is gone and it left no work to recover.
+func (store *Store) idle(ctx context.Context, connection *sql.Conn, id string) error {
 	var pending int
 	if err := connection.QueryRowContext(ctx, `SELECT count(*) FROM runs WHERE conversation_id=? AND finished_at_ms IS NULL`, id).Scan(&pending); err != nil {
 		return err
@@ -71,14 +71,34 @@ func idle(ctx context.Context, connection *sql.Conn, id string) error {
 		WHERE c.origin='subagent') SELECT EXISTS(SELECT 1
 		FROM runs
 		WHERE conversation_id IN (SELECT id
-		FROM tree) AND finished_at_ms IS NULL) OR EXISTS(SELECT 1
-		FROM leases
-		WHERE conversation_id IN (SELECT id
-		FROM tree))`, id).Scan(&pending); err != nil {
+		FROM tree) AND finished_at_ms IS NULL)`, id).Scan(&pending); err != nil {
 		return err
 	}
 	if pending != 0 {
 		return &BusyError{}
+	}
+	owners, err := queryAll(ctx, connection, `WITH RECURSIVE tree(id) AS (SELECT id
+		FROM conversations
+		WHERE parent_id=? AND origin='subagent'
+		UNION ALL SELECT c.id
+		FROM conversations c
+		JOIN tree t ON c.parent_id=t.id
+		WHERE c.origin='subagent') SELECT owner_boot_id,owner_pid,owner_start_us
+		FROM leases
+		WHERE conversation_id IN (SELECT id
+		FROM tree)`, func(rows *sql.Rows) (procinfo.Identity, error) {
+		var owner procinfo.Identity
+		err := rows.Scan(&owner.Boot, &owner.PID, &owner.Start)
+		return owner, err
+	}, id)
+	if err != nil {
+		return err
+	}
+	for _, owner := range owners {
+		// An owner that cannot be checked counts as running.
+		if alive, err := store.alive(owner); err != nil || alive {
+			return &BusyError{PID: owner.PID}
+		}
 	}
 	return nil
 }
@@ -179,7 +199,7 @@ func (store *Store) Fork(ctx context.Context, run core.Run, route procinfo.Route
 // ForkInto is Fork with an optional new working directory (for uio fork --here). When workDirectory is non-empty, the fork pins that directory while still inheriting the parent's prompt hash, context hash and projection epoch so the prompt cache stays valid.
 func (store *Store) ForkInto(ctx context.Context, run core.Run, route procinfo.Route, name, boundaryEvent, workDirectory string) (conversation Conversation, err error) {
 	err = store.transaction(ctx, func(connection *sql.Conn) error {
-		if operationErr := maintenanceCheck(ctx, connection, run, false); operationErr != nil {
+		if operationErr := store.maintenanceCheck(ctx, connection, run, false); operationErr != nil {
 			return operationErr
 		}
 		if name != "" {
@@ -278,7 +298,7 @@ func (store *Store) QueueInstructionsRefresh(ctx context.Context, run core.Run, 
 		return err
 	}
 	return store.transaction(ctx, func(connection *sql.Conn) error {
-		if err := maintenanceCheck(ctx, connection, run, false); err != nil {
+		if err := store.maintenanceCheck(ctx, connection, run, false); err != nil {
 			return err
 		}
 		_, err := connection.ExecContext(ctx, `INSERT INTO meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, instructionsRefreshKey(run.Conversation), string(encoded))
@@ -289,7 +309,7 @@ func (store *Store) QueueInstructionsRefresh(ctx context.Context, run core.Run, 
 // Delete marks a conversation as deleted without removing data, so it can still be restored until cleanup purges it. Shells attached to it move to fresh conversations first.
 func (store *Store) Delete(ctx context.Context, run core.Run) error {
 	return store.transaction(ctx, func(connection *sql.Conn) error {
-		if err := maintenanceCheck(ctx, connection, run, false); err != nil {
+		if err := store.maintenanceCheck(ctx, connection, run, false); err != nil {
 			return err
 		}
 		if err := store.reattachShells(ctx, connection, run.Conversation); err != nil {
@@ -337,7 +357,7 @@ func (store *Store) reattachShells(ctx context.Context, connection *sql.Conn, id
 // Restore brings a deleted conversation back. It keeps the old name unless explicit is set, in which case name replaces it (an empty name restores it unnamed). A name that a live conversation now uses is refused.
 func (store *Store) Restore(ctx context.Context, run core.Run, name string, explicit bool) error {
 	return store.transaction(ctx, func(connection *sql.Conn) error {
-		if err := maintenanceCheck(ctx, connection, run, true); err != nil {
+		if err := store.maintenanceCheck(ctx, connection, run, true); err != nil {
 			return err
 		}
 		var previousName, scope string
