@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/exitcode"
@@ -53,10 +54,12 @@ type undoReport struct {
 	CanApplyWithoutForce bool     `json:"can_apply_without_force"`
 	Commits              []string `json:"commits"`
 	ResetCommand         string   `json:"-"`
-	ForkEventID          string   `json:"-"`
+	// LeftBranch is the branch the run switched away from, or the commit when none was checked out. It is empty when the run stayed on its branch.
+	LeftBranch  string `json:"-"`
+	ForkEventID string `json:"-"`
 }
 
-// MarshalJSON writes the report with reset_command and fork_event_id as null when the undo has none, so both members are always present.
+// MarshalJSON writes the report with reset_command, left_branch and fork_event_id as null when the undo has none, so the members are always present.
 func (result undoReport) MarshalJSON() ([]byte, error) {
 	type plain undoReport
 	text := func(value string) *string {
@@ -68,8 +71,9 @@ func (result undoReport) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		plain
 		ResetCommand *string `json:"reset_command"`
+		LeftBranch   *string `json:"left_branch"`
 		ForkEventID  *string `json:"fork_event_id"`
-	}{plain(result), text(result.ResetCommand), text(result.ForkEventID)})
+	}{plain(result), text(result.ResetCommand), text(result.LeftBranch), text(result.ForkEventID)})
 }
 
 // overlap is another conversation's run in the same project folder whose snapshots overlapped in time with the undone run, and the files both runs changed.
@@ -373,19 +377,35 @@ func describeRun(ctx context.Context, dependencies Dependencies, snapshots *snap
 	if request.Redo {
 		return assessment, nil
 	}
+	before, after := snapshots.RunBranches(ctx, target.RunID)
+	switched := before != "" && after != "" && before != after
+	if switched {
+		result.LeftBranch = before
+		if before == "HEAD" {
+			result.LeftBranch = shortCommit(target.BeforeHead)
+		}
+	}
 	if target.AfterHead != target.BeforeHead && target.AfterHead != "" {
-		commits, err := snapshots.Commits(ctx, target.BeforeHead, target.AfterHead)
+		var since time.Time
+		if switched {
+			since = target.Started
+		}
+		commits, err := snapshots.Commits(ctx, target.BeforeHead, target.AfterHead, since)
 		if err != nil {
 			return assessment, err
 		}
 		result.Commits = append(result.Commits, commits...)
-		if target.BeforeHead != "" {
-			result.ResetCommand = "git reset --soft " + target.BeforeHead[:min(12, len(target.BeforeHead))]
+		// The command moves the branch that is checked out when the user runs it, so that has to be the branch the run moved.
+		if target.BeforeHead != "" && !switched && (after == "" || after == snapshots.Branch()) {
+			result.ResetCommand = "git reset --soft " + shortCommit(target.BeforeHead)
 		}
 	}
 	result.ForkEventID, err = dependencies.Store.ForkPoint(ctx, target.Conversation, target.RunID)
 	return assessment, err
 }
+
+// shortCommit shortens a commit ID for display and for commands.
+func shortCommit(commit string) string { return commit[:min(12, len(commit))] }
 
 // shortRun shortens a run ID for display. A failed lookup only costs brevity, so it prints the whole ID instead of failing the command.
 func shortRun(ctx context.Context, dependencies Dependencies, id string) string {
@@ -488,8 +508,12 @@ func printUndo(ctx context.Context, dependencies Dependencies, result undoReport
 	} else {
 		presentation.Println(fmt.Sprintf("%s the file changes of run %s: %d %s.", verb, shortRun(ctx, dependencies, result.RunID), changed, report.Plural(changed, "file", "files")))
 	}
-	if len(result.Uncovered) > 0 {
-		presentation.Println("Not covered, because they are larger than 10 MiB: " + strings.Join(result.Uncovered, ", ") + ".")
+	large, nested := splitUncovered(result.Uncovered)
+	if len(large) > 0 {
+		presentation.Println("Not covered, because they are larger than 10 MiB: " + strings.Join(large, ", ") + ".")
+	}
+	if len(nested) > 0 {
+		presentation.Println("Not covered, because they are repositories of their own: " + strings.Join(nested, ", ") + ".")
 	}
 	for _, warning := range uncertaintyWarnings(result.Uncertainty, len(result.Overlapping) > 0) {
 		presentation.Println("Warning: " + warning + ".")
@@ -509,9 +533,12 @@ func printUndo(ctx context.Context, dependencies Dependencies, result undoReport
 		for _, commit := range result.Commits {
 			presentation.Println("  " + commit)
 		}
-		if result.ResetCommand != "" {
-			presentation.Println("To move the branch back too, keeping the restored files: " + result.ResetCommand)
-		}
+	}
+	if result.LeftBranch != "" {
+		presentation.Println("The run switched away from " + result.LeftBranch + ", which undo does not take back.")
+	}
+	if result.ResetCommand != "" {
+		presentation.Println("To move the branch back too, keeping the restored files: " + result.ResetCommand)
 	}
 	if result.Action == "undo" {
 		presentation.Println("Ignored files and changes outside the project are not restored.")

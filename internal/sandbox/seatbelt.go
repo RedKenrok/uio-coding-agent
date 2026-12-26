@@ -59,10 +59,12 @@ func Profile(policy Policy) (string, []string) {
 	}
 	builder.WriteString(baseProfile)
 	// The folder is at a different place for each user, and the system creates it when a command first asks for it, so a pattern names it.
+	systemTemporary := "^/private/var/folders/[^/]+/[^/]+/T/" + regexp.QuoteMeta(policy.SystemTemporary) + "(/.*)?$"
 	if policy.SystemTemporary != "" {
-		rule("allow", "file-read* file-write*", "SYSTEM_TEMPORARY", "regex", []string{"^/private/var/folders/[^/]+/[^/]+/T/" + regexp.QuoteMeta(policy.SystemTemporary) + "(/.*)?$"})
+		rule("allow", "file-read* file-write*", "SYSTEM_TEMPORARY", "regex", []string{systemTemporary})
 	}
 	rule("allow", "file-read*", "READ", "subpath", policy.ReadRoots)
+	rule("allow", "file-read*", "GIT_READABLE", "subpath", policy.GitReadable)
 	rule("allow", "file-read* file-write*", "WRITE", "subpath", policy.WriteRoots)
 	// uio's own folders are closed after every rule for a root, so a wide sandbox.read_paths or sandbox.write_paths cannot open them. The parts that commands use are opened again, and the rules below still apply inside those. Metadata stays readable, as it is everywhere, because programs look at each folder above their home.
 	rule("deny", "file-read* file-write*", "PRIVATE", "subpath", policy.Private)
@@ -72,7 +74,10 @@ func Profile(policy Policy) (string, []string) {
 	// The Git directories are read-only apart from what a normal workflow writes. An allow list holds against names this code does not know, such as a commondir file or a submodule's configuration, which Git outside the sandbox would follow.
 	rule("deny", "file-write*", "GIT", "subpath", policy.GitDirectories)
 	rule("allow", "file-write*", "GIT_WRITABLE", "subpath", policy.GitWritable)
-	rule("allow", "file-write*", "GIT_TEMPORARY", "regex", gitTemporaryRegexes(policy.GitDirectories))
+	// A read-only policy has no writable parts, and Git directories of another project have none either.
+	if len(policy.GitWritable) > 0 {
+		rule("allow", "file-write*", "GIT_TEMPORARY", "regex", gitTemporaryRegexes(policy.GitDirectories))
+	}
 	// Secret files are denied after the roots that contain them. The regular expressions also match files that a command creates while it runs, and a template the built-in patterns leave visible is allowed again after them.
 	if policy.Hidden.Builtin {
 		rule("deny", "file-read* file-write*", "HIDDEN_BUILTIN", "regex", hiddenRegexes(policy.HiddenRoots, BuiltinHidden))
@@ -90,12 +95,16 @@ func Profile(policy Policy) (string, []string) {
 	rule("deny", "file-write*", "PINNED", "literal", protections.Pinned)
 	rule("deny", "file-write*", "MISSING", "literal", protections.Missing)
 	rule("deny", "file-write*", "NESTED", "regex", nestedRegexes(policy.HiddenRoots, protections))
-	// Allow Unix domain sockets exclusively inside the run's private temporary folder so test suites and headless browsers work while host sockets (/var/run/docker.sock, $SSH_AUTH_SOCK) stay blocked.
+	// Allow Unix domain sockets exclusively inside the private temporary folders so test suites and headless browsers work while host sockets (/var/run/docker.sock, $SSH_AUTH_SOCK) stay blocked.
 	if policy.Temporary != "" {
 		parameters = append(parameters, "TMP_UNIX="+policy.Temporary)
 		builder.WriteString("(allow network-bind (subpath (param \"TMP_UNIX\")))\n")
 		builder.WriteString("(allow network-inbound (subpath (param \"TMP_UNIX\")))\n")
 		builder.WriteString("(allow network-outbound (subpath (param \"TMP_UNIX\")))\n")
+	}
+	if policy.SystemTemporary != "" {
+		// Some programs ignore TMPDIR, such as the Python of Apple.
+		rule("allow", "network-bind network-inbound network-outbound", "SYSTEM_TEMPORARY_UNIX", "regex", []string{systemTemporary})
 	}
 	if policy.Network != NetworkOff {
 		builder.WriteString(trustProfile)

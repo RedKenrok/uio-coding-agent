@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -116,7 +117,7 @@ func TestUndoCrossingTenMiBBoundaryNeverDeletesOrStoresOversizedContent(t *testi
 		}
 	}
 	snapshotDirectory := filepath.Join(sandbox.ProjectFolder(fixture.dataDirectory, fixture.workingDirectory), "snapshots")
-	storeSize := snapshot.StoreOf(fixture.dataDirectory, fixture.workingDirectory).Size()
+	storeSize := snapshot.StoreOf(context.Background(), fixture.dataDirectory, fixture.workingDirectory).Size()
 	if storeSize >= snapshot.LargeFile {
 		t.Fatalf("snapshot store %s stored oversized content: %d bytes", snapshotDirectory, storeSize)
 	}

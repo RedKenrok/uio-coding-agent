@@ -147,18 +147,18 @@ func TestHookTimeoutEndsRun(t *testing.T) {
 	}
 }
 
-// TestAfterRunHookOnlyObserves runs two after_run hooks: one reads its input and passes, the other tries to write the project, which its sandbox blocks. The failure is a warning that leaves the run's result alone. --no-hooks and --no-tools run no hooks, and the JSON stream reports each hook.
+// TestAfterRunHookOnlyObserves runs three after_run hooks: one reads its input and passes, the others try to write the project and a temporary index in the Git folder, which their sandbox blocks. A failure is a warning that leaves the run's result alone. --no-hooks and --no-tools run no hooks, and the JSON stream reports each hook.
 func TestAfterRunHookOnlyObserves(t *testing.T) {
 	fixture := setup(t)
 	reader := `input=$(cat); case "$input" in *'"event":"after_run"'*'"paths":["a.txt"]'*'"status":"completed"'*) ;; *) exit 9 ;; esac`
-	settings := "[hooks]\nafter_run = ['''" + reader + "''', 'touch written.txt']\n"
+	settings := "[hooks]\nafter_run = ['''" + reader + "''', 'touch written.txt', 'touch .git/index.stash.1']\n"
 	gitProject(t, fixture, map[string]string{"a.txt": "one\n", ".agents/uio.toml": settings})
 	server := newChatServer(t, editThenAnswer)
 	server.configure(fixture, fmt.Sprintf(localModels, 100000))
 	stdout, stderr := fixture.runReal(0, "--trust", "--json", "edit the file")
 	decoded := decodeHooks(t, stdout)
-	if decoded.Status != "completed" || len(decoded.Hooks) != 2 || decoded.Hooks[0].Status != "passed" || decoded.Hooks[1].Status != "failed" || decoded.Hooks[1].Hook != "after_run" {
-		t.Error("the result must report both hooks and stay completed:", stdout, stderr)
+	if decoded.Status != "completed" || len(decoded.Hooks) != 3 || decoded.Hooks[0].Status != "passed" || decoded.Hooks[1].Status != "failed" || decoded.Hooks[2].Status != "failed" || decoded.Hooks[1].Hook != "after_run" {
+		t.Error("the result must report the hooks and stay completed:", stdout, stderr)
 	}
 	if !strings.Contains(stderr, "hook after_run touch written.txt failed with exit 1\n") {
 		t.Error("the blocked write must be a warning:", stderr)
@@ -169,7 +169,7 @@ func TestAfterRunHookOnlyObserves(t *testing.T) {
 	}
 
 	stdout, _ = fixture.runReal(0, "--trust", "--json-stream", "look again")
-	if strings.Count(stdout, `"type":"hook.finished"`) != 2 || !strings.Contains(stdout, `"hook":"after_run"`) {
+	if strings.Count(stdout, `"type":"hook.finished"`) != 3 || !strings.Contains(stdout, `"hook":"after_run"`) {
 		t.Error("the stream must report each hook:", stdout)
 	}
 	for _, args := range [][]string{{"--set", "hooks.after_run="}, {"--no-tools"}} {

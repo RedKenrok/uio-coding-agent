@@ -60,7 +60,7 @@ Nothing cleans up on its own, because uio has no daemon. Without cleanup the dat
 | Data | Removed when |
 |---|---|
 | Shell attachment rows | The verifiable shell owner is gone (the boot, PID or start identity differs). For live owners, all rows except the two newest. Rows of a `UIO_SHELL_KEY` key have no owner, because the key is the identity: like a live owner, all rows except the two newest. Rows whose owner cannot be inspected are kept. |
-| Empty conversations | The conversation has no user message in local or inherited history, no name and no lease. It is outside active budget trees, no surviving fork depends on it and no attachment protects it. This usually happens after `clear`. An empty named conversation waits for `retention.inactive_days` instead, because a name is a deliberate choice. |
+| Empty conversations | The conversation has no user message in local or inherited history, no name and no lease. It is outside active budget trees, no surviving fork depends on it and no attachment protects it. This usually happens after `clear`. It expires one minute after its last activity (`emptyGrace`), because `--new` creates a conversation just before it takes the lease that protects it. An empty named conversation waits for `retention.inactive_days` instead, because a name is a deliberate choice. |
 | Stale leases | Cleanup never deletes them. The next run, fork, delete or explicit `cleanup` recovers a lease whose owner is gone, through the finaliser ([interrupted runs](#interrupted-runs)). Recovery first stops any tracked tools. |
 | Inactive conversations | The conversation has had no new turn for `retention.inactive_days` (default 30), whether it has a name or not. It is not leased and not in an active budget tree. It is not the current attachment of a live shell, of a `UIO_SHELL_KEY` key or of an owner that cannot be inspected. No surviving fork depends on it. This includes `new` conversations. |
 | Subagent conversations | Only together with their parent. Purging a conversation purges the subagent conversations it started, in the same transaction. They never expire on their own. |
@@ -364,7 +364,7 @@ Opening keeps its `BEGIN IMMEDIATE` schema check, and SQLite keeps its default p
   - It holds a maintenance lease. It refuses if any surviving fork depends on the conversation, directly or through retained ancestors.
   - It purges the subagent conversations that the conversation started. It purges them first, by the same procedure, in the same transaction.
   - The `provider_requests` of the whole group stay, with their links to the purged rows cleared.
-  - The delete order per conversation is: `request_segments`, `projection_epochs`, `tool_processes`, tool lifecycle events (`tool_started`, `tool_result`), `tool_calls`, remaining events, the lease, `runs` (a request in `compaction_requests` cascades), and finally the conversation (attachments cascade).
+  - The delete order per conversation is: `request_segments`, `projection_epochs`, `file_restores` (which link to user messages), `tool_processes`, tool lifecycle events (`tool_started`, `tool_result`), `tool_calls`, remaining events, the lease, `file_changes`, `conversation_media`, `runs` (a request in `compaction_requests` cascades), and finally the conversation (attachments cascade). A queued instruction refresh in `meta` goes too.
   - Active budget trees are never touched. A conversation with an unfinished run in its tree is skipped.
 - Direct SQL inspection is supported. Manual SQL writes are outside the guarantees.
 
@@ -438,6 +438,10 @@ Snapshots work as follows:
 - Every command runs Git's plumbing with `GIT_DIR` at the store, `GIT_WORK_TREE` at the project and `GIT_INDEX_FILE` at a private index. It runs without inherited `GIT_*` variables, so the `.git` of the project is never written.
 - A snapshot is `git add -A` into the private index, followed by `git write-tree --missing-ok`. The tree ID is all that a run stores.
 - The private index keeps file sizes and times, so a snapshot of an unchanged tree reads only changed files.
+- `Store.listFiles` clears the skip-worktree and assume-unchanged flags in the private index. Both flags came with the copy of the project's index, and would hide the changes of a run.
+- A file that Git tracks although a rule ignores it is not in the private index when the store started without a copy. `Store.trackedButIgnored` finds such files with `git ls-files` in the project, and adds them.
+- `SnapshotMetadata` names what a snapshot leaves out: ignored files, files over 10 MiB in a folder without Git or in a Git project, credentials that Git does not track, files that the user may not read, and repositories inside the project. The last three and the oversized files also get a rule in `info/exclude`, so `git add` does not stop at them. Git would record a nested repository only by its commit.
+- The metadata also holds the branch that was checked out. When the two sides of a run differ, undo names the branch that the run left, and prints no reset command.
 - A `flock` on `snapshots.lock` serialises snapshots, restores and pruning of one project, because two uio processes can work in the same project.
 - The store is created with `git init --object-format=sha1`, because stored tree IDs and `blobID` assume SHA-1, and Git's default format can change. Before each snapshot, `checkFormat` reads the `config` file of the store. It refuses a store that names another `objectformat`.
 
@@ -445,17 +449,20 @@ Choices from the [measurements](performance/findings.md#file-snapshots-for-undo)
 
 - The store sets `core.bigFileThreshold=1`, so each `git add` writes one pack instead of one file per object. Writing one file per object took 34 s for a first snapshot of 50,000 files on macOS.
 - A Git project with SHA-1 objects seeds a new store.
-  - The first snapshot starts from a copy of the index of the project. It reads the objects of the project through `GIT_ALTERNATE_OBJECT_DIRECTORIES`. So committed files are neither hashed nor copied (122 ms instead of 10 s for 50,000 files).
-  - An index that Git cannot use from the store, such as a split index, is dropped, and the snapshot runs without the seed.
+  - The first snapshot starts from a copy of the index of the project. It reads the objects of the project through `GIT_ALTERNATE_OBJECT_DIRECTORIES`. So committed files are neither hashed nor copied (122 ms instead of 10 s for 50,000 files). The copy keeps the time of the index, because Git hashes a file again when it is not older than the index.
+  - An index that Git cannot use from the store, such as a split index, is dropped, and the snapshot runs without the seed. `Store.resetIndex` does this for a new copy after any failure, and for an older private index when Git cannot read it.
   - The project's `info/exclude` is copied into the store's `info/exclude`, because Git reads the file only from the project's own directory.
-  - The `git gc` of the project could prune a blob that only the snapshot still names. So `Store.Keep` copies the before and after content of every changed file into the store at the end of the run. `cat-file --batch-check` without the alternate finds what is missing. `pack-objects --stdout` with the alternate, piped into `index-pack --stdin` without it, copies the missing objects. Undo then never depends on the objects of the project.
+  - The `git gc` of the project could prune a blob that only the snapshot still names. So `Store.Keep` copies the before and after content of every changed file into the store at the end of the run. `cat-file --batch-check` without the alternate finds what is missing. `pack-objects --stdout` with the alternate, piped into `index-pack --stdin` without it, copies the missing objects. `Store.copyTrees` copies the trees (the Git objects that list the files of a folder) in the same way when a snapshot is taken. It only looks at the trees that differ from the latest snapshot. Undo then never depends on the objects of the project.
+  - A repack can leave out file contents, but it needs every tree. The file `uio-trees` in the store says that all trees are there. A store without that file gets them once from the project, at the next snapshot or repack. `snapshot.ProjectStores` finds the project for `uio cleanup`. When a repack fails, the run keeps its undo, and `uio cleanup` reports the error and exits 1.
   - `write-tree --missing-ok` lets a tree name an unchanged file whose blob the project pruned.
 - A folder without Git has no ignore rules. So the `info/exclude` of the store lists these entries:
   - The dependency folders of `sandbox.DependencyFolders`, such as `node_modules/`, `vendor/`, `target/` and `dist/`. These are the same folders that the walk for hidden files skips.
   - The hidden files of the sandbox settings, as gitignore rules from `Hidden.IgnoreRules`. These are secrets that a Git project usually ignores, with `!` rules that keep the templates such as `.env.example`.
   - Every file over 10 MiB (`snapshot.LargeFile`), found by a walk before each snapshot.
 
-  When the walk reaches 100,000 files (`snapshot.MaximumFiles`), or when a Git repository's `git ls-files` count exceeds 100,000 files (`snapshot.MaximumGitFiles`), it stops and the run gets no snapshots, printing a one-time notice per project. File tracking starts lazily at the first command of a run, so answer-only runs take no snapshots and write no `file_changes` row. Large files are recorded as uncovered.
+  When the walk reaches 100,000 files (`snapshot.MaximumFiles`), or when a Git repository's `git ls-files` count exceeds 100,000 files (`snapshot.MaximumGitFiles`), it stops and the run gets no snapshots, printing a one-time notice per project. File tracking starts lazily at the first command of a run, so answer-only runs take no snapshots and write no `file_changes` row. Large files and nested repositories are recorded as uncovered; the name of a repository ends with a slash.
+
+  Git stores file names on macOS in the composed form of Unicode, in which a letter and its accent are one character. The walk records its names in the same form, so a recorded permission is found again.
 
 **When snapshots run.** `trackFiles` starts the first snapshot alongside the first provider request. `trackedTool.Launch` waits for it before it starts a command. `snapshot.Store.Take` records each tree under `refs/uio/runs/RUN/` while it holds the project lock, so a concurrent repack cannot remove it. After tools and children stop, `Loop.BeforeFinish` captures the final snapshot before `Store.Finish` releases the conversation lease. `Store.Keep` copies changed blobs into the private store. A failure to snapshot does not discard the answer.
 

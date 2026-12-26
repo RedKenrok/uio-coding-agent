@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
-	"strings"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/exitcode"
@@ -158,9 +157,7 @@ func diffRange(ctx context.Context, dependencies Dependencies, conversation stor
 		for _, warning := range result.Warnings {
 			_ = presentation.Line(output.Metadata, "uio: "+warning)
 		}
-		if len(result.Uncovered) > 0 {
-			_ = presentation.Line(output.Metadata, "uio: not shown, because they are larger than 10 MiB: "+strings.Join(result.Uncovered, ", "))
-		}
+		noteUncovered(presentation, result.Uncovered)
 		if len(result.Files) == 0 {
 			_ = presentation.Line(output.Metadata, fmt.Sprintf("uio: the %d selected %s leave no net change", len(result.Runs), report.Plural(len(result.Runs), "run", "runs")))
 			return nil

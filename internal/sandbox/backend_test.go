@@ -2,15 +2,19 @@ package sandbox
 
 import (
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -59,12 +63,16 @@ var helpers = map[string]func(arguments []string) int{
 		_ = connection.Close()
 		return 0
 	},
+	// __listen-unix opens a server on a Unix socket and connects to it, at the path of its argument or else at a relative name in the temporary folder.
 	"__listen-unix": func(arguments []string) int {
 		if err := os.Chdir(os.TempDir()); err != nil {
 			_, _ = os.Stderr.WriteString("chdir: " + err.Error() + "\n")
 			return 1
 		}
 		socketPath := "uio-test.sock"
+		if len(arguments) > 0 {
+			socketPath = arguments[0]
+		}
 		_ = os.Remove(socketPath)
 		listener, err := net.Listen("unix", socketPath)
 		if err != nil {
@@ -344,6 +352,68 @@ func TestPrivateTempUnixSockets(t *testing.T) {
 	// Connecting outside the private temporary folder must always fail.
 	space.expect(space.executable+" __connect-unix "+outsideSocket, false)
 	space.expect(space.executable+" __listen-unix", true)
+	// Apple's Python and other programs use the folder that macOS keeps for each user, whatever TMPDIR says.
+	space.expect("cd \"$(getconf DARWIN_USER_TEMP_DIR)\" && TMPDIR=. "+space.executable+" __listen-unix", true)
+	t.Cleanup(func() {
+		if output, ok := space.run("getconf DARWIN_USER_TEMP_DIR"); ok && strings.Contains(output, space.policy.SystemTemporary) {
+			_ = os.RemoveAll(strings.TrimSpace(output))
+		}
+	})
+}
+
+// TestSocketAtFullPath protects programs that open a Unix socket at its full path below $TMPDIR: macOS allows 103 bytes, and the default data folder alone takes nearly all of them, so commands get a short link. The link goes with the run, or with a later cleanup.
+func TestSocketAtFullPath(t *testing.T) {
+	space := newSandboxed(t, false)
+	home, err := os.MkdirTemp("/tmp", "u-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	t.Setenv("HOME", home)
+	data := filepath.Join(home, "Library", "Application Support", "uio")
+	space.rebuild(func(options *Options) {
+		options.DataDirectory, options.Run = data, "0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"
+	})
+	link := space.policy.TemporaryLink
+	if link == "" || len(space.policy.Temporary) < 100 || len(link) > 50 {
+		t.Fatalf("link %q to %q", link, space.policy.Temporary)
+	}
+	// The name is as long as the one that Chromium uses.
+	space.expect("mkdir $TMPDIR/org.chromium.Chromium.abcdef && "+space.executable+" __listen-unix $TMPDIR/org.chromium.Chromium.abcdef/SingletonSocket", true)
+	space.attack("rm "+link, "ln -s /etc "+filepath.Dir(link)+"/other")
+	if err := space.policy.RemoveTemporary(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(link); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the link stayed: %v", err)
+	}
+	// A run that crashed leaves its link behind.
+	space.rebuild(nil)
+	if err := Remove(space.policy.Temporary); err != nil {
+		t.Fatal(err)
+	}
+	if leftovers := Leftovers(data, []string{space.project}, time.Hour, time.Now()); !slices.Contains(leftovers, link) {
+		t.Fatalf("leftovers %v", leftovers)
+	}
+}
+
+// TestLocalPortBesideProxy protects sandbox.allow_localhost_ports in the proxy mode: curl follows the proxy variables for local addresses too, and the proxy refuses those, so the variables must name the exceptions.
+func TestLocalPortBesideProxy(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) { _, _ = response.Write([]byte("local-ok")) }))
+	defer server.Close()
+	port := server.Listener.Addr().(*net.TCPAddr).Port
+	t.Setenv("NO_PROXY", "internal.example")
+	// Nothing listens on the port of the proxy, so a request through it fails.
+	space := newSandboxedMode(t, NetworkProxy, 1)
+	space.rebuild(func(options *Options) {
+		options.AllowLocalhostPorts, options.PassEnv = []int{port}, []string{"NO_PROXY"}
+	})
+	for _, host := range []string{"localhost", "127.0.0.1"} {
+		if output, ok := space.run("curl -sS http://" + host + ":" + strconv.Itoa(port) + "/"); !ok || output != "local-ok" {
+			t.Fatalf("%s: %q", host, output)
+		}
+	}
+	space.expect("test \"$NO_PROXY\" = internal.example,localhost,127.0.0.1,::1 && test \"$no_proxy\" = \"$NO_PROXY\"", true)
 }
 
 // TestPassEnvToolchainFoldersAndFilteredPath protects Plan 1 items 1, 2 and 6: default toolchain variables and sandbox.pass_env variables reach commands, provider keys and glob-matched credentials do not, extra toolchain folders and CARGO_HOME/RUSTUP_HOME/JAVA_HOME are readable, and unreadable PATH entries are dropped from env.

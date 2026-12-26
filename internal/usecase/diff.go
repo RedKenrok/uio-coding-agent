@@ -135,9 +135,7 @@ func Diff(ctx context.Context, dependencies Dependencies, conversation store.Con
 		} else if result.Undone {
 			_ = presentation.Line(output.Metadata, fmt.Sprintf("uio: run %s is undone; this is the change it made, which uio redo puts back", shortRun(ctx, dependencies, result.RunID)))
 		}
-		if len(result.Uncovered) > 0 {
-			_ = presentation.Line(output.Metadata, "uio: not shown, because they are larger than 10 MiB: "+strings.Join(result.Uncovered, ", "))
-		}
+		noteUncovered(presentation, result.Uncovered)
 		for _, warning := range uncertaintyWarnings(result.Uncertainty, false) {
 			_ = presentation.Line(output.Metadata, "uio: "+warning)
 		}

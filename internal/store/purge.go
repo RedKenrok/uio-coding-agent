@@ -55,7 +55,7 @@ func (store *Store) Purge(ctx context.Context, run core.Run, vacuumPages int) (p
 		if err := check(ctx, connection, run); err != nil {
 			return err
 		}
-		if err := idle(ctx, connection, run.Conversation); err != nil {
+		if err := store.idle(ctx, connection, run.Conversation); err != nil {
 			return err
 		}
 		group, err := nestedGroup(ctx, connection, run.Conversation)

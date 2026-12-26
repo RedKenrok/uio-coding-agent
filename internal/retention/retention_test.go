@@ -184,7 +184,8 @@ func sorted(ids []string) []string {
 // TestCollectAppliesRetentionPolicy checks which conversations the age rules expire, named ones included, and that protection by a lease or a surviving fork keeps the rest and is counted by reason.
 func TestCollectAppliesRetentionPolicy(t *testing.T) {
 	memoryStore := newMemory()
-	memoryStore.add(store.RetentionConversation{ID: "empty", Origin: "new", LastActiveAt: now()})
+	memoryStore.add(store.RetentionConversation{ID: "empty", Origin: "new", LastActiveAt: now() - emptyGrace})
+	memoryStore.add(store.RetentionConversation{ID: "starting", Origin: "new", LastActiveAt: now()})
 	memoryStore.add(store.RetentionConversation{ID: "expired", Origin: "new", HasUserMessage: true, LastActiveAt: old})
 	memoryStore.add(store.RetentionConversation{ID: "recent", Origin: "new", HasUserMessage: true, LastActiveAt: now()})
 	memoryStore.add(store.RetentionConversation{ID: "named", Origin: "new", Named: true, HasUserMessage: true, LastActiveAt: old})
@@ -267,7 +268,7 @@ func TestAutomaticPassBoundsWork(t *testing.T) {
 	}
 }
 
-// TestPolicyEligibility checks the age rules on their own: named and unnamed conversations expire after the same inactivity period, a deleted one after its restore window, an empty unnamed one at once, and an age given in hours or as zero replaces the settings for one pass.
+// TestPolicyEligibility checks the age rules on their own: named and unnamed conversations expire after the same inactivity period, a deleted one after its restore window, an empty unnamed one after a minute, and an age given in hours or as zero replaces the settings for one pass.
 func TestPolicyEligibility(t *testing.T) {
 	clock := now()
 	ago := func(hours int64) int64 { return clock - hours*hour }
@@ -282,7 +283,9 @@ func TestPolicyEligibility(t *testing.T) {
 		{"unnamed recent", settings, store.RetentionConversation{HasUserMessage: true, LastActiveAt: ago(29 * 24)}, false},
 		{"named inactive", settings, store.RetentionConversation{Named: true, HasUserMessage: true, LastActiveAt: ago(31 * 24)}, true},
 		{"named recent", settings, store.RetentionConversation{Named: true, HasUserMessage: true, LastActiveAt: ago(29 * 24)}, false},
-		{"unnamed empty", settings, store.RetentionConversation{LastActiveAt: clock}, true},
+		{"unnamed empty", settings, store.RetentionConversation{LastActiveAt: clock - emptyGrace}, true},
+		{"unnamed empty just made", settings, store.RetentionConversation{LastActiveAt: clock}, false},
+		{"unnamed empty just made with zero", Policy{}, store.RetentionConversation{LastActiveAt: clock}, false},
 		{"named empty", settings, store.RetentionConversation{Named: true, LastActiveAt: clock}, false},
 		{"deleted within window", settings, store.RetentionConversation{Deleted: true, DeletedAt: ago(6 * 24), LastActiveAt: ago(60 * 24)}, false},
 		{"deleted after window", settings, store.RetentionConversation{Deleted: true, DeletedAt: ago(8 * 24), HasUserMessage: true, LastActiveAt: clock}, true},
