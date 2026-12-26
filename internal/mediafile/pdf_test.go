@@ -53,6 +53,12 @@ func plainPDFWithTitle(pages int, title, trailer string) []byte {
 // streamPDF writes a valid PDF 1.5 file whose page tree sits in a compressed /ObjStm and whose cross-reference table is a compressed /XRef stream.
 func streamPDF(t testing.TB) []byte {
 	t.Helper()
+	return streamPDFWith(t, "")
+}
+
+// streamPDFWith is streamPDF with the settings of the /XRef stream. With settings, each row of the table starts with the number of a PNG row filter, here 0 for none.
+func streamPDFWith(t testing.TB, settings string) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	buf.WriteString("%PDF-1.5\n%\xe2\xe3\xcf\xd3\n")
 	obj1Offset := buf.Len()
@@ -76,6 +82,9 @@ func streamPDF(t testing.TB) []byte {
 	// Build a /W [1 4 2] cross-reference stream for objects 0..7.
 	var xrefRaw bytes.Buffer
 	writeRow := func(kind byte, field2 uint32, field3 uint16) {
+		if settings != "" {
+			xrefRaw.WriteByte(0)
+		}
 		xrefRaw.WriteByte(kind)
 		var b4 [4]byte
 		binary.BigEndian.PutUint32(b4[:], field2)
@@ -97,7 +106,7 @@ func streamPDF(t testing.TB) []byte {
 	xrefWriter := zlib.NewWriter(&compressedXRef)
 	_, _ = xrefWriter.Write(xrefRaw.Bytes())
 	_ = xrefWriter.Close()
-	fmt.Fprintf(&buf, "7 0 obj << /Type /XRef /Size 8 /W [1 4 2] /Root 1 0 R /Filter /FlateDecode /Length %d >>\nstream\n", compressedXRef.Len())
+	fmt.Fprintf(&buf, "7 0 obj << /Type /XRef /Size 8 /W [1 4 2] /Root 1 0 R /Filter /FlateDecode %s /Length %d >>\nstream\n", settings, compressedXRef.Len())
 	buf.Write(compressedXRef.Bytes())
 	buf.WriteString("\nendstream\nendobj\n")
 	fmt.Fprintf(&buf, "startxref\n%d\n%%%%EOF", xrefOffset)
@@ -129,6 +138,8 @@ func TestInspectDocument(t *testing.T) {
 	}{
 		"plain":             {plainPDF(3, ""), 3},
 		"object stream":     {streamPDF(t), 7},
+		"row filters":       {streamPDFWith(t, "/DecodeParms <</Predictor 12 /Columns 7>>"), 7},
+		"list of settings":  {streamPDFWith(t, "/DecodeParms [<</Predictor 12 /Columns 7>>]"), 7},
 		"incremental save":  {saved, 2},
 		"title with header": {titledHeader, 2},
 		"title with count":  {titledFakeCount, 3},

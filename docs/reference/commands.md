@@ -824,7 +824,7 @@ uio search [-c REF] QUERY [--project] [--commands] [--after CURSOR] [--limit N] 
 These rules apply to QUERY:
 
 - QUERY may be one argument or several words.
-- White space separates the words, and double quotes keep a phrase together. Inside a phrase, runs of white space count as one space.
+- White space separates the words, and double quotes keep a phrase together. Inside a phrase, runs of white space count as one space, both in QUERY and in the message. So a phrase also matches across a line break.
 - Every word and phrase must appear in the same message (or conversation name). Case does not matter, and a word may be part of a longer word.
 - A query without words, or with an unclosed quote, exits 2.
 

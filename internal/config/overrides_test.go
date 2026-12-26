@@ -169,6 +169,37 @@ func TestNetworkModeFromFile(t *testing.T) {
 	}
 }
 
+// TestUserPassEnv protects exact credential names in sandbox.pass_env: an entry of the user's own file counts, also when a project file repeats it or a conversation pinned an older list, while an entry that only the project names never does.
+func TestUserPassEnv(t *testing.T) {
+	directory := t.TempDir()
+	user, project := filepath.Join(directory, "config.toml"), filepath.Join(directory, "uio.toml")
+	for path, text := range map[string]string{user: "[sandbox]\npass_env = [\"NPM_TOKEN\", \"EXTRA\"]\n", project: "[sandbox]\npass_env = [\"NPM_TOKEN\", \"PROJECT_TOKEN\"]\n"} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	loaded, err := LoadPaths(user, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names := strings.Join(loaded.UserPassEnv(), " "); names != "NPM_TOKEN" {
+		t.Fatal(names)
+	}
+	if loaded, err = LoadPaths(user, ""); err != nil {
+		t.Fatal(err)
+	}
+	loaded.ApplyPinnedSandbox(map[string]any{"sandbox.pass_env": []any{"NPM_TOKEN"}})
+	if names := strings.Join(loaded.UserPassEnv(), " "); names != "NPM_TOKEN" {
+		t.Fatal(names)
+	}
+	if err = loaded.Override(Overrides{Set: []string{"sandbox.pass_env=FLAG_TOKEN"}}); err != nil {
+		t.Fatal(err)
+	}
+	if names := strings.Join(loaded.UserPassEnv(), " "); names != "FLAG_TOKEN" {
+		t.Fatal(names)
+	}
+}
+
 // TestStricterListsCombine protects the user's own list of secret and protected files: a project file adds to it and cannot empty it, while sandbox.editable_paths, which opens files, is refused in a project file.
 func TestStricterListsCombine(t *testing.T) {
 	directory := t.TempDir()

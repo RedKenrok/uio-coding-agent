@@ -55,6 +55,22 @@ func Inspect(data []byte) (core.Media, error) {
 	return picture, err
 }
 
+// InspectAttachment is Inspect for a file that the user attached, and it allows what programs leave after the end of a file. Phones and cameras store a second picture after a JPEG (the Multi-Picture Format), so the first picture is taken and the number of bytes left out is returned. White space and NUL bytes after a PDF are left out without a count.
+func InspectAttachment(data []byte) (core.Media, int, error) {
+	item, err := first(data)
+	if err != nil {
+		return item, 0, err
+	}
+	extra := len(data) - item.Bytes
+	if len(bytes.Trim(data[item.Bytes:], "\x00\t\n\f\r ")) == 0 && (item.IsDocument() || item.MediaType == "image/jpeg") {
+		extra = 0
+	}
+	if extra > 0 && item.MediaType != "image/jpeg" {
+		return item, 0, ErrNotWhole
+	}
+	return item, extra, nil
+}
+
 // Found is a whole image or PDF inside a longer output, with the offset it starts at.
 type Found struct {
 	Offset int

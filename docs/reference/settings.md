@@ -195,7 +195,7 @@ The first message names active checks, the next message announces changes, and t
 | `protocol` | `openai-responses`, `openai-chat`, `anthropic` or `gemini`. |
 | `base_url` | `http` or `https` URL (no credentials, query or fragment), or `unix:///PATH/model.sock` / `unix://~/PATH/model.sock` (API root `/v1`, override with `?path=/api/v1`; socket path at most 103 bytes). |
 | `api_key_env` | Environment variable holding the API key, or empty for no `Authorization` header. |
-| `api_key_command` | Command run once per invocation outside the sandbox whose trimmed stdout supplies the API key (user settings only; output is never logged in errors). |
+| `api_key_command` | Command run once per invocation outside the sandbox whose trimmed stdout supplies the API key (user settings only; output is never logged in errors). uio stops the command after 60 seconds, which leaves time to unlock a password manager. |
 | `auth` | Empty for key authentication, or `chatgpt` for `uio login chatgpt` (accepted only on the official OpenAI Responses endpoint; billed by subscription). |
 | `api_equivalent` | Provider whose per-token prices value a subscription provider's requests (for example, built-in `chatgpt` sets `api_equivalent = "openai"`). |
 | `model_listing` | Empty/`standard` (OpenAI shape), `anthropic`, `gemini`, `openrouter` (also supplies limits, prices or PDF support) or `disabled`. |

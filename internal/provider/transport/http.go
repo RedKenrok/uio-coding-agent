@@ -180,7 +180,12 @@ func (options Options) Run(ctx context.Context, dialect Dialect, request core.Re
 		if failure != nil && failure.ProviderMessage != "" {
 			streamErrMessage = failure.ProviderMessage
 		}
-		if recordErr := request.Attempts.Ended(ctx, sent.id, core.AttemptResult{Status: "failed", HTTPStatus: sent.response.StatusCode, ProviderRequestID: requestID(sent.response.Header), ErrorMessage: streamErrMessage, Usage: core.ReportedUsage(nil, nil)}); recordErr != nil {
+		usage := core.ReportedUsage(nil, nil)
+		var limit *core.LimitError
+		if errors.As(err, &limit) && limit.Usage != nil {
+			usage = *limit.Usage
+		}
+		if recordErr := request.Attempts.Ended(ctx, sent.id, core.AttemptResult{Status: "failed", HTTPStatus: sent.response.StatusCode, ProviderRequestID: requestID(sent.response.Header), ErrorMessage: streamErrMessage, Usage: usage}); recordErr != nil {
 			return core.Turn{}, recordErr
 		}
 		if !canRetry {

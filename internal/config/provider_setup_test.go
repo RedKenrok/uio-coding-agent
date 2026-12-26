@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 )
@@ -44,6 +45,25 @@ func TestChooseDefaultModelFromCredentials(t *testing.T) {
 	model, reason, fromCreds = ChooseDefaultModel(loaded, true)
 	if model != "gemini/gemini-4-carbon" || fromCreds || reason != "user config" {
 		t.Fatalf("explicit model must win: got (%q, %q, %v)", model, reason, fromCreds)
+	}
+}
+
+// TestResolveAPIKeyCommandLimit protects the time limit of api_key_command: it holds although the run has a later deadline, a stopped command is reported as timed out, and a program that the command leaves behind does not hold up the key.
+func TestResolveAPIKeyCommandLimit(t *testing.T) {
+	before := apiKeyCommandTimeout
+	apiKeyCommandTimeout = 300 * time.Millisecond
+	t.Cleanup(func() { apiKeyCommandTimeout = before })
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	started := time.Now()
+	if _, err := ResolveAPIKey(ctx, "local", Endpoint{KeyCommand: "sleep 20; echo key"}); err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatal(err)
+	}
+	if key, err := ResolveAPIKey(ctx, "local", Endpoint{KeyCommand: "sleep 20 & echo key"}); err != nil || key != "key" {
+		t.Fatal(key, err)
+	}
+	if elapsed := time.Since(started); elapsed > 10*time.Second {
+		t.Fatal("the command held up the run for", elapsed)
 	}
 }
 

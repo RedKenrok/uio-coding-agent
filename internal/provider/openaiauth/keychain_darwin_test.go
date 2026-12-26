@@ -61,7 +61,7 @@ func TestKeychainRefusesATooLongValue(t *testing.T) {
 	if err := keychain.Write(testAccount, append(longestValue(keychain), ' ')); !errors.Is(err, errKeychainUnavailable) {
 		t.Fatal(err)
 	}
-	if keychain.Exists(testAccount) {
+	if exists, err := keychain.Exists(testAccount); exists || err != nil {
 		t.Fatal("the outdated item is still in the Keychain")
 	}
 }

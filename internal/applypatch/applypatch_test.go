@@ -3,6 +3,7 @@ package applypatch
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -223,6 +224,144 @@ func TestUnifiedDiff(t *testing.T) {
 	space.expect("diff --git a/a.txt b/a.txt\nindex 1..2 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -9,9 +9,9 @@ heading\n one\n-two\n+2\n three\ndiff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,2 @@\n+n1\n+n2\n--- a/gone.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-bye\n", 0, "Updated a.txt: line 2\nAdded new.txt: 2 lines\nDeleted gone.txt", map[string]string{"a.txt": "one\n2\nthree\n", "new.txt": "n1\nn2\n", "gone.txt": "<missing>"})
 }
 
+// names lists the files in the workspace as the disk spells them.
+func (space workspace) names() string {
+	entries, err := os.ReadDir(space.directory)
+	if err != nil {
+		space.t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return strings.Join(names, " ")
+}
+
+// skipCaseSensitive skips a test about spellings of one name on a disk where they are two names.
+func (space workspace) skipCaseSensitive(name string) {
+	if _, err := os.Stat(filepath.Join(space.directory, strings.ToUpper(name))); err != nil {
+		space.t.Skip("the disk tells capitals apart")
+	}
+}
+
+// TestGitDiffWithoutText protects the parts of a git diff that have no --- and +++ lines: a rename without edits, an empty new or deleted file and a program. The diff comes from git itself, with names that git quotes.
+func TestGitDiffWithoutText(t *testing.T) {
+	space := newWorkspace(t, map[string]string{"old name.txt": "same\n", "edit.txt": "one\ntwo\n", "empty-gone.txt": "", "both.txt": "a\nb\nc\nd\ne\n", "picture.bin": "a\x00b", "naïve.txt": "x\n"})
+	git := func(arguments ...string) string {
+		t.Helper()
+		command := exec.Command("git", append([]string{"-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"}, arguments...)...)
+		command.Dir, command.Env = space.directory, append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+		output, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", arguments, err, output)
+		}
+		return string(output)
+	}
+	git("init", "-q")
+	git("add", "-A")
+	git("commit", "-qm", "start")
+	git("mv", "old name.txt", "new name.txt")
+	git("mv", "both.txt", "tab\tboth.txt")
+	git("mv", "picture.bin", "moved.bin")
+	git("rm", "-q", "empty-gone.txt")
+	for name, content := range map[string]string{"edit.txt": "one\n2\n", "tab\tboth.txt": "a\nb\nc\nd\nE\n", "empty new.txt": "", "run.sh": "#!/bin/sh\n", "naïve.txt": "y\n", "café.txt": "new\n"} {
+		if err := os.WriteFile(filepath.Join(space.directory, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(filepath.Join(space.directory, "run.sh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "-A")
+	patch, want := git("diff", "--cached", "-M"), git("write-tree")
+	git("reset", "-q", "--hard")
+	space.expect(patch, 0, "Moved old name.txt to new name.txt\n", map[string]string{"new name.txt": "same\n", "old name.txt": "<missing>", "moved.bin": "a\x00b", "empty new.txt": "", "café.txt": "new\n"})
+	git("add", "-A")
+	if got := git("write-tree"); got != want {
+		t.Fatalf("the patch gives another tree:\n%s", git("status", "--short"))
+	}
+}
+
+// TestGitDiffRefusals protects that a diff with a part that a text patch cannot make is refused as a whole, instead of applying the rest and reporting success.
+func TestGitDiffRefusals(t *testing.T) {
+	text := "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+1\n"
+	for part, message := range map[string]string{
+		"diff --git a/p.png b/p.png\nindex 1..2 100644\nBinary files a/p.png and b/p.png differ\n": "binary file",
+		"diff --git a/p.png b/p.png\nindex 1..2 100644\nGIT binary patch\nliteral 3\n":             "binary file",
+		"diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n":                         "chmod",
+		"diff --git a/link b/link\nnew file mode 120000\n--- /dev/null\n+++ b/link\n@@\n+a.txt\n":  "symbolic link",
+		"diff --git a/a.txt b/c.txt\nsimilarity index 100%\ncopy from a.txt\ncopy to c.txt\n":      "copy the file with cp",
+	} {
+		space := newWorkspace(t, map[string]string{"a.txt": "one\n"})
+		space.expect(text+part, 2, message, map[string]string{"a.txt": "one\n"})
+	}
+}
+
+// TestSpellingsOfOneName protects files on a disk that ignores capitals: edits under two spellings all arrive, a patch can change the spelling, and two hard links stay two files.
+func TestSpellingsOfOneName(t *testing.T) {
+	space := newWorkspace(t, map[string]string{"Readme.md": "a\nb\nc\nd\n"})
+	space.skipCaseSensitive("Readme.md")
+	space.expect("*** Begin Patch\n*** Update File: Readme.md\n-a\n+A\n*** Update File: README.md\n-d\n+D\n*** End Patch\n", 0, "", map[string]string{"Readme.md": "A\nb\nc\nD\n"})
+	space.expect("*** Begin Patch\n*** Update File: Readme.md\n*** Move to: README.md\n*** End Patch\n", 0, "Moved Readme.md to README.md\n", map[string]string{"README.md": "A\nb\nc\nD\n"})
+	if names := space.names(); names != "README.md" {
+		t.Fatal(names)
+	}
+	space.expect("*** Begin Patch\n*** Update File: README.md\n*** Move to: ReadMe.md\n-b\n+B\n*** End Patch\n", 0, "Moved README.md to ReadMe.md: line 2\n", map[string]string{"ReadMe.md": "A\nB\nc\nD\n"})
+	if names := space.names(); names != "ReadMe.md" {
+		t.Fatal(names)
+	}
+	space.expect("*** Begin Patch\n*** Delete File: ReadMe.md\n*** Add File: readme.md\n+new\n*** End Patch\n", 0, "Added readme.md", map[string]string{"readme.md": "new\n"})
+	if names := space.names(); names != "readme.md" {
+		t.Fatal(names)
+	}
+	// A failure later in the patch brings the old spelling back.
+	if err := os.Mkdir(filepath.Join(space.directory, "locked"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Plan(space.directory, "", "*** Begin Patch\n*** Update File: readme.md\n*** Move to: README.md\n-new\n+newer\n*** Add File: locked/b.txt\n+b\n*** End Patch\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(space.directory, "locked"), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(space.directory, "locked"), 0o755) })
+	if os.Geteuid() != 0 {
+		if err := result.Write(); err == nil || space.names() != "locked readme.md" || space.read("readme.md") != "new\n" {
+			t.Fatal(err, space.names(), space.read("readme.md"))
+		}
+	}
+	links := newWorkspace(t, map[string]string{"one.txt": "a\nb\n"})
+	if err := os.Link("one.txt", "two.txt"); err != nil {
+		t.Fatal(err)
+	}
+	links.expect("*** Begin Patch\n*** Update File: one.txt\n-a\n+A\n*** Update File: two.txt\n-b\n+B\n*** End Patch\n", 0, "", map[string]string{"one.txt": "A\nb\n", "two.txt": "a\nB\n"})
+}
+
+// TestMoveOfSymlink protects a symbolic link against a move that would take its target away.
+func TestMoveOfSymlink(t *testing.T) {
+	space := newWorkspace(t, map[string]string{"real.txt": "one\n"})
+	if err := os.Symlink("real.txt", "link.txt"); err != nil {
+		t.Fatal(err)
+	}
+	space.expect("*** Begin Patch\n*** Update File: link.txt\n*** Move to: moved.txt\n-one\n+1\n*** End Patch\n", 1, "cannot move link.txt: it is a symbolic link to real.txt", map[string]string{"real.txt": "one\n", "link.txt": "one\n", "moved.txt": "<missing>"})
+}
+
+// TestByteOrderMark protects a file that starts with an invisible byte order mark: a hunk fits its first line with and without the mark, and the mark stays unless the hunk removes it.
+func TestByteOrderMark(t *testing.T) {
+	source := byteOrderMark + "using System;\nclass A {}\n"
+	for patch, want := range map[string]string{
+		"*** Begin Patch\n*** Update File: a.cs\n-using System;\n+using Other;\n class A {}\n*** End Patch\n":                                                                                             byteOrderMark + "using Other;\nclass A {}\n",
+		"--- a/a.cs\n+++ b/a.cs\n@@ -1,2 +1,2 @@\n " + byteOrderMark + "using System;\n-class A {}\n+class B {}\n":                                                                                        byteOrderMark + "using System;\nclass B {}\n",
+		"--- a/a.cs\n+++ b/a.cs\n@@ -1,2 +1,2 @@\n-" + byteOrderMark + "using System;\n+using System;\n class A {}\n":                                                                                     "using System;\nclass A {}\n",
+		"a.cs\n<<<<<<< SEARCH\nusing System;\n=======\nusing Other;\n>>>>>>> REPLACE\n":                                                                                                                   byteOrderMark + "using Other;\nclass A {}\n",
+		"a.cs\n<<<<<<< SEARCH\n" + byteOrderMark + "using System;\n=======\nusing Other;\n>>>>>>> REPLACE\n":                                                                                              "using Other;\nclass A {}\n",
+		"*** Begin Patch\n*** Update File: a.cs\n*** Move to: b.cs\n-class A {}\n+class B {}\n*** Update File: b.cs\n-class B {}\n+class C {}\n*** Update File: b.cs\n*** Move to: a.cs\n*** End Patch\n": byteOrderMark + "using System;\nclass C {}\n",
+	} {
+		newWorkspace(t, map[string]string{"a.cs": source}).expect(patch, 0, "", map[string]string{"a.cs": want})
+	}
+}
+
 // TestFileChecks protects the refusals: a missing file, adding over an existing path, a binary file and a directory, each with exit 1 and nothing written.
 func TestFileChecks(t *testing.T) {
 	space := newWorkspace(t, map[string]string{"a.txt": "one\n", "binary.dat": "a\x00b\n"})
@@ -313,6 +452,10 @@ func TestBlankLineCounts(t *testing.T) {
 	space := newWorkspace(t, map[string]string{"shapes.py": shapes, "list.txt": "x\n\ny\nz\n", "gap.txt": "a\n\n\nb\n"})
 	space.expect("shapes.py\n<<<<<<< SEARCH\n    return 1\n\ndef perimeter():\n    return 2\n=======\n    return 1\n\ndef perimeter():\n    return 3\n>>>>>>> REPLACE\n", 0, "shapes.py block 1: matched ignoring the number of blank lines between lines", map[string]string{"shapes.py": strings.Replace(shapes, "return 2", "return 3", 1)})
 	space.expect("*** Begin Patch\n*** Update File: list.txt\n x\n-y\n+Y\n*** End Patch\n", 0, "list.txt hunk 1: matched ignoring the number of blank lines between lines", map[string]string{"list.txt": "x\n\nY\nz\n"})
+	// An added line keeps its side of the blank lines.
+	space.expect("*** Begin Patch\n*** Update File: gap.txt\n a\n+a2\n \n+b0\n b\n*** End Patch\n", 0, "ignoring the number of blank lines", map[string]string{"gap.txt": "a\na2\n\n\nb0\nb\n"})
+	space.expect("*** Begin Patch\n*** Update File: gap.txt\n-a2\n+a3\n b0\n*** End Patch\n", 0, "ignoring the number of blank lines", map[string]string{"gap.txt": "a\na3\n\n\nb0\nb\n"})
+	space.expect("*** Begin Patch\n*** Update File: gap.txt\n a\n-a3\n*** Update File: gap.txt\n-b0\n b\n*** End Patch\n", 0, "", map[string]string{"gap.txt": "a\n\n\nb\n"})
 	space.expect("*** Begin Patch\n*** Update File: gap.txt\n a\n-\n b\n*** End Patch\n", 1, "blank lines before \"b\": 1 in the patch, 2 in the file", map[string]string{"gap.txt": "a\n\n\nb\n"})
 }
 

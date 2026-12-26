@@ -290,7 +290,9 @@ func (stream *messageStream) finish() (core.Turn, error) {
 	}
 	switch stream.stop {
 	case "max_tokens":
-		return core.Turn{}, transport.OutputLimit()
+		usage := stream.usage
+		totalInput(&usage)
+		return core.Turn{}, transport.OutputLimit(usage)
 	case "model_context_window_exceeded":
 		// The request fit when it was sent, but input and output together reached the window. The run compacts and repeats the step, as after a context rejection.
 		return core.Turn{}, &core.LimitError{Kind: core.LimitContext, Message: "provider context limit reached"}

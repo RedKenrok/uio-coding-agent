@@ -70,15 +70,12 @@ func (backend *memoryKeychain) Delete(account string) error {
 	return nil
 }
 
-// Exists reports whether account is stored in memory.
-func (backend *memoryKeychain) Exists(account string) bool {
+// Exists reports whether account is stored in memory, also while the Keychain is unavailable, as macOS does for a locked one.
+func (backend *memoryKeychain) Exists(account string) (bool, error) {
 	backend.mutex.Lock()
 	defer backend.mutex.Unlock()
-	if backend.unavailable {
-		return false
-	}
 	_, ok := backend.items[account]
-	return ok
+	return ok, nil
 }
 
 // TestKeychainMigrationRefreshLogoutAndFallback verifies Plan 1 Item 5: credentials migrate from credentials.json into the Keychain on refresh (removing the file), logout leaves no file or Keychain entry, and an unavailable Keychain falls back to credentials.json.
@@ -120,7 +117,7 @@ func TestKeychainMigrationRefreshLogoutAndFallback(t *testing.T) {
 	if _, err := os.Stat(credFile); !os.IsNotExist(err) {
 		t.Fatalf("expected credentials.json to be removed after migrating to Keychain, stat err=%v", err)
 	}
-	if !keychain.Exists(keychainAccount(dir)) {
+	if exists, _ := keychain.Exists(keychainAccount(dir)); !exists {
 		t.Fatal("expected credentials to be stored in Keychain")
 	}
 
@@ -128,7 +125,7 @@ func TestKeychainMigrationRefreshLogoutAndFallback(t *testing.T) {
 	if err := manager.Logout(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if keychain.Exists(keychainAccount(dir)) {
+	if exists, _ := keychain.Exists(keychainAccount(dir)); exists {
 		t.Fatal("expected Keychain entry removed on logout")
 	}
 
