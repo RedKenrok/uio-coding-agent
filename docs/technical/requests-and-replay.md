@@ -92,7 +92,7 @@ Non-exhaustive list of available Bash commands: awk, bash, cat, find, grep, head
 Call cat on images and PDFs to see them.
 Edit several lines with git apply --recount <<'EOF', then [...]
 Commands run in a sandbox. They can write only to the project, $TMPDIR and a private $HOME. Network access disallowed.
-Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up.
+Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. Up to 4 subagents can be active at a time.
 ```
 
 - The first line is the same for every conversation (`prompt.SharedGuidance`). Its last sentence ranks later notices above the frozen system prompt.
@@ -109,7 +109,7 @@ A conversation keeps the system prompt and first message it was stored with, als
 - It never starts another `bash`, because `PATH` can lead to a file that a sandboxed command wrote, and starting it here would run it outside the sandbox. It searches the file for the version text that every build of Bash holds, except that of Apple. A file without this text, such as a wrapper script, leaves the version out.
 - The turn settings keep the resolved path and the version. A later run with tools looks up the path again, and reads the version only when the path differs. The next message then says `Bash is now version 3.2.` A conversation that was never told a version gets no such notice.
 
-**Delegation.** uio gives only the context that must come from uio. The user says how many subagents to use, and which model and effort, in the prompt or in `AGENTS.md`. `uio help prompt` explains the options. uio refuses a subagent over the limit, and one that a subagent starts, with a reason. For a limit of 1, the line shows one command. If an internal policy disables all delegation, no example command is supplied. The CLI configuration requires a positive concurrency limit. A later change of the limit is announced only when it changes the line.
+**Delegation.** uio gives only the context that must come from uio. The user says how many subagents to use, and which model and effort, in the prompt or in `AGENTS.md`. `uio help prompt` explains the options. The line ends with the limit (`subagents.max_count`), so the model can plan around it. uio refuses a subagent over the limit, and one that a subagent starts, with a reason. For a limit of 1, the line shows one command. If an internal policy disables all delegation, no example command is supplied. The CLI configuration requires a positive concurrency limit. When the limit changes later, the next message names the new one. It repeats the whole line only when the example changes too, for a limit of 0 or 1.
 
 The first-message skill list uses `If relevant read the file` once, above Markdown links. The links have descriptions and paths relative to the pinned directory, including parent-relative paths. A first message without tools omits the skill catalogue. When a later prompt enables tools for the first time, uio discovers skills and commands and appends them to the `Tool access has been granted.` notice in that user message so the cached prefix stays unchanged.
 
