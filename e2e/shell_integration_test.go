@@ -1,5 +1,3 @@
-//go:build uio_test
-
 package e2e
 
 import (
@@ -9,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -106,6 +105,8 @@ test "$cleared" != "pure-shell-label"
 test "${#cleared}" -ge 6
 `, "fixture", binary)
 		shellCheck.Dir = fixture.workingDirectory
+		// A script belongs to the shell that started it. A terminal starts its shell in a session of its own, and this shell must count as such a shell.
+		shellCheck.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		var cleanEnv []string
 		for _, variable := range os.Environ() {
 			if !strings.HasPrefix(variable, "UIO_") && !strings.HasPrefix(variable, "XDG_CONFIG_HOME=") {

@@ -1,5 +1,3 @@
-//go:build uio_test
-
 package e2e
 
 import (
