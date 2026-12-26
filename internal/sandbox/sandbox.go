@@ -77,6 +77,8 @@ type Policy struct {
 	// Home and Temporary are the private HOME and TMPDIR of the commands. Temporary belongs to one run, and the run removes it when it ends.
 	Home      string
 	Temporary string
+	// TemporaryLink is the short path to Temporary that commands get as TMPDIR, or empty when they get the path itself.
+	TemporaryLink string
 	// SystemTemporary names the project's own folder in the temporary folder that macOS keeps for each user. Some programs use that place whatever TMPDIR says, such as Java and Apple's developer tools: make, clang, git and others in /usr/bin look up in a cache there which program to start. In the shared cache, a command could change what the user's own make starts, so commands get a folder with a cache of their own.
 	SystemTemporary string
 	// Env is the environment of a command, apart from the Git identity that Environment adds and the variables the Bash tool adds for each call.
@@ -256,7 +258,12 @@ var passedVariables = []string{"LANG", "LC_ALL", "LC_CTYPE", "USER", "LOGNAME", 
 // defaultToolchainVariables are non-secret toolchain variables passed into sandboxed commands when set in uio's environment.
 var defaultToolchainVariables = []string{
 	"VIRTUAL_ENV", "CONDA_PREFIX", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE",
-	"CC", "CXX", "PKG_CONFIG_PATH", "JAVA_HOME", "CARGO_HOME", "RUSTUP_HOME", "NIX_SSL_CERT_FILE", "NIX_PROFILES",
+	"CC", "CXX", "PKG_CONFIG_PATH", "JAVA_HOME", "CARGO_HOME", "RUSTUP_HOME", "VOLTA_HOME", "ASDF_DATA_DIR", "MISE_DATA_DIR", "NIX_SSL_CERT_FILE", "NIX_PROFILES",
+}
+
+// toolchainHomes are the variables of the version managers whose small starter programs look for the real toolchain below HOME, with their default folders there. Commands get a private HOME, so without the variable a starter finds no toolchain.
+var toolchainHomes = []struct{ variable, folder string }{
+	{"RUSTUP_HOME", ".rustup"}, {"VOLTA_HOME", ".volta"}, {"ASDF_DATA_DIR", ".asdf"}, {"MISE_DATA_DIR", ".local/share/mise"},
 }
 
 // builtinProviderKeys are the built-in provider credential variable names that sandbox.pass_env must never forward.
@@ -327,6 +334,7 @@ func Build(options Options) (Policy, error) {
 	}
 	policy.Private = privateFolders(options)
 	policy.PrivateReadable, policy.PrivateWritable = privateParts(policy, options)
+	policy.TemporaryLink = shortTemporary(home, policy.Temporary)
 	policy.Env = environment(policy, options, home)
 	policy.ProtectedPatterns = options.ProtectedPatterns
 	roots, hidden, editable := policy.HiddenRoots, policy.Hidden, Hidden{Patterns: options.EditablePatterns}
@@ -401,7 +409,7 @@ func ProjectFolder(dataDirectory, root string) string {
 	return filepath.Join(dataDirectory, "sandbox", hex.EncodeToString(digest[:8]))
 }
 
-// Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary folder of a run older than the longest a run may last, which a run that crashed left behind, and the copies of changed protected paths that a run kept for the user, after the same time. A link to a private home that an earlier cleanup removed is listed too.
+// Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary folder of a run older than the longest a run may last, which a run that crashed left behind, and the copies of changed protected paths that a run kept for the user, after the same time. A link to a private home or a temporary folder that is gone is listed too.
 func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.Duration, now time.Time) []string {
 	used := map[string]bool{}
 	for _, directory := range workDirectories {
@@ -418,7 +426,7 @@ func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.D
 	}
 	base := filepath.Join(dataDirectory, "sandbox")
 	projects, _ := os.ReadDir(base)
-	leftovers := unusedHomeLinks(dataDirectory)
+	leftovers := unusedLinks(dataDirectory)
 	for _, project := range projects {
 		folder := filepath.Join(base, project.Name())
 		if !used[folder] {
@@ -547,8 +555,12 @@ func resolveMissing(path string) string {
 // environment is the environment of the commands: the private HOME and TMPDIR, a filtered PATH with only sandbox-readable folders, default non-secret toolchain variables, variables matching sandbox.pass_env (excluding provider keys and unmatched credential-like names), and cache/proxy locations. The Git identity comes from gitVariables.
 func environment(policy Policy, options Options, home string) []string {
 	// macOS adds the last variable to the path of the temporary folder that it gives a program. A uio that a command starts runs outside the sandbox and must not get it, or it would read the cache that commands can change.
-	variables := []string{"HOME=" + policy.Home, "TMPDIR=" + policy.Temporary, "DIRHELPER_USER_DIR_SUFFIX=" + policy.SystemTemporary}
-	seen := map[string]bool{"HOME": true, "TMPDIR": true, "DIRHELPER_USER_DIR_SUFFIX": true, "PATH": true, "GOFLAGS": true}
+	temporary := policy.Temporary
+	if policy.TemporaryLink != "" {
+		temporary = policy.TemporaryLink
+	}
+	variables := []string{"HOME=" + policy.Home, "TMPDIR=" + temporary, "DIRHELPER_USER_DIR_SUFFIX=" + policy.SystemTemporary}
+	seen := map[string]bool{"HOME": true, "TMPDIR": true, "DIRHELPER_USER_DIR_SUFFIX": true, "PATH": true}
 	if pathValue, ok := os.LookupEnv("PATH"); ok {
 		if filtered := filterReadablePath(pathValue, policy); filtered != "" {
 			variables = append(variables, "PATH="+filtered)
@@ -586,6 +598,12 @@ func environment(policy Policy, options Options, home string) []string {
 			addVar(name, value)
 		}
 	}
+	for _, toolchain := range toolchainHomes {
+		folder := filepath.Join(home, toolchain.folder)
+		if info, err := os.Stat(folder); home != "" && err == nil && info.IsDir() {
+			addVar(toolchain.variable, folder)
+		}
+	}
 	if len(options.PassEnv) > 0 {
 		for _, entry := range os.Environ() {
 			name, value, ok := strings.Cut(entry, "=")
@@ -602,8 +620,8 @@ func environment(policy Policy, options Options, home string) []string {
 		}
 	}
 	// Go makes its module cache read-only, which would stop uio from removing a private home that nothing uses any more.
-	variables = append(variables, "GOFLAGS=-modcacherw")
-	variables = append(variables, goModuleProxy(home, policy.Network != NetworkOff)...)
+	variables = joinVariable(variables, "GOFLAGS", "-modcacherw", " ")
+	variables = goModuleProxy(variables, home, policy.Network != NetworkOff)
 	if policy.Network == NetworkProxy {
 		// Programs disagree on the case they read: curl reads only the lower-case http_proxy, others only the upper case, so both are set.
 		address := "http://127.0.0.1:" + strconv.Itoa(policy.ProxyPort)
@@ -612,10 +630,48 @@ func environment(policy Policy, options Options, home string) []string {
 		}
 		socks := "socks5h://127.0.0.1:" + strconv.Itoa(policy.ProxyPort)
 		variables = append(variables, "ALL_PROXY="+socks, "all_proxy="+socks)
+		// A program also asks the proxy for local addresses, and the proxy refuses those. The sandbox itself decides which local ports are open.
+		direct := "localhost,127.0.0.1,::1"
+		for _, name := range []string{"NO_PROXY", "no_proxy"} {
+			if value := variableValue(variables, name); value != "" {
+				direct = value + "," + direct
+				break
+			}
+		}
+		variables = setVariable(setVariable(variables, "NO_PROXY", direct), "no_proxy", direct)
 		// The clients built into Node, such as fetch, ignore the proxy variables without this one.
 		addVar("NODE_USE_ENV_PROXY", "1")
 	}
 	return javaBuildVariables(variables, policy, home)
+}
+
+// variableValue returns the value of a variable in the list, or empty when the list does not hold it.
+func variableValue(variables []string, name string) string {
+	for _, variable := range variables {
+		if value, found := strings.CutPrefix(variable, name+"="); found {
+			return value
+		}
+	}
+	return ""
+}
+
+// setVariable puts a variable in the list, in the place of an earlier value when there is one. Programs disagree on which of two equal names counts.
+func setVariable(variables []string, name, value string) []string {
+	for index, variable := range variables {
+		if strings.HasPrefix(variable, name+"=") {
+			variables[index] = name + "=" + value
+			return variables
+		}
+	}
+	return append(variables, name+"="+value)
+}
+
+// joinVariable puts a variable in the list, after the value that sandbox.pass_env forwarded when there is one.
+func joinVariable(variables []string, name, value, separator string) []string {
+	if forwarded := variableValue(variables, name); forwarded != "" {
+		value = forwarded + separator + value
+	}
+	return setVariable(variables, name, value)
 }
 
 // javaBuildVariables points Maven and Gradle at the private home. Java takes the home folder from the user's account instead of HOME, so both tools would otherwise use the real ~/.m2 and ~/.gradle. Maven refuses to start when it finds a settings.xml there that it may not read, and Gradle must write to its folder. The user's downloaded packages stay available as a second, read-only repository. Java also ignores the usual proxy variables, so Maven gets the address of the network proxy here. A value that sandbox.pass_env forwards comes last and wins.
@@ -649,8 +705,11 @@ func javaBuildVariables(variables []string, policy Policy, home string) []string
 	return append(variables, "MAVEN_OPTS="+options)
 }
 
-// homeLinks is the folder of the links that pathWithoutSpace makes, below the user's home folder. Commands cannot write there.
-const homeLinks = "Library/Caches/uio/homes"
+// homeLinks and temporaryLinks are the folders of the links that pathWithoutSpace and shortTemporary make, below the user's home folder. Commands cannot write there.
+const (
+	homeLinks      = "Library/Caches/uio/homes"
+	temporaryLinks = "Library/Caches/uio/t"
+)
 
 // pathWithoutSpace returns another path to a private home whose own path has a space, as below ~/Library/Application Support, for tools that split their options at spaces: a link in the user's cache folder. It returns the path itself when that has no space, or when the link cannot be made.
 func pathWithoutSpace(home, privateHome string) string {
@@ -659,23 +718,49 @@ func pathWithoutSpace(home, privateHome string) string {
 	}
 	digest := sha256.Sum256([]byte(privateHome))
 	link := filepath.Join(home, homeLinks, hex.EncodeToString(digest[:8]))
-	if target, err := os.Readlink(link); err == nil && target == privateHome {
-		return link
-	}
-	if os.MkdirAll(filepath.Dir(link), 0o700) != nil {
+	if !linkTo(link, privateHome) {
 		return privateHome
-	}
-	if err := os.Symlink(privateHome, link); err != nil {
-		// Another run in the project can have made the same link in the meantime.
-		if target, err := os.Readlink(link); err != nil || target != privateHome {
-			return privateHome
-		}
 	}
 	return link
 }
 
-// unusedHomeLinks lists the links of pathWithoutSpace to private homes in this data folder that no longer exist.
-func unusedHomeLinks(dataDirectory string) []string {
+// shortTemporary returns a short link to a temporary folder, or empty when the link would not be shorter or cannot be made. macOS allows 103 bytes for the path of a Unix socket, and the path of the folder itself takes nearly all of them with the default data folder. The sandbox checks the real path, so the link opens nothing.
+func shortTemporary(home, temporary string) string {
+	digest := sha256.Sum256([]byte(temporary))
+	link := filepath.Join(home, temporaryLinks, hex.EncodeToString(digest[:4]))
+	if home == "" || len(link) >= len(temporary) || !linkTo(link, temporary) {
+		return ""
+	}
+	return link
+}
+
+// linkTo makes a symbolic link with this target, and reports whether the link is there.
+func linkTo(link, target string) bool {
+	if current, err := os.Readlink(link); err == nil {
+		return current == target
+	}
+	if os.MkdirAll(filepath.Dir(link), 0o700) != nil {
+		return false
+	}
+	if os.Symlink(target, link) == nil {
+		return true
+	}
+	// Another run in the project can have made the same link in the meantime.
+	current, err := os.Readlink(link)
+	return err == nil && current == target
+}
+
+// RemoveTemporary removes the temporary folder of the run and the link to it.
+func (policy Policy) RemoveTemporary() error {
+	if policy.TemporaryLink != "" {
+		_ = os.Remove(policy.TemporaryLink)
+	}
+	// Tools can leave read-only folders behind, which a plain removal cannot empty.
+	return Remove(policy.Temporary)
+}
+
+// unusedLinks lists the links of pathWithoutSpace and shortTemporary to folders in this data folder that no longer exist.
+func unusedLinks(dataDirectory string) []string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil
@@ -683,17 +768,18 @@ func unusedHomeLinks(dataDirectory string) []string {
 	if resolved, err := filepath.EvalSymlinks(dataDirectory); err == nil {
 		dataDirectory = resolved
 	}
-	folder := filepath.Join(home, homeLinks)
-	entries, _ := os.ReadDir(folder)
 	var unused []string
-	for _, entry := range entries {
-		link := filepath.Join(folder, entry.Name())
-		target, err := os.Readlink(link)
-		if err != nil || !pathWithin(target, dataDirectory) {
-			continue
-		}
-		if _, err = os.Stat(target); errors.Is(err, os.ErrNotExist) {
-			unused = append(unused, link)
+	for _, folder := range []string{filepath.Join(home, homeLinks), filepath.Join(home, temporaryLinks)} {
+		entries, _ := os.ReadDir(folder)
+		for _, entry := range entries {
+			link := filepath.Join(folder, entry.Name())
+			target, err := os.Readlink(link)
+			if err != nil || !pathWithin(target, dataDirectory) {
+				continue
+			}
+			if _, err = os.Stat(target); errors.Is(err, os.ErrNotExist) {
+				unused = append(unused, link)
+			}
 		}
 	}
 	return unused
@@ -926,16 +1012,20 @@ func goModuleDownloads(home string) string {
 	return download
 }
 
-// goModuleProxy lets Go builds use the modules the user already downloaded. The private home starts with an empty module cache, and the network is usually off, so without this every Go project would fail to build. Build makes the real download folder readable but not writable, so it is offered as a read-only proxy that Go copies from, before the usual network proxy. Without network the checksum database is out of reach too, so it is turned off.
-func goModuleProxy(home string, network bool) []string {
+// goModuleProxy lets Go builds use the modules the user already downloaded. The private home starts with an empty module cache, and the network is usually off, so without this every Go project would fail to build. Build makes the real download folder readable but not writable, so it is offered as a read-only proxy that Go copies from, before the proxy that sandbox.pass_env forwards or else the usual network proxy. Without network the checksum database is out of reach too, so it is turned off.
+func goModuleProxy(variables []string, home string, network bool) []string {
 	download := goModuleDownloads(home)
 	if download == "" {
-		return nil
+		return variables
 	}
-	variables := []string{"GOPROXY=file://" + filepath.ToSlash(download) + ",https://proxy.golang.org,direct"}
+	proxies := variableValue(variables, "GOPROXY")
+	if proxies == "" {
+		proxies = "https://proxy.golang.org,direct"
+	}
+	variables = setVariable(variables, "GOPROXY", "file://"+filepath.ToSlash(download)+","+proxies)
 	if !network {
 		// Go checks every new module against the checksum database, which needs the network. Without it, modules can only come from the user's own cache, which Go checked when it downloaded them, so the check is skipped rather than failing every build.
-		variables = append(variables, "GOSUMDB=off")
+		variables = setVariable(variables, "GOSUMDB", "off")
 	}
 	return variables
 }

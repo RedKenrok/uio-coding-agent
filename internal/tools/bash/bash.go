@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -626,11 +627,14 @@ func (tool Tool) binaryOutput(capture *Capture) (text, summary string, pictures 
 	return strings.TrimSuffix(rebuilt.Text(), "\n"), "", pictures
 }
 
-// fileDenials and networkDenials are the error messages that usually mean the sandbox refused a file or a connection. Programs word them themselves, so the list holds the common C library and resolver messages rather than every possible wording.
+// fileDenials and networkDenials are the error messages that usually mean the sandbox refused a file or a connection. Programs word them themselves, so the list holds the common C library and resolver messages rather than every possible wording. The phrases are in lower case, because containsAny ignores case.
 var (
-	fileDenials    = []string{"Operation not permitted", "Permission denied", "Read-only file system"}
-	networkDenials = []string{"Could not resolve host", "Temporary failure in name resolution", "nodename nor servname provided", "Network is unreachable"}
+	fileDenials    = []string{"operation not permitted", "permission denied", "read-only file system"}
+	networkDenials = []string{"could not resolve host", "temporary failure in name resolution", "nodename nor servname provided", "network is unreachable", "no such host", "enotfound"}
 )
+
+// listenWord finds the system calls that open a server, as a word of a message and not as a part of a path.
+var listenWord = regexp.MustCompile(`(?i)(^|[\s:(.])(bind|listen)($|[\s:(])`)
 
 // denialNote is the line added to a result whose output looks like a sandbox refusal. Without it, a model tends to try one path after another to get around the refusal; the note tells it to stop and names the setting the user can change instead.
 func (shell *Sandbox) denialNote(output string, refusedFrom int) string {
@@ -648,6 +652,9 @@ func (shell *Sandbox) denialNote(output string, refusedFrom int) string {
 	if shell.Policy.Network == sandbox.NetworkOff && containsAny(output, networkDenials) {
 		return "uio: the shell sandbox has no network for commands. Do not look for a way around it; if the task needs the network, tell the user, who can allow it with --network or sandbox.network."
 	}
+	if note := shell.listenNote(output); note != "" {
+		return note
+	}
 	if containsAny(output, fileDenials) && shell.namesHidden(output) {
 		return "uio: the shell sandbox hides secret files from commands (" + strings.Join(shell.Policy.Hidden.All(), ", ") + "). Do not look for a way around it, such as a copy of the file; if the task needs a value from it, ask the user, who can change sandbox.hidden_files."
 	}
@@ -662,9 +669,33 @@ func (shell *Sandbox) denialNote(output string, refusedFrom int) string {
 			}
 			return note + "."
 		}
-		return "uio: the shell sandbox may have refused this. Do not look for a way around it; if the task needs this access, tell the user, who can allow more paths with sandbox.read_paths or sandbox.write_paths."
+		return "uio: the shell sandbox may have refused this. Do not look for a way around it; if the task needs this access, tell the user, who can allow more paths with sandbox.read_paths or sandbox.write_paths." + shell.localServerHint()
 	}
 	return ""
+}
+
+// listenNote explains a refusal to open a server, or returns empty when the output holds none. The settings for paths cannot help there, so it comes before the notes about files.
+func (shell *Sandbox) listenNote(output string) string {
+	for line := range strings.Lines(output) {
+		if !containsAny(line, []string{"operation not permitted"}) || !listenWord.MatchString(line) {
+			continue
+		}
+		if containsAny(line, []string{"unix", ".sock"}) {
+			return "uio: the shell sandbox lets commands use Unix sockets only inside $TMPDIR. Put the socket there."
+		}
+		if shell.Policy.Network != sandbox.NetworkOn {
+			return "uio: the shell sandbox does not let commands listen on a local port. Do not look for a way around it; if the task needs a local server, tell the user, who can allow it with sandbox.network = \"on\"."
+		}
+	}
+	return ""
+}
+
+// localServerHint is the part of the general note about local servers, for a program that does not say which system call failed. It is empty when the network is on, because commands can listen then.
+func (shell *Sandbox) localServerHint() string {
+	if shell.Policy.Network == sandbox.NetworkOn {
+		return ""
+	}
+	return " A command that listens on a local port needs sandbox.network = \"on\"."
 }
 
 // namesHidden reports whether the output names a hidden file, which tells a refusal of a secret file from one of a path outside the sandbox.
@@ -727,8 +758,9 @@ func (shell *Sandbox) namedPaths(output string) []string {
 	return words
 }
 
-// containsAny reports whether text contains one of the phrases.
+// containsAny reports whether text contains one of the phrases, which are in lower case. Case does not count: C programs print "Operation not permitted", Go and Node print "operation not permitted".
 func containsAny(text string, phrases []string) bool {
+	text = strings.ToLower(text)
 	for _, phrase := range phrases {
 		if strings.Contains(text, phrase) {
 			return true

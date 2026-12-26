@@ -203,7 +203,23 @@ func TestDenialNote(t *testing.T) {
 	if note := shell.denialNote("error: could not lock config file .git/config: Operation not permitted", 0); strings.Contains(note, "sandbox.editable_paths") || !strings.Contains(note, "show the change to the user") {
 		t.Fatal(note)
 	}
-	if note := shell.denialNote("curl: (6) Could not resolve host: example.com", 0); !strings.Contains(note, "--network") {
+	for _, output := range []string{"curl: (6) Could not resolve host: example.com", "dial tcp: lookup example.com: no such host", "Error: getaddrinfo ENOTFOUND example.com"} {
+		if note := shell.denialNote(output, 0); !strings.Contains(note, "--network") {
+			t.Fatal(output, note)
+		}
+	}
+	// Go, Node and Ruby word a refused server in their own way, and only the network setting helps.
+	for _, output := range []string{"listen tcp 127.0.0.1:0: bind: operation not permitted", "Error: listen EPERM: operation not permitted 127.0.0.1", "Operation not permitted - bind(2) for \"127.0.0.1\" port 0 (Errno::EPERM)"} {
+		if note := shell.denialNote(output, 0); !strings.Contains(note, "sandbox.network = \"on\"") || strings.Contains(note, "sandbox.write_paths") {
+			t.Fatal(output, note)
+		}
+	}
+	if note := shell.denialNote("listen unix /tmp/a.sock: bind: operation not permitted", 0); !strings.Contains(note, "$TMPDIR") {
 		t.Fatal(note)
+	}
+	for _, output := range []string{"open src/listen.go: operation not permitted", "PermissionError: [Errno 1] Operation not permitted"} {
+		if note := shell.denialNote(output, 0); !strings.Contains(note, "sandbox.write_paths") || !strings.Contains(note, "sandbox.network") {
+			t.Fatal(output, note)
+		}
 	}
 }

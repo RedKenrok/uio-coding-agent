@@ -39,7 +39,7 @@ type Sandbox struct {
 func SandboxSummary(sandbox Sandbox) string {
 	text := "Commands run in a sandbox. " +
 		"They can read and write the project, $HOME and $TMPDIR (private folders, not the user's), and read system and toolchain folders. " +
-		"They cannot read the rest of the user's home folder, change Git hooks, Git config, shell startup files, files that start programs in editors and coding agents (such as .vscode/tasks.json, .husky and .claude/settings.json) or .agents/uio.toml, or use Unix sockets."
+		"They cannot read the rest of the user's home folder, change Git hooks, Git config, shell startup files, files that start programs in editors and coding agents (such as .vscode/tasks.json, .husky and .claude/settings.json) or .agents/uio.toml, or use Unix sockets outside $TMPDIR."
 	if len(sandbox.Editable) > 0 {
 		text += " The user lets them change these after all: " + strings.Join(sandbox.Editable, ", ") + "."
 	}

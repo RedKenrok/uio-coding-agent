@@ -224,8 +224,7 @@ func shellSandbox(dependencies Dependencies, catalog models.Catalog, run core.Ru
 		if proxy != nil {
 			_ = proxy.Close()
 		}
-		// Tools can leave read-only folders behind, which a plain removal cannot empty.
-		_ = sandbox.Remove(policy.Temporary)
+		_ = policy.RemoveTemporary()
 	}
 }
 

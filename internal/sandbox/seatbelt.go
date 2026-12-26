@@ -59,8 +59,9 @@ func Profile(policy Policy) (string, []string) {
 	}
 	builder.WriteString(baseProfile)
 	// The folder is at a different place for each user, and the system creates it when a command first asks for it, so a pattern names it.
+	systemTemporary := "^/private/var/folders/[^/]+/[^/]+/T/" + regexp.QuoteMeta(policy.SystemTemporary) + "(/.*)?$"
 	if policy.SystemTemporary != "" {
-		rule("allow", "file-read* file-write*", "SYSTEM_TEMPORARY", "regex", []string{"^/private/var/folders/[^/]+/[^/]+/T/" + regexp.QuoteMeta(policy.SystemTemporary) + "(/.*)?$"})
+		rule("allow", "file-read* file-write*", "SYSTEM_TEMPORARY", "regex", []string{systemTemporary})
 	}
 	rule("allow", "file-read*", "READ", "subpath", policy.ReadRoots)
 	rule("allow", "file-read* file-write*", "WRITE", "subpath", policy.WriteRoots)
@@ -90,12 +91,16 @@ func Profile(policy Policy) (string, []string) {
 	rule("deny", "file-write*", "PINNED", "literal", protections.Pinned)
 	rule("deny", "file-write*", "MISSING", "literal", protections.Missing)
 	rule("deny", "file-write*", "NESTED", "regex", nestedRegexes(policy.HiddenRoots, protections))
-	// Allow Unix domain sockets exclusively inside the run's private temporary folder so test suites and headless browsers work while host sockets (/var/run/docker.sock, $SSH_AUTH_SOCK) stay blocked.
+	// Allow Unix domain sockets exclusively inside the private temporary folders so test suites and headless browsers work while host sockets (/var/run/docker.sock, $SSH_AUTH_SOCK) stay blocked.
 	if policy.Temporary != "" {
 		parameters = append(parameters, "TMP_UNIX="+policy.Temporary)
 		builder.WriteString("(allow network-bind (subpath (param \"TMP_UNIX\")))\n")
 		builder.WriteString("(allow network-inbound (subpath (param \"TMP_UNIX\")))\n")
 		builder.WriteString("(allow network-outbound (subpath (param \"TMP_UNIX\")))\n")
+	}
+	if policy.SystemTemporary != "" {
+		// Some programs ignore TMPDIR, such as the Python of Apple.
+		rule("allow", "network-bind network-inbound network-outbound", "SYSTEM_TEMPORARY_UNIX", "regex", []string{systemTemporary})
 	}
 	if policy.Network != NetworkOff {
 		builder.WriteString(trustProfile)
