@@ -438,7 +438,7 @@ func (compactor *Compactor) start(rendered string, checkpoint json.RawMessage) (
 	}
 }
 
-// openingContext splits the conversation's first message into the shared project context and the notes for this conversation that follow it before the request label, such as the delegation guidance a primary agent receives.
+// openingContext splits the conversation's first message into the shared project context and the notes for this conversation that follow it before the request label. Conversations from before the system prompt held all rules of uio have such notes, for example on delegation.
 func openingContext(first store.Message) (shared, opening string) {
 	text := first.Text
 	if first.SharedContext > 0 && first.SharedContext <= len(text) {

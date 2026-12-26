@@ -35,24 +35,24 @@ func TestContextSettingNotices(t *testing.T) {
 	previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: false, Settings: changed}}
 	message := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: changed}}
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: 1}}
-	text = contextNotice(&previous, message, admission, true, nil)
+	text = contextNotice(Admission{Previous: &previous, Message: message, Settings: admission, Tools: true})
 	if !strings.Contains(text, "giving all needed context: uio --name anne '...'.") || strings.Contains(text, "& wait") || strings.Contains(text, "Current settings") || strings.Contains(text, "tool timeout") || strings.Contains(text, "User directory changed") {
 		t.Fatal("newly available delegation is not concise", text)
 	}
 	previous.Context.Tools = true
 	previous.Context.Settings.MaxSubagents = 4
-	text = contextNotice(&previous, message, admission, true, nil)
+	text = contextNotice(Admission{Previous: &previous, Message: message, Settings: admission, Tools: true})
 	if !strings.Contains(text, "giving all needed context: uio --name anne '...'.") || strings.Contains(text, "& wait") {
 		t.Fatal("changed delegation limit missing", text)
 	}
 }
 
-// TestDelegationInstructions protects the delegation guidance for each limit: disabled for zero, an example without a parallel command for one, and the parallel example for more. No text names the limit or a model.
+// TestDelegationInstructions protects the delegation guidance for each limit: disabled for zero, an example without a parallel command for one, and the parallel example for more. The text names the limit and no model.
 func TestDelegationInstructions(t *testing.T) {
 	for maximumSubagents, want := range map[int]string{
 		0: "Delegation is disabled this run; you cannot start subagents.",
-		1: "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up.",
-		4: "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up.",
+		1: "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up. Only 1 subagent can be active at a time.",
+		4: "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. Up to 4 subagents can be active at a time.",
 	} {
 		if text := Delegation(core.SubagentSettings{MaxSubagents: maximumSubagents, SubagentModel: "fake/echo"}); text != want {
 			t.Fatalf("%d: %s", maximumSubagents, text)
@@ -60,29 +60,25 @@ func TestDelegationInstructions(t *testing.T) {
 	}
 }
 
-// TestSystemPromptLengths protects the fixed system prompt: it holds the shared guidance, Bash process rules and apply_patch edit guidance without duplicating them in the first user message.
-func TestSystemPromptLengths(t *testing.T) {
-	for _, required := range []string{SharedGuidance, BashProcessGuidance, ShellEditGuidance} {
-		if !strings.Contains(System, required) {
-			t.Fatalf("system prompt missing %q:\n%s", required, System)
+// TestSubagentSettingsNotices protects what a message says about changed subagent settings: another default model or effort says nothing, another limit is named alone, and the whole guidance returns only when its example changes.
+func TestSubagentSettingsNotices(t *testing.T) {
+	before := store.ContextSettings{SubagentModel: "fake/echo", MaxSubagents: 4}
+	previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: before}}
+	for maximum, want := range map[int]string{
+		4: "",
+		3: "Context changes\nUp to 3 subagents can be active at a time.\n---\n",
+		1: "Context changes\n" + Delegation(core.SubagentSettings{MaxSubagents: 1}) + "\n---\n",
+	} {
+		after := before
+		after.SubagentEffort, after.MaxSubagents = "high", maximum
+		admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: maximum, SubagentModel: "fake/echo", SubagentEffort: "high"}}
+		if text := contextNotice(Admission{Previous: &previous, Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: after}}, Settings: admission, Tools: true}); text != want {
+			t.Fatalf("limit %d: %q, want %q", maximum, text, want)
 		}
 	}
-	t.Logf("system prompt: %d bytes; project context stays in initial user message", len(System))
 }
 
-// TestSubagentDefaultsAreNotAnnounced protects the first message and the notices from the settings of subagents that the guidance leaves out: another default model or effort, and another limit that allows the same commands, say nothing.
-func TestSubagentDefaultsAreNotAnnounced(t *testing.T) {
-	before := store.ContextSettings{SubagentModel: "fake/echo", MaxSubagents: 4}
-	after := before
-	after.SubagentEffort, after.MaxSubagents = "high", 3
-	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: 3, SubagentModel: "fake/echo", SubagentEffort: "high"}}
-	previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: before}}
-	if text := contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: after}}, admission, true, nil); text != "" {
-		t.Fatal(text)
-	}
-}
-
-// TestToolAccessNoticesOnTransitionsOnly protects that tool access notices appear only when access changed since the previous message, and that a first message without access counts as a change from the declared tools.
+// TestToolAccessNoticesOnTransitionsOnly protects that tool access notices appear only when access changed since the previous message, and that a first message says nothing, because the system prompt states the access that a conversation starts with.
 func TestToolAccessNoticesOnTransitionsOnly(t *testing.T) {
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary}
 	message := func(tools bool) store.Message {
@@ -93,8 +89,8 @@ func TestToolAccessNoticesOnTransitionsOnly(t *testing.T) {
 		return text
 	}
 	initial := &session.Context{Dir: "/repo"}
-	if text := request(nil, false, initial); strings.Count(text, RevokedNotice) != 1 || strings.Contains(text, GrantedNotice) {
-		t.Fatal("first message without tools lacks one revoked notice", text)
+	if text := request(nil, false, initial); text != "User request\nnext" {
+		t.Fatal("first message without tools announces access", text)
 	}
 	if text := request(nil, true, initial); strings.Contains(text, RevokedNotice) || strings.Contains(text, GrantedNotice) {
 		t.Fatal("first message with tools announces access", text)
@@ -116,7 +112,7 @@ func TestToolAccessNoticesOnTransitionsOnly(t *testing.T) {
 	}
 }
 
-// TestFirstMessagesShareProjectContext protects prompt caching: two conversations started in the same directory open with identical project context, and a subagent shares it up to the delegation guidance, so a provider can serve those bytes from the cache one of them wrote.
+// TestFirstMessagesShareProjectContext protects prompt caching: conversations started in the same directory, also by a subagent, open with identical project context, and the message holds nothing else but the request.
 func TestFirstMessagesShareProjectContext(t *testing.T) {
 	initial := &session.Context{
 		Dir: "/repo", Tools: true, OS: "darwin", Arch: "arm64", Commands: []string{"git"},
@@ -125,78 +121,108 @@ func TestFirstMessagesShareProjectContext(t *testing.T) {
 	}
 	primary := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: 4}}
 	child := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
-	primaryText, primarySharedLength := Request(Admission{Message: store.Message{Cwd: "/repo", Text: "first"}, Initial: initial, Settings: primary, Tools: true})
-	childText, childSharedLength := Request(Admission{Message: store.Message{Cwd: "/repo", Text: "second"}, Initial: initial, Settings: child, Tools: true})
-	delegation := Delegation(primary.SubagentSettings) + "\n"
-	context, childContext := Context(*initial, "", Delegation(primary.SubagentSettings)), Context(*initial, "", "")
-	if primarySharedLength != len(context) || primaryText != context+"---\nUser request\nfirst" || childSharedLength != len(childContext) || childText != childContext+"---\nAgent request\nsecond" {
-		t.Fatalf("first messages do not open with the project context:\n%s\n%s", primaryText, childText)
+	settings := store.TurnContext{Tools: true, Settings: store.ContextSettings{Sandbox: "Commands run in a sandbox.", Checks: []string{"make test"}, EditFormat: "none", MaxSubagents: 4}}
+	context := Context(*initial)
+	for label, admission := range map[string]core.Admission{"User request\n": primary, "Agent request\n": child} {
+		text, shared := Request(Admission{Message: store.Message{Cwd: "/repo", Text: "first", Context: settings}, Initial: initial, Settings: admission, Tools: true})
+		if shared != len(context) || text != context+"---\n"+label+"first" {
+			t.Fatal("the first message holds more than the project context and the request:", text)
+		}
 	}
-	before, after, found := strings.Cut(context, delegation)
-	if !found || before+after != childContext || strings.Contains(before, "---") {
-		t.Fatal("the delegation guidance is not the last line before the project instructions", context)
+	if text, shared := Request(Admission{Message: store.Message{Cwd: "/repo", Text: "first", Context: settings}, Initial: &session.Context{Dir: "/repo"}, Settings: primary, Tools: true}); shared != 0 || text != "User request\nfirst" {
+		t.Fatal("a project without instructions has a context:", shared, text)
 	}
-	if later, shared := Request(Admission{Previous: &store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true}}, Message: store.Message{Cwd: "/repo", Text: "next"}, Settings: primary, Tools: true}); shared != 0 || strings.Contains(later, "Pinned working directory") {
+	if later, shared := Request(Admission{Previous: &store.Message{Cwd: "/repo", Context: settings}, Message: store.Message{Cwd: "/repo", Text: "next", Context: settings}, Settings: primary, Tools: true}); shared != 0 || later != "User request\nnext" {
 		t.Fatal("later message claims a shared context", shared, later)
 	}
 }
 
-// TestSandboxText protects what the model learns about the sandbox: the first message describes it before the project instructions, and a later change or turning it off is announced once.
-func TestSandboxText(t *testing.T) {
-	sandbox := SandboxSummary(Sandbox{Network: "off", BuiltinDomains: true, WritePaths: []string{"/srv/shared"}})
-	settings := store.ContextSettings{Model: "openai/model", Sandbox: sandbox}
-	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
-	first := Admission{Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}, Initial: &session.Context{Dir: "/repo"}, Settings: admission, Tools: true}
-	if text, shared := Request(first); !strings.Contains(text, sandbox) || !strings.Contains(text[:shared], sandbox) || !strings.Contains(sandbox, "Also writable: /srv/shared.") || !strings.HasSuffix(sandbox, "Network access disallowed.") {
-		t.Fatal("the project context lacks the sandbox text", text)
+// TestGrantedRules protects when a message carries the full tool rules: at the first grant of a conversation that started without them, once and with the skills. A later grant stays short, and one in a fork in another folder leaves the rules to the notice of that fork.
+func TestGrantedRules(t *testing.T) {
+	settings := store.ContextSettings{BashPath: "/bin/bash", BashVersion: "3.2", EditFormat: "none", Sandbox: "Commands run in a sandbox.", Images: true, Checks: []string{"make test"}}
+	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: 4}}
+	granted := &session.Context{Dir: "/repo", Tools: true, Commands: []string{"bash"}, Skills: []core.Skill{{Name: "local", Description: "Local work", Path: "/repo/.agents/skills/local/SKILL.md"}}}
+	rules := Rules{Directory: "/repo", Commands: granted.Commands, Settings: settings, Role: admission.Role, Subagents: admission.SubagentSettings, Session: true}
+	message := store.Message{Cwd: "/repo", Text: "next", Context: store.TurnContext{Tools: true, Settings: settings}}
+	previous := &store.Message{Cwd: "/repo", Context: store.TurnContext{Settings: store.ContextSettings{EditFormat: "apply_patch", MaxSubagents: 4}}}
+	first := "Context changes\n" + GrantedNotice + "\n" + rules.Text() + "\nIf relevant read the file\n- [local](.agents/skills/local/SKILL.md) Local work\n---\n"
+	for _, before := range []*store.Message{previous, nil} {
+		if text := contextNotice(Admission{Previous: before, Message: message, GrantedDiscovery: granted, Rules: rules, Settings: admission, Tools: true}); text != first {
+			t.Fatal(text)
+		}
 	}
-	previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}
-	online := settings
-	online.Sandbox = SandboxSummary(Sandbox{Network: "on", BuiltinDomains: true})
-	if proxy := SandboxSummary(Sandbox{Network: "proxy", BuiltinDomains: true, AllowedDomains: []string{"example.com"}}); !strings.HasSuffix(proxy, "to package registries, example.com.") {
-		t.Fatal("the proxy mode does not name the hosts", proxy)
+	if text := contextNotice(Admission{Previous: previous, Message: message, Rules: rules, Settings: admission, Tools: true}); strings.Contains(text, "Use Bash") || !strings.Contains(text, GrantedNotice+" Use the supplied tool definition") || !strings.Contains(text, settings.Sandbox) {
+		t.Fatal("a later grant repeats the rules or lacks the sandbox:", text)
 	}
-	if text := contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: online}}, admission, true, nil); !strings.Contains(text, "Sandbox changed. "+online.Sandbox) {
-		t.Fatal("a sandbox change is not announced", text)
-	}
-	off := settings
-	off.Sandbox = ""
-	if text := contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: off}}, admission, true, nil); !strings.Contains(text, "Commands no longer run in a sandbox.") {
-		t.Fatal("turning the sandbox off is not announced", text)
-	}
-	if text := contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}, admission, true, nil); strings.Contains(text, "andbox") {
-		t.Fatal("an unchanged sandbox is announced", text)
+	message.ProjectNotice = &core.Notice{}
+	if text := contextNotice(Admission{Previous: previous, Message: message, Rules: rules, Settings: admission, Tools: true}); text != "Context changes\n"+GrantedNotice+"\n---\n" {
+		t.Fatal("a moved fork repeats what its notice holds:", text)
 	}
 }
 
-// TestEditFormatGuidance protects the edit guidance: the system prompt carries the initial format, the first user message does not duplicate it, and a switch to a model with another format announces the new guidance while an unchanged format adds nothing.
+// TestBashVersionNotice protects that a change of the Bash version is announced once, and that a conversation that was never told a version, or a version that cannot be read, stays silent.
+func TestBashVersionNotice(t *testing.T) {
+	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
+	for _, step := range []struct {
+		path, before, after, want string
+	}{
+		{"/opt/homebrew/bin/bash", "5.3", "3.2", "Bash is now version 3.2."},
+		{"/opt/homebrew/bin/bash", "5.3", "5.3", ""},
+		{"/opt/homebrew/bin/bash", "5.3", "", ""},
+		{"/wrapper", "", "5.3", "Bash is now version 5.3."},
+		{"", "", "5.3", ""},
+	} {
+		previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: store.ContextSettings{BashPath: step.path, BashVersion: step.before}}}
+		message := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: store.ContextSettings{BashPath: "/bin/bash", BashVersion: step.after}}}
+		text := contextNotice(Admission{Previous: &previous, Message: message, Settings: admission, Tools: true})
+		if step.want == "" && text != "" || step.want != "" && text != "Context changes\n"+step.want+"\n---\n" {
+			t.Errorf("%+v: %q", step, text)
+		}
+	}
+}
+
+// TestSandboxText protects what the model learns about the sandbox after the system prompt described it: a later change or turning it off is announced once, also when tools come back in the same message.
+func TestSandboxText(t *testing.T) {
+	sandbox := SandboxSummary(Sandbox{Network: "off", BuiltinDomains: true, WritePaths: []string{"/srv/shared"}})
+	if !strings.Contains(sandbox, "Also writable: /srv/shared.") || !strings.HasSuffix(sandbox, "Network access disallowed.") {
+		t.Fatal(sandbox)
+	}
+	if proxy := SandboxSummary(Sandbox{Network: "proxy", BuiltinDomains: true, AllowedDomains: []string{"example.com"}}); !strings.HasSuffix(proxy, "to package registries, example.com.") {
+		t.Fatal("the proxy mode does not name the hosts", proxy)
+	}
+	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
+	online := SandboxSummary(Sandbox{Network: "on", BuiltinDomains: true})
+	for _, step := range []struct {
+		hadTools    bool
+		after, want string
+	}{{true, online, "Sandbox changed. " + online}, {true, "", SandboxOffNotice}, {false, "", SandboxOffNotice}, {true, sandbox, ""}} {
+		previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: step.hadTools, Settings: store.ContextSettings{Sandbox: sandbox}}}
+		message := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: store.ContextSettings{Sandbox: step.after}}}
+		text := contextNotice(Admission{Previous: &previous, Message: message, Settings: admission, Tools: true})
+		if step.want == "" && text != "" || strings.Count(text, step.want) != 1 && step.want != "" {
+			t.Errorf("%+v: %q", step, text)
+		}
+	}
+}
+
+// TestEditFormatGuidance protects the edit guidance: a switch to a model with another format announces the new guidance while an unchanged format adds nothing.
 func TestEditFormatGuidance(t *testing.T) {
 	settings := store.ContextSettings{Model: "openai/model", EditFormat: "apply_patch"}
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
-	if text := SystemText("apply_patch"); !strings.Contains(text, EditGuidance("apply_patch")) || !strings.Contains(text, "*** Begin Patch") {
-		t.Fatal("system prompt lacks the edit guidance", text)
-	}
-	first := Admission{Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}, Initial: &session.Context{Dir: "/repo"}, Settings: admission, Tools: true}
-	if text, _ := Request(first); strings.Contains(text, "*** Begin Patch") {
-		t.Fatal("first user message duplicated system edit guidance", text)
-	}
 	previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}
 	switched := settings
 	switched.Model, switched.EditFormat = "anthropic/model", "search_replace"
-	text := contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: switched}}, admission, true, nil)
+	text := contextNotice(Admission{Previous: &previous, Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: switched}}, Settings: admission, Tools: true})
 	if !strings.Contains(text, "Edit format changed to search_replace. "+EditGuidance("search_replace")) {
 		t.Fatal("a format change is not announced", text)
 	}
-	if text = contextNotice(&previous, store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}, admission, true, nil); strings.Contains(text, "Edit format") {
+	if text = contextNotice(Admission{Previous: &previous, Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: settings}}, Settings: admission, Tools: true}); strings.Contains(text, "Edit format") {
 		t.Fatal("an unchanged format is announced", text)
 	}
 }
 
-// TestEditFormatNone protects a run without apply_patch: its system prompt does not mention the command, a conversation that had it is told that it is gone, also when tools are granted in the same message, and one that gets it back receives the guidance.
+// TestEditFormatNone protects a run without apply_patch: a conversation that had it is told that it is gone, also when tools are granted in the same message, and one that gets it back receives the guidance.
 func TestEditFormatNone(t *testing.T) {
-	if text := ContractFor(8, "none").System; strings.Contains(text, "apply_patch") {
-		t.Fatal("the system prompt names apply_patch", text)
-	}
 	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RoleSubagent}
 	message := func(tools bool, format string) store.Message {
 		return store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: tools, Settings: store.ContextSettings{EditFormat: format}}}
@@ -212,12 +238,12 @@ func TestEditFormatNone(t *testing.T) {
 		{"restored", true, "none", "search_replace", EditGuidance("search_replace")},
 	} {
 		previous := message(step.hadTools, step.from)
-		if text := contextNotice(&previous, message(true, step.to), admission, true, nil); strings.Count(text, step.want) != 1 {
+		if text := contextNotice(Admission{Previous: &previous, Message: message(true, step.to), Settings: admission, Tools: true}); strings.Count(text, step.want) != 1 {
 			t.Errorf("%s: %s", step.name, text)
 		}
 	}
 	previous := message(true, "none")
-	if text := contextNotice(&previous, message(true, "none"), admission, true, nil); text != "" {
+	if text := contextNotice(Admission{Previous: &previous, Message: message(true, "none"), Settings: admission, Tools: true}); text != "" {
 		t.Error("an unchanged setting is announced", text)
 	}
 }

@@ -68,6 +68,7 @@ func countKind(fixture *testFixture, kind core.EventKind) int {
 func TestAutomaticCompactionContinuesTheRun(t *testing.T) {
 	fixture := setup(t)
 	writeConfig(fixture, smallWindow)
+	writeFixtureFile(t, filepath.Join(fixture.workingDirectory, "AGENTS.md"), "project instructions\n")
 	request := filepath.Join(filepath.Dir(fixture.dataDirectory), "request.json")
 	command := fixture.command("--trust", "fake:long 20 8000")
 	command.Env = append(command.Env, "UIO_TEST_REQUEST="+request)

@@ -8,7 +8,7 @@ The model has one tool, `bash`. A conversation freezes the declaration of this t
 
 This is tool schema version 3. A conversation that was frozen with another schema is refused. The error asks you to start a new conversation (`uio clear`).
 
-When `tools.apply_patch` is `true`, commands find [`apply_patch`](apply-patch.md) on `PATH`. This is a patch command built into uio. `UIO_EDIT_FORMAT` names the edit format of the model of the run. The first message names the format in the list of available commands. It also explains the edit format of the model in one line. By default the setting is `false`, and the system prompt explains `git apply` and `sed` instead.
+When `tools.apply_patch` is `true`, commands find [`apply_patch`](apply-patch.md) on `PATH`. This is a patch command built into uio. `UIO_EDIT_FORMAT` names the edit format of the model of the run. The system prompt then names the command and explains the edit format of the model in one line. By default the setting is `false`, and the system prompt explains `git apply` and `sed` instead.
 
 ## Arguments
 
@@ -157,7 +157,7 @@ Each image format states where an image ends. A PDF ends with its last `%%EOF` b
 
 uio recognises an image by its bytes, so any command that prints one works. Examples are `cat shot.png`, `cat before.png after.png`, `for f in *.png; do echo "$f"; cat "$f"; done`, `curl -s https://example.com/chart.png` and `magick diagram.svg png:-`.
 
-The first message gives the model one of three hints, by what the model reads: "Call cat on images to see them.", "Call cat on PDFs to see them." or "Call cat on images and PDFs to see them." The notes in the table name the formats when a model prints another one.
+The system prompt gives the model one of three hints, by what the model reads: "Call cat on images to see them.", "Call cat on PDFs to see them." or "Call cat on images and PDFs to see them." The notes in the table name the formats when a model prints another one.
 
 #### Where files appear in the request
 
@@ -259,7 +259,7 @@ The same limit therefore shows an OpenAI model more bytes than a Claude model. O
 
 ## bash_session
 
-Every command starts in a fresh shell. `bash_session` runs a Bash script that keeps its variables, functions and working directory for later scripts of the same run. The first message of a conversation explains it to the model. `tools.bash_session = false` turns it off.
+Every command starts in a fresh shell. `bash_session` runs a Bash script that keeps its variables, functions and working directory for later scripts of the same run. The system prompt explains it to the model. `tools.bash_session = false` turns it off.
 
 ```sh
 bash_session <<'EOF'

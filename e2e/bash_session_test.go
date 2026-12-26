@@ -64,8 +64,8 @@ func TestSessionKeepsStateBetweenCommands(t *testing.T) {
 			if last := results[len(results)-1]; !strings.Contains(last, "started with an empty state") || !strings.Contains(last, "\n[]\n") {
 				t.Fatal("the next prompt did not start empty:", last)
 			}
-			if first := firstUserMessage(t, server.snapshot()[0]); !strings.Contains(first, prompt.SessionGuidance) {
-				t.Fatal("the first message does not explain the command:", first)
+			if request := server.snapshot()[0]; strings.Count(request, prompt.SessionGuidance) != 1 || strings.Contains(firstUserMessage(t, request), prompt.SessionGuidance) {
+				t.Fatal("the system prompt does not explain the command, or the first message does too:", request)
 			}
 		})
 	}

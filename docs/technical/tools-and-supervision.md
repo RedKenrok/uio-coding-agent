@@ -47,7 +47,7 @@ Agent file reports use the verified parent conversation instead of the shell att
 
 **Commands from a subagent.** A `uio` that a subagent's Bash tool starts may only inspect or [compact](compaction.md#compaction-the-agent-asks-for) the subagent's own conversation. The [invocation constraints](../reference/commands.md#invocation-constraints) list the allowed commands and give the refusal message. The message lands in the subagent's tool result.
 
-Each row in `internal/app/table.go` has a separate `subagent` policy with its own `subagentHelp`. `authorize` applies only that policy once the parent run is verified, and a command without one is refused. So a new command stays closed to subagents until its row says otherwise. Subagents get no context about these commands: the first message does not mention them.
+Each row in `internal/app/table.go` has a separate `subagent` policy with its own `subagentHelp`. `authorize` applies only that policy once the parent run is verified, and a command without one is refused. So a new command stays closed to subagents until its row says otherwise. Subagents get no context about these commands: the system prompt does not mention them.
 
 `Store.InspectionParent` replaces the verified parent with the subagent's own run, its admitted limits and its own conversation as the scope. So a subagent reaches neither its primary agent nor its siblings. If it could inspect them, it might coordinate with them when it should report back.
 
@@ -121,7 +121,7 @@ Each command runs as `bash -c <command>`. This is not a login shell. The `-l` op
 - has stdout and stderr merged, in order, into one capture. The model needs one ordered stream more than it needs two separate streams.
 - has a timeout. The default is 60 seconds. The model can override it per call, for shorter or longer commands.
 
-The `timeout_seconds` argument and the command list overlap with the `timeout`, `xargs` and `parallel` programs, but they do not replace them. The first message does not name these programs, so the model reaches for the tool parameters first. The two ways differ in these points:
+The `timeout_seconds` argument and the command list overlap with the `timeout`, `xargs` and `parallel` programs, but they do not replace them. The system prompt does not name these programs, so the model reaches for the tool parameters first. The two ways differ in these points:
 - The supervisor enforces `timeout_seconds` on the whole process group. It records the outcome durably and counts it against the run deadline. The `timeout` program inside a command only signals its own child. It leaves a hung descendant to the supervisor.
 - Separate entries in `commands` get separate results, labels, minification and early delivery. `xargs -P` or `parallel` inside one command produce a single merged output.
 
@@ -265,7 +265,7 @@ One fault remains: with newer versions of Bash, `exit` in a function also saves 
 
 **Why only the model gets it.** The state is a script that a sandboxed command can change. A user's `after_edit` hook runs outside the sandbox, so with the session it would run that code with all permissions of the user. So checks, hooks and subagents do not get the variable, and `Tool.environment` drops an inherited one. uio itself never runs or prints the state.
 
-**The guidance.** `prompt.BashGuidance` adds `SessionGuidance` when the list of commands names `bash_session`. That list is frozen with the conversation, so later requests repeat the same bytes. A conversation from before the setting changed keeps its text.
+**The guidance.** `prompt.Rules.Text` adds `SessionGuidance` to the line on Bash when `tools.bash_session` is `true`. The system prompt is frozen with the conversation, so later requests repeat the same bytes. A conversation from before the setting changed keeps its text.
 
 A call with a small state takes about 12 ms more than `bash -c` ([measurements](performance/findings.md#bash_session)).
 
@@ -349,7 +349,7 @@ The tolerance ladder (`locate`) compares old and file lines one to one. Its last
 
 The model record's `edit_format` decides which format `apply_patch --help` explains first. The run passes it to commands as `UIO_EDIT_FORMAT`. `usecase.editFormat` fills in an empty value. It chooses `search_replace` when the model ID contains `claude` or the tokenizer is `claude`, and `apply_patch` otherwise. The name check finds Claude behind any provider, such as OpenRouter, where the record may be missing.
 
-The first message names `apply_patch` in its list of available commands (`config.ProvidedHints`). After the list, `prompt.EditGuidance` adds one line in the record's format. The turn settings keep `edit_format`, so a later message whose model has another format announces the change. Claude used the command for multi-line edits only with that line ([findings](performance/findings.md#editing-with-apply_patch-live-runs)). The command never needs the model, because it detects the format from the first line.
+The system prompt names `apply_patch` in its list of available commands (`config.ProvidedHints`). After the list, `prompt.EditGuidance` adds one line in the record's format. The turn settings keep `edit_format`, so a later message whose model has another format announces the change. Claude used the command for multi-line edits only with that line ([findings](performance/findings.md#editing-with-apply_patch-live-runs)). The command never needs the model, because it detects the format from the first line.
 
 `usecase.runEditFormat` records the format `none` when `tools.apply_patch` is `false`. The system prompt then holds `prompt.ShellEditGuidance`, `config.Loaded.Hints` leaves out the name, and `bash.Tool.Commands` refuses the tool name. A change to or from `none` is announced like a change of format. An empty format means that an older conversation recorded none, so it still selects `apply_patch`.
 
@@ -515,7 +515,7 @@ The redaction in `bash.Tool` is a second layer, with or without the sandbox. `us
 
 `textutil.RedactSecrets` replaces them, longest first, with `[redacted NAME]`, along with their URL-encoded and base64-encoded forms, PEM private key blocks and well-known API token prefixes. It does so after binary output is handled and before the result is stored or sent. Values shorter than 8 characters, numbers and `true` or `false` stay.
 
-When a command's output holds a file refusal and names a hidden path, `denialNote` tells the model that the sandbox hides secret files and that it should ask the user rather than look for a copy. The model's first message does not mention hidden files, because this note explains them when it matters. `delegate.Limits` carries the hidden patterns and roots, so a delegated `uio --file` of a hidden path is refused. `app.warnHidden` only warns a person who attaches one, because the person chose it.
+When a command's output holds a file refusal and names a hidden path, `denialNote` tells the model that the sandbox hides secret files and that it should ask the user rather than look for a copy. The system prompt does not mention hidden files, because this note explains them when it matters. `delegate.Limits` carries the hidden patterns and roots, so a delegated `uio --file` of a hidden path is refused. `app.warnHidden` only warns a person who attaches one, because the person chose it.
 
 **Delegation.** A `uio` inside the sandbox cannot open the database, read credentials or reach the provider. So `internal/delegate` lets it run outside the sandbox. Commands outside the sandbox lack the provider keys, so they delegate too.
 
@@ -548,7 +548,7 @@ A refused request exits 5, or 2 for arguments that do not parse, with an `error:
 **Surface.** The settings and flags reach the sandbox like this:
 - `sandbox.read_paths` and `sandbox.write_paths` reach `Build` with `~/` expanded. A path that does not exist is skipped, because a rule would let commands create it.
 - `--network` sets `sandbox.network` in `config.Overrides`. A settings file may write `true` and `false`, which loading turns into `on` and `off`.
-- `prompt.SandboxSummary` describes the sandbox in one paragraph. The turn stores it as `ContextSettings.Sandbox`. It holds only what shapes a plan: where commands can write, the user's extra paths and the network. `denialNote` explains the rest when a command is refused. The first message carries it before the project instructions. `contextNotice` announces a change.
+- `prompt.SandboxSummary` describes the sandbox in one paragraph. The turn stores it as `ContextSettings.Sandbox`. It holds only what shapes a plan: where commands can write, the user's extra paths and the network. `denialNote` explains the rest when a command is refused. The system prompt carries it. `contextNotice` announces a change.
 - `bash.Sandbox.denialNote` adds one line to a result whose output contains a common refusal message ("Operation not permitted", "Permission denied", "Read-only file system", or a resolver failure without network), whatever its case. The line names the setting that the user can change. A refused `bind` or `listen` comes before the messages about files, because only `sandbox.network = "on"` allows a local server.
 - `config.Loaded.LoosenedSandbox` reads the project layer, and the trust question lists what it loosens.
 - Trust in a project settings file is stored per resolved path with the SHA-256 of the bytes that uio loaded (`config.Loaded.ProjectHash`, the `trusted_settings` table). So a changed file, or a new file in a subfolder of a trusted directory, asks again. `usecase.confirm` asks one question for the directory and the file together when both need it.

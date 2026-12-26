@@ -158,11 +158,8 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	// Context timeouts use the monotonic clock inside this process so wall-clock jumps cannot end a run early or extend it.
 	runContext, cancelRun := context.WithTimeout(ctx, runTimeout)
 	defer cancelRun()
-	initial := configureTurnContext(dependencies, &currentTurn, catalog, plan, runTimeout)
-	// Freeze the system prompt with the selected model's edit format before admitting a new conversation.
-	conversationStore.UsePrompt(prompt.ContractFor(catalog.Tools.MaxParallel, currentTurn.message.Context.Settings.EditFormat))
 	admissionDone := measure.Begin(ctx, "admission")
-	run, err := admit(runContext, conversationStore, admission, heldLease.owner, currentTurn.message, initial, currentTurn.grantedDiscovery, catalog.Tools.Enabled)
+	run, err := admitTurn(runContext, dependencies, admission, heldLease.owner, &currentTurn, runTimeout)
 	admissionDone()
 	if err != nil {
 		return exitcode.With(exitcode.For(ctx, err, core.ExitFailure), err)
@@ -294,55 +291,89 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 	return reportRun(dependencies, currentTurn, run, runResult{ending: ending, err: err, started: started, response: answer.Response(), steps: answer.Steps(), compactions: notices.compactions, value: value, limitCheck: checks.limitCheck(), hooks: checks.hookList()})
 }
 
-// admit records the message, composed from the conversation's latest message and the run's settings. Both reads happen under the lease the run already holds. The text is rendered inside the admitting transaction, because a subagent's token cap is only fixed there and a changed cap is announced in the text.
-func admit(ctx context.Context, conversationStore *store.Store, admission core.Admission, owner procinfo.Identity, message store.Message, initial *session.Context, grantedDiscovery *session.Context, tools bool) (core.Run, error) {
-	message.Context.Settings.Model = admission.Model
-	message.Context.Settings.Effort = admission.Effort
-	message.Context.Settings.MaxSteps = admission.MaxSteps
-	message.Context.Settings.SubagentModel = admission.SubagentModel
-	message.Context.Settings.SubagentEffort = admission.SubagentEffort
-	message.Context.Settings.SubagentBudget = admission.SubagentTokenLimit
-	message.Context.Settings.MaxSubagents = admission.MaxSubagents
+// admitTurn records the message, composed from the conversation's latest message and the run's settings, and freezes the system prompt of a new conversation. Both reads of the conversation happen under the lease the run already holds. The text is rendered inside the admitting transaction, because a subagent's token cap is only fixed there and a changed cap is announced in the text.
+func admitTurn(ctx context.Context, dependencies Dependencies, admission core.Admission, owner procinfo.Identity, currentTurn *turn, runTimeout time.Duration) (core.Run, error) {
+	conversationStore, tools := dependencies.Store, currentTurn.catalog.Tools.Enabled
 	previous, recordedDirectory, err := conversationStore.AdmissionState(ctx, admission.Conversation)
 	if err != nil {
 		return admission.Run, err
 	}
 	pinned := admission
-	pinned.WorkDir = message.Cwd
+	pinned.WorkDir = currentTurn.message.Cwd
 	if recordedDirectory != "" {
 		pinned.WorkDir = recordedDirectory
 	}
-	message.Render = func(admitted store.Message) (string, int) {
-		return prompt.Request(prompt.Admission{Previous: previous, Message: admitted, Initial: initial, GrantedDiscovery: grantedDiscovery, Settings: pinned, Tools: tools})
-	}
-	return conversationStore.Admit(ctx, admission, owner, message, tools)
-}
-
-// configureTurnContext populates the turn's recorded context settings and prepares a project_changed notice for forks moved with --here.
-func configureTurnContext(dependencies Dependencies, currentTurn *turn, catalog models.Catalog, plan models.RunPlan, runTimeout time.Duration) *session.Context {
-	currentTurn.message.Context = store.TurnContext{Settings: store.ContextSettings{
-		RunTimeout: catalog.Limits.RunTimeout, ToolTimeout: catalog.Tools.TimeoutSeconds, MaxParallel: catalog.Tools.MaxParallel,
-		ToolOutput: catalog.Tools.OutputTokens, ToolTotal: catalog.Limits.ToolTotal,
-		Window: plan.Capability.Context, Tokenizer: plan.Capability.Tokenizer, MaxOutput: plan.MaxOutput, EditFormat: runEditFormat(catalog.Settings, plan), Images: plan.Capability.ImageInput == "supported", PDFs: plan.Capability.PDFInput == "supported", Sandbox: sandboxSummary(dependencies.Catalog.Settings),
-	}}
-	if dependencies.Parent == nil && catalog.Tools.Enabled {
-		currentTurn.message.Context.Settings.Checks = catalog.Checks.Commands
-	}
-	if dependencies.Parent != nil {
-		currentTurn.message.Context.Settings.RunTimeout = min(catalog.Limits.RunTimeout, int((runTimeout+time.Second-1)/time.Second))
-	}
+	configureTurnContext(dependencies, currentTurn, pinned, runTimeout)
+	recordBash(ctx, currentTurn, previous)
+	rules := turnRules(currentTurn, pinned)
+	// Only the first message of a conversation freezes the prompt; later ones leave it alone.
+	conversationStore.UsePrompt(prompt.ContractFor(currentTurn.catalog.Tools.MaxParallel, tools, rules))
 	initial := currentTurn.initial
-	if currentTurn.movedFork && currentTurn.initial != nil {
-		moved := *currentTurn.initial
-		moved.EditFormat = currentTurn.message.Context.Settings.EditFormat
-		moved.Images = currentTurn.message.Context.Settings.Images
-		moved.PDFs = currentTurn.message.Context.Settings.PDFs
-		notice := core.ProjectChangedNotice(prompt.ProjectChange(moved, currentTurn.message.Context.Settings.Sandbox, catalog.Tools.Enabled))
+	if currentTurn.movedFork && initial != nil {
+		sandboxed := previous != nil && previous.Context.Settings.Sandbox != ""
+		notice := core.ProjectChangedNotice(prompt.ProjectChange(*initial, rules, sandboxed))
 		currentTurn.message.ProjectNotice = &notice
 		// The project change is carried by the notice event so the inherited prompt prefix stays byte-identical.
 		initial = nil
 	}
-	return initial
+	message := currentTurn.message
+	message.Render = func(admitted store.Message) (string, int) {
+		return prompt.Request(prompt.Admission{Previous: previous, Message: admitted, Initial: initial, GrantedDiscovery: currentTurn.grantedDiscovery, Rules: rules, Settings: pinned, Tools: tools})
+	}
+	return conversationStore.Admit(ctx, admission, owner, message, tools)
+}
+
+// turnRules collects what the tool rules of the turn depend on. The available commands are known only to a turn that discovered them, which is every turn whose rules reach the model in full.
+func turnRules(currentTurn *turn, pinned core.Admission) prompt.Rules {
+	rules := prompt.Rules{Directory: pinned.WorkDir, Settings: currentTurn.message.Context.Settings, Role: pinned.Role, Subagents: pinned.SubagentSettings, Session: currentTurn.catalog.Tools.BashSession}
+	if discovered := currentTurn.discovered(); discovered != nil {
+		rules.Commands = discovered.Commands
+	}
+	return rules
+}
+
+// discovered is what the turn discovered in its folder, for a new conversation, a moved fork or a first grant of tools, or nil.
+func (currentTurn *turn) discovered() *session.Context {
+	if currentTurn.initial != nil {
+		return currentTurn.initial
+	}
+	return currentTurn.grantedDiscovery
+}
+
+// recordBash records which Bash runs the commands of the turn. The version is looked up only for rules that name it and when another Bash has taken the place of the recorded one. A conversation whose rules never named a version records none, because its model has nothing to compare a change with.
+func recordBash(ctx context.Context, currentTurn *turn, previous *store.Message) {
+	settings := &currentTurn.message.Context.Settings
+	var known store.ContextSettings
+	if previous != nil {
+		known = previous.Context.Settings
+	}
+	if !currentTurn.catalog.Tools.Enabled || currentTurn.discovered() == nil && known.BashPath == "" {
+		settings.BashPath, settings.BashVersion = known.BashPath, known.BashVersion
+		return
+	}
+	settings.BashPath, settings.BashVersion = session.BashPath(), known.BashVersion
+	if settings.BashPath != known.BashPath {
+		settings.BashVersion = session.BashVersion(ctx, settings.BashPath)
+	}
+}
+
+// configureTurnContext records the settings of the turn in its message, for the model to read and for later turns to compare with.
+func configureTurnContext(dependencies Dependencies, currentTurn *turn, admission core.Admission, runTimeout time.Duration) {
+	catalog, plan := currentTurn.catalog, currentTurn.prepared.plan
+	settings := store.ContextSettings{
+		Model: admission.Model, Effort: admission.Effort, MaxSteps: admission.MaxSteps,
+		SubagentModel: admission.SubagentModel, SubagentEffort: admission.SubagentEffort, SubagentBudget: admission.SubagentTokenLimit, MaxSubagents: admission.MaxSubagents,
+		RunTimeout: catalog.Limits.RunTimeout, ToolTimeout: catalog.Tools.TimeoutSeconds, MaxParallel: catalog.Tools.MaxParallel,
+		ToolOutput: catalog.Tools.OutputTokens, ToolTotal: catalog.Limits.ToolTotal,
+		Window: plan.Capability.Context, Tokenizer: plan.Capability.Tokenizer, MaxOutput: plan.MaxOutput, EditFormat: runEditFormat(catalog.Settings, plan), Images: plan.Capability.ImageInput == "supported", PDFs: plan.Capability.PDFInput == "supported", Sandbox: sandboxSummary(dependencies.Catalog.Settings),
+	}
+	if dependencies.Parent == nil && catalog.Tools.Enabled {
+		settings.Checks = catalog.Checks.Commands
+	}
+	if dependencies.Parent != nil {
+		settings.RunTimeout = min(catalog.Limits.RunTimeout, int((runTimeout+time.Second-1)/time.Second))
+	}
+	currentTurn.message.Context = store.TurnContext{Settings: settings}
 }
 
 // emitTurnNotices writes one-time stderr metadata notices for credential-selected default models and omitted earlier media.

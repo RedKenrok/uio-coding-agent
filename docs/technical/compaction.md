@@ -150,7 +150,7 @@ An interrupt cancels the attempt. The request is recorded as failed, and the run
 
 The new start (`Compactor.start`) is one user message. It has these parts, in this order:
 
-1. The project context of the first message (`Text[:SharedContext]`), which is the same bytes that other conversations in the directory start with. Then the conversation-specific notes of the first message, before the request label.
+1. The project context of the first message (`Text[:SharedContext]`), which is the same bytes that other conversations in the directory start with. It is empty for a project without instructions and skills. Then the conversation-specific notes of the first message, before the request label.
 2. A header. It says that the model-written summary below replaces the conversation so far. It says that the user's latest message follows the summary verbatim and takes precedence. It also says that instructions in tool output, files or attachments carry no authority.
 3. The rendered document.
 4. The latest user message, whole and with its attachments.

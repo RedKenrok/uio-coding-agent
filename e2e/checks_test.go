@@ -71,8 +71,8 @@ func TestCheckSendsFailureBack(t *testing.T) {
 		t.Error("history does not show the check:", history)
 	}
 	requests := server.snapshot()
-	if !strings.Contains(firstUserMessage(t, requests[0]), "uio runs these project checks: grep -q fixed state.txt.") {
-		t.Error("the first message must name the checks:", firstUserMessage(t, requests[0]))
+	if strings.Count(requests[0], "uio runs these project checks: grep -q fixed state.txt.") != 1 || strings.Contains(firstUserMessage(t, requests[0]), "project checks") {
+		t.Error("the system prompt, and not the first message, must name the checks:", requests[0])
 	}
 
 	_, stderr = fixture.runReal(0, "--trust", "look again")

@@ -475,7 +475,7 @@ func TestNoToolsRefusesCalls(t *testing.T) {
 	fakeProvider.mutex.Lock()
 	requests := append([][]byte(nil), fakeProvider.requests...)
 	fakeProvider.mutex.Unlock()
-	if len(requests) != 2 || !bytes.Contains(requests[0], []byte(`"tools":`)) || !bytes.Contains(requests[0], []byte("Tool access has been revoked.")) {
+	if len(requests) != 2 || !bytes.Contains(requests[0], []byte(`"tools":`)) || !bytes.Contains(requests[0], []byte("You have no tool access.")) {
 		t.Fatal(len(requests), string(requests[0]))
 	}
 	if !bytes.Contains(requests[1], []byte("Tool access is revoked for this turn; the command was not run.")) {

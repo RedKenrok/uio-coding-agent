@@ -111,8 +111,14 @@ func prepareTurn(ctx context.Context, dependencies Dependencies, request PromptR
 		if err != nil {
 			return turn{}, exitcode.With(core.ExitFailure, err)
 		}
-		if movedFork {
-			err = currentTurn.discoverMovedFork(ctx, dependencies, request, currentDirectory)
+		// A fork with --here of a conversation without messages has a pinned folder but no frozen prompt, so its first prompt starts it like any new conversation.
+		frozen, _, frozenErr := dependencies.Store.FrozenTools(ctx, conversation.ID)
+		if frozenErr != nil {
+			return turn{}, exitcode.With(core.ExitFailure, frozenErr)
+		}
+		if movedFork || frozen == 0 {
+			currentTurn.movedFork = movedFork
+			err = currentTurn.discoverPinned(ctx, dependencies, request, currentDirectory)
 		} else {
 			err = continueIn(ctx, dependencies, request, catalog.Loaded, currentDirectory)
 			if err == nil && catalog.Tools.Enabled {
@@ -175,8 +181,8 @@ func (currentTurn *turn) discover(ctx context.Context, dependencies Dependencies
 	return nil
 }
 
-// discoverMovedFork checks that a fork moved with --here still points to an existing folder matching any implicit invocation, then discovers instructions, skills and trust in that folder so the first prompt appends a project-change notice.
-func (currentTurn *turn) discoverMovedFork(ctx context.Context, dependencies Dependencies, request PromptRequest, currentDirectory string) error {
+// discoverPinned checks that a fork moved with --here still points to an existing folder matching any implicit invocation, then discovers instructions, skills and trust in that folder for the first prompt of the fork.
+func (currentTurn *turn) discoverPinned(ctx context.Context, dependencies Dependencies, request PromptRequest, currentDirectory string) error {
 	workingDirectory := request.Conversation.WorkDir
 	info, err := os.Stat(workingDirectory)
 	if err != nil || !info.IsDir() {
@@ -189,7 +195,6 @@ func (currentTurn *turn) discoverMovedFork(ctx context.Context, dependencies Dep
 		}
 	}
 	currentTurn.message.Cwd = workingDirectory
-	currentTurn.movedFork = true
 	return currentTurn.discover(ctx, dependencies, request.Trust)
 }
 
@@ -301,7 +306,7 @@ func (currentTurn *turn) requestSkill(ctx context.Context, dependencies Dependen
 		return exitcode.With(core.ExitUsage, errors.New("explicit skills require tools; remove --no-tools or enable tools in config"))
 	}
 	skillCatalog := currentTurn.message.Skills
-	if conversation.WorkDir != "" && !currentTurn.movedFork && currentTurn.grantedDiscovery == nil {
+	if currentTurn.discovered() == nil {
 		var err error
 		if skillCatalog, err = dependencies.Store.SkillCatalog(ctx, conversation.ID); err != nil {
 			return exitcode.With(core.ExitFailure, err)

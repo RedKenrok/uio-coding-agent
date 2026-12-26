@@ -385,10 +385,13 @@ func TestForkHereMovesProjectWithCachePrefix(t *testing.T) {
 	}
 	// The project-change notice immediately precedes the user's new prompt and carries project B's folder, AGENTS.md, and skill.
 	noticeMessage := string(forkMessages[len(forkMessages)-2])
-	for _, want := range []string{projectB, "Instructions from project B.", "helper", "replace the ones at the start of the conversation"} {
+	for _, want := range []string{"Use Bash ", ") in " + projectB + ". " + bashRules, "Non-exhaustive list of available Bash commands:", "Delegate with uio, ", "Instructions from project B.", "helper", "replace the ones at the start of the conversation"} {
 		if !strings.Contains(noticeMessage, want) {
 			t.Fatalf("project-change notice missing %q:\n%s", want, noticeMessage)
 		}
+	}
+	if request := string(forkMessages[len(forkMessages)-1]); !strings.Contains(request, "User request\\nwork in B") || strings.Contains(request, "Context changes") {
+		t.Fatal("the message after the notice repeats it:", request)
 	}
 
 	// Even after B has its own run, trying to undo A's run from the fork refers to the parent.
