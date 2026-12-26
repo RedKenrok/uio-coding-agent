@@ -96,7 +96,7 @@ func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overri
 		return preparedRun{}, exitcode.With(core.ExitUsage, fmt.Errorf("unsupported protocol %s", admission.Protocol))
 	}
 	if catalog.Tools.Enabled && capability.ToolSupport == "unsupported" {
-		return preparedRun{}, exitcode.With(core.ExitUsage, errors.New("this model profile does not support tools; use --no-tools"))
+		return preparedRun{}, exitcode.With(core.ExitUsage, errors.New("this model profile does not support tools; use --tools=off"))
 	}
 	admission.Model = model
 	admission.Effort = effort

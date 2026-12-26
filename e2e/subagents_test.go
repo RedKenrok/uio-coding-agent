@@ -260,12 +260,12 @@ func TestSubagentInspectsOnlyItself(t *testing.T) {
 	fmt.Fprintf(&script, `%q status -c "$(cat parent-id)"; printf 'parent=%%s\n' $?; %q history --runs "$(cat parent-id)"; printf 'runs=%%s\n' $?; `, binary, binary)
 	fakeProvider.childCommand = script.String()
 	fakeProvider.configure(fixture, "[tools]\noutput_tokens = 60000\n")
-	fixture.runReal(0, "--trust", "--no-tools", "parent secret-plan")
+	fixture.runReal(0, "--trust", "--tools=off", "parent secret-plan")
 	parent := fixture.status().ID
 	if err := os.WriteFile(filepath.Join(fixture.workingDirectory, "parent-id"), []byte(parent), 0600); err != nil {
 		t.Fatal(err)
 	}
-	fixture.runReal(0, "--trust", "--tools", "parent task")
+	fixture.runReal(0, "--trust", "--tools=on", "parent task")
 	output := subagentOutput(fixture)
 	needles := []string{"role=unset", "parent=2", "runs=2", `"run_id"`, `"steps_remaining"`, "Billed tokens:", "inspect your own conversation"}
 	for label, commands := range map[string][]string{"allowed": allowed, "refused": refused} {

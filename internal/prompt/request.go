@@ -20,7 +20,7 @@ type Admission struct {
 	Message store.Message
 	// Initial is the discovery snapshot of a conversation's first message.
 	Initial *session.Context
-	// GrantedDiscovery carries the executable hints and skill catalog discovered when a conversation that started with --no-tools enables tools for the first time.
+	// GrantedDiscovery carries the executable hints and skill catalog discovered when a conversation that started with --tools=off enables tools for the first time.
 	GrantedDiscovery *session.Context
 	// Rules are the tool rules of this run. Only a first grant repeats them in a message; the system prompt holds them otherwise.
 	Rules Rules

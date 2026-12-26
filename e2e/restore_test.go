@@ -211,8 +211,8 @@ func TestSelectiveRestoreInterrupted(t *testing.T) {
 	provider.mutex.Lock()
 	provider.command = ""
 	provider.mutex.Unlock()
-	fixture.runReal(0, "--no-tools", "continue the work")
-	fixture.runReal(0, "--no-tools", "again")
+	fixture.runReal(0, "--tools=off", "continue the work")
+	fixture.runReal(0, "--tools=off", "again")
 	var notes int
 	if err := fixture.database().QueryRow(`SELECT count(*) FROM events WHERE kind='user_message' AND json_array_length(payload_json,'$.file_restores')=1 AND json_array_length(payload_json,'$.file_restores[0].files')=2`).Scan(&notes); err != nil || notes != 1 {
 		t.Fatal(notes, err)

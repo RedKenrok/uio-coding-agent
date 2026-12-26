@@ -191,7 +191,7 @@ func formula(version, base string, hash string) string {
     ENV["UIO_DATA_DIR"] = testpath/"data"
     ENV["XDG_CONFIG_HOME"] = testpath/"config"
     ENV["UIO_SHELL_KEY"] = "homebrew-test"
-    assert_match "hello", shell_output("#{bin}/uio --model fake/echo --no-tools hello")
+    assert_match "hello", shell_output("#{bin}/uio --model fake/echo --tools=off hello")
   end
 end
 `, homepage, base+"/uio-"+version+"-"+target+".tar.gz", hash)

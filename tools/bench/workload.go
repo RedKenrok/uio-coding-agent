@@ -25,13 +25,13 @@ func operationArguments(operation string, arguments []string) []string {
 	case "epoch", "tools", "tool-large", "tool-flood", "tool-repeat":
 		return []string{"-v", "--trust", "hello"}
 	case "near-limit":
-		return []string{"-v", "--no-tools", "hello " + strings.Repeat("x", 5000)}
+		return []string{"-v", "--set=tools.enabled=false", "hello " + strings.Repeat("x", 5000)}
 	case "cancel":
-		return []string{"-v", "--no-tools", "--timeout", "1", "hello"}
+		return []string{"-v", "--set=tools.enabled=false", "--timeout", "1", "hello"}
 	case "task":
 		return []string{"-v", "--trust", taskPrompt}
 	case "setting":
-		return []string{"-v", "--no-tools", "--max-steps", "7", "hello"}
+		return []string{"-v", "--set=tools.enabled=false", "--max-steps", "7", "hello"}
 	}
 	return arguments
 }

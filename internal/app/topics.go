@@ -191,7 +191,7 @@ the skill by itself, but /skill:NAME still works.
 Project settings are .agents/uio.toml in the working directory, or else next
 to the folder that holds the selected AGENTS.md.
 `},
-	{Name: "permissions", Summary: "what Bash may do, trust and --no-tools", Text: `Permissions
+	{Name: "permissions", Summary: "what Bash may do, trust and --tools=off", Text: `Permissions
 
 Bash commands run in the shell sandbox. They
 reach the project, system and toolchain folders and a private home, but not
@@ -215,11 +215,11 @@ uio exits 6.
   uio trust remove DIR       stop trusting DIR
 
 Without tools the model answers in text and cannot run commands:
-  uio --no-tools "explain this code"
+  uio --tools=off "explain this code"
   uio settings set tools.enabled false     for every run
 
---network, --no-tools and --tools stay for the whole conversation when they are
-on its first prompt. On a later prompt they count for that prompt only.
+--network and --tools stay for the whole conversation when they are on its first
+prompt. On a later prompt they count for that prompt only.
 
 Inside an agent run, uio only starts subagents and inspects; it cannot change
 settings, trust or the shell's conversation. A subagent can only inspect its

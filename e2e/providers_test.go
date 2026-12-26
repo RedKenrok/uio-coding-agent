@@ -223,20 +223,20 @@ func TestProviderSwitchesAndReasoningReset(t *testing.T) {
 	fixture := setup(t)
 	fakeProvider := newProtocolRecorder(t, "")
 	fakeProvider.configure(fixture, "openai-chat")
-	fixture.runReal(0, "--no-tools", "first")
-	fixture.runReal(0, "--no-tools", "--model", "native/fixture", "switch")
-	fixture.runReal(0, "--no-tools", "--model", "chat/fixture", "back")
+	fixture.runReal(0, "--tools=off", "first")
+	fixture.runReal(0, "--tools=off", "--model", "native/fixture", "switch")
+	fixture.runReal(0, "--tools=off", "--model", "chat/fixture", "back")
 	if bytes.Contains(fakeProvider.snapshot()[2], []byte("opaque-chat")) || bytes.Contains(fakeProvider.snapshot()[2], []byte("signed-opaque")) {
 		t.Fatal("old reasoning restored after provider switch")
 	}
 	fakeProvider.mutex.Lock()
 	fakeProvider.rejectAt = 4
 	fakeProvider.mutex.Unlock()
-	fixture.runReal(0, "--no-tools", "retry rejected reasoning")
+	fixture.runReal(0, "--tools=off", "retry rejected reasoning")
 	if len(fakeProvider.snapshot()) != 5 || bytes.Contains(fakeProvider.snapshot()[4], []byte("opaque-chat")) {
 		t.Fatal("retry did not drop reasoning")
 	}
-	fixture.runReal(0, "--no-tools", "next")
+	fixture.runReal(0, "--tools=off", "next")
 	assertPrefix(t, fakeProvider.snapshot()[4], fakeProvider.snapshot()[5])
 	output, _ := fixture.runReal(0, "history", "--events", "--json")
 	if strings.Count(output, "projection_reset") != 3 || !strings.Contains(output, "provider rejected replayed reasoning") {
@@ -262,7 +262,7 @@ func TestProviderPartialAndToolAccess(t *testing.T) {
 			fakeProvider.partial = false
 			fakeProvider.mutex.Unlock()
 			fixture.runReal(0, "recover")
-			fixture.runReal(0, "--no-tools", "disabled")
+			fixture.runReal(0, "--tools=off", "disabled")
 			fixture.runReal(0, "--model", map[string]string{"openai-chat": "chat/fixture", "openai-responses": "responses/fixture", "anthropic": "native/fixture"}[protocol], "enabled")
 			requests := fakeProvider.snapshot()
 			var bodies []map[string]json.RawMessage
@@ -297,16 +297,16 @@ func TestInterruptKeepsPrefixAndReasoning(t *testing.T) {
 			fixture := setup(t)
 			fakeProvider := newProtocolRecorder(t, "")
 			fakeProvider.configure(fixture, protocol)
-			fixture.runReal(0, "--no-tools", "first")
+			fixture.runReal(0, "--tools=off", "first")
 			fakeProvider.mutex.Lock()
 			fakeProvider.partial = true
 			fakeProvider.mutex.Unlock()
-			fixture.runReal(core.ExitProviderRetry, "--no-tools", "second")
+			fixture.runReal(core.ExitProviderRetry, "--tools=off", "second")
 			fakeProvider.mutex.Lock()
 			fakeProvider.partial = false
 			fakeProvider.rejectAt = 3
 			fakeProvider.mutex.Unlock()
-			fixture.runReal(0, "--no-tools", "third")
+			fixture.runReal(0, "--tools=off", "third")
 			requests := fakeProvider.snapshot()
 			if len(requests) != 4 {
 				t.Fatal(len(requests))
@@ -349,7 +349,7 @@ func TestHistoricalToolsBecomeTextWithoutToolSupport(t *testing.T) {
 				t.Fatal(err)
 			}
 			fixture.runReal(0, "--trust", "use Bash")
-			fixture.runReal(0, "--no-tools", "--model", provider+"/plain", "explain without tools")
+			fixture.runReal(0, "--tools=off", "--model", provider+"/plain", "explain without tools")
 			requests := fakeProvider.snapshot()
 			if len(requests) != 3 {
 				t.Fatal(len(requests))
@@ -381,11 +381,11 @@ func TestReasoningResetEachProtocol(t *testing.T) {
 			fixture := setup(t)
 			fakeProvider := newProtocolRecorder(t, "")
 			fakeProvider.configure(fixture, protocol)
-			fixture.runReal(0, "--no-tools", "first")
+			fixture.runReal(0, "--tools=off", "first")
 			fakeProvider.mutex.Lock()
 			fakeProvider.rejectAt = 2
 			fakeProvider.mutex.Unlock()
-			fixture.runReal(0, "--no-tools", "rejected reasoning")
+			fixture.runReal(0, "--tools=off", "rejected reasoning")
 			requests := fakeProvider.snapshot()
 			if len(requests) != 3 {
 				t.Fatal("reset retry count", len(requests))
@@ -408,7 +408,7 @@ func TestReasoningResetEachProtocol(t *testing.T) {
 					t.Fatal("reset changed the cache key of an unchanged prefix")
 				}
 			}
-			fixture.runReal(0, "--no-tools", "next")
+			fixture.runReal(0, "--tools=off", "next")
 			requests = fakeProvider.snapshot()
 			assertPrefix(t, requests[2], requests[3])
 			output, _ := fixture.runReal(0, "history", "--events", "--json")
@@ -635,14 +635,14 @@ func TestProviderRequestIDStoredShownWithVerboseAndInHistoryRuns(t *testing.T) {
 	fixture := setup(t)
 	writeConfig(fixture, fmt.Sprintf("model = \"local/model\"\n[providers.local]\nprotocol = \"openai-chat\"\nbase_url = %q\n[models.\"local/model\"]\ncontext_window = 32768\nmax_output_tokens = 1024\n", server.URL+"/v1"))
 
-	fixture.runReal(0, "--trust", "--no-tools", "first")
-	fixture.runReal(0, "--no-tools", "second")
-	fixture.runReal(0, "--no-tools", "third without header")
-	_, verboseStderr := fixture.runReal(core.ExitFailure, "-v", "--no-tools", "fourth verbose fail")
+	fixture.runReal(0, "--trust", "--tools=off", "first")
+	fixture.runReal(0, "--tools=off", "second")
+	fixture.runReal(0, "--tools=off", "third without header")
+	_, verboseStderr := fixture.runReal(core.ExitFailure, "-v", "--tools=off", "fourth verbose fail")
 	if !strings.Contains(verboseStderr, "req_oiu_fail") {
 		t.Fatalf("failed run with -v must print provider request ID:\n%s", verboseStderr)
 	}
-	_, defaultStderr := fixture.runReal(core.ExitFailure, "--no-tools", "fifth default fail")
+	_, defaultStderr := fixture.runReal(core.ExitFailure, "--tools=off", "fifth default fail")
 	if strings.Contains(defaultStderr, "req_oiu_quiet_fail") {
 		t.Fatalf("failed run without -v should not append provider request ID:\n%s", defaultStderr)
 	}
@@ -700,11 +700,11 @@ func TestServer500MessageStoredAndShownWithVerbose(t *testing.T) {
 	fixture := setup(t)
 	writeConfig(fixture, fmt.Sprintf("model = \"local/model\"\n[providers.local]\nprotocol = \"openai-chat\"\nbase_url = %q\n[models.\"local/model\"]\ncontext_window = 32768\nmax_output_tokens = 1024\n", server.URL+"/v1"))
 
-	_, verboseStderr := fixture.runReal(core.ExitProviderRetry, "-v", "--trust", "--no-tools", "trigger 500")
+	_, verboseStderr := fixture.runReal(core.ExitProviderRetry, "-v", "--trust", "--tools=off", "trigger 500")
 	if !strings.Contains(verboseStderr, "backend overloaded right now") {
 		t.Fatalf("500 with -v must show provider error message:\n%s", verboseStderr)
 	}
-	_, defaultStderr := fixture.runReal(core.ExitProviderRetry, "--new", "--no-tools", "trigger 500 quietly")
+	_, defaultStderr := fixture.runReal(core.ExitProviderRetry, "--new", "--tools=off", "trigger 500 quietly")
 	if strings.Contains(defaultStderr, "backend overloaded right now") {
 		t.Fatalf("500 without -v should stay concise:\n%s", defaultStderr)
 	}
@@ -801,7 +801,7 @@ func TestMemoryPressureRetriesAcrossAllThreeAPIs(t *testing.T) {
 		defer server.Close()
 		fixture := setup(t)
 		writeConfig(fixture, fmt.Sprintf("model = \"local/model\"\n[providers.local]\nprotocol = \"openai-chat\"\nbase_url = %q\n[models.\"local/model\"]\ncontext_window = 32768\nmax_output_tokens = 1024\n", server.URL+"/v1"))
-		_, stderr := fixture.runReal(core.ExitProviderRetry, "--trust", "--no-tools", "fail repeatedly")
+		_, stderr := fixture.runReal(core.ExitProviderRetry, "--trust", "--tools=off", "fail repeatedly")
 		if !strings.Contains(stderr, "out of memory") || !strings.Contains(stderr, "memory_pressure") {
 			t.Fatalf("expected memory message on exit 9:\n%s", stderr)
 		}

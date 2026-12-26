@@ -140,10 +140,11 @@ func TestProjectHooks(t *testing.T) {
 	}
 }
 
-// TestOverridesSetVerbosityAndTools protects the verbosity and no-tools flags and their recorded origin.
+// TestOverridesSetVerbosityAndTools protects the verbosity and --tools flags and their recorded origin.
 func TestOverridesSetVerbosityAndTools(t *testing.T) {
 	loaded := Loaded{Settings: Defaults()}
-	if err := loaded.Override(Overrides{Verbosity: "quiet", NoTools: true}); err != nil {
+	tools := false
+	if err := loaded.Override(Overrides{Verbosity: "quiet", Tools: &tools}); err != nil {
 		t.Fatal(err)
 	}
 	if !loaded.Quiet() || loaded.Verbose() || loaded.Tools.Enabled || loaded.Origins["output.verbosity"].Kind != "flag" {

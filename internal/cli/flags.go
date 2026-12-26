@@ -59,8 +59,7 @@ var Flags = []Flag{
 	}},
 	{Names: []string{"--conversation", "-c"}, Value: "REF", Help: "use another conversation", misuse: runOption, set: func(options *Options, value string) error { options.Conversation = value; return nil }},
 	{Names: []string{"--trust"}, Help: "trust this directory", misuse: runOption, set: func(options *Options, _ string) error { options.Trust = true; return nil }},
-	{Names: []string{"--no-tools"}, Help: "disable Bash", misuse: runOption, set: func(options *Options, _ string) error { return setTools(options, false) }},
-	{Names: []string{"--tools"}, Help: "enable Bash, also when the settings or the start of the conversation disable it", misuse: runOption, set: func(options *Options, _ string) error { return setTools(options, true) }},
+	{Names: []string{"--tools"}, Value: "MODE", Choices: []string{"on", "off"}, Help: "turn Bash on or off, whatever the settings or the start of the conversation say", misuse: runOption, set: setTools},
 	{Names: []string{"--set"}, Value: "KEY=VALUE", Help: "override a setting without changing the settings files (repeatable)", misuse: runOption, set: func(options *Options, value string) error {
 		options.Overrides.Set = append(options.Overrides.Set, value)
 		return nil
@@ -244,12 +243,13 @@ func setVerbosity(options *Options, level string) error {
 	return nil
 }
 
-// setTools records --tools or --no-tools and refuses both together.
-func setTools(options *Options, enabled bool) error {
-	if enabled && options.Overrides.NoTools || !enabled && options.Overrides.Tools {
-		return errors.New("--tools and --no-tools are mutually exclusive")
+// setTools parses --tools. Its value is required: with an optional one, "--tools off" would turn the tools on and send "off" as the prompt.
+func setTools(options *Options, value string) error {
+	if value != "on" && value != "off" {
+		return errors.New("--tools requires on or off")
 	}
-	options.Overrides.Tools, options.Overrides.NoTools = enabled, !enabled
+	enabled := value == "on"
+	options.Overrides.Tools = &enabled
 	return nil
 }
 

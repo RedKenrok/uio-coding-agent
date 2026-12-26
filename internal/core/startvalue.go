@@ -24,8 +24,13 @@ const startValueWidth = 60
 func (start StartValue) Argument() string {
 	text := textutil.Clean(textutil.Redact(StartValueText(start.Value)))
 	switch start.Flag {
-	case "--tools", "--no-tools", "--quiet", "--verbose":
+	case "--quiet", "--verbose":
 		return start.Flag
+	case "--tools":
+		if start.Value == true {
+			return "--tools=on"
+		}
+		return "--tools=off"
 	case "--network":
 		// The bare flag means the proxy network.
 		if text == "proxy" {

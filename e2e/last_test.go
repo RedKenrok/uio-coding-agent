@@ -20,7 +20,7 @@ func TestLastAnswer(t *testing.T) {
 	fixture.run(0, "clear")
 	fixture.run(core.ExitUsage, "last")
 	fixture.run(0, "name", "original")
-	first, _ := fixture.run(0, "--no-tools", "# Result\n\n**Keep this**\n")
+	first, _ := fixture.run(0, "--tools=off", "# Result\n\n**Keep this**\n")
 	encoded, _ := fixture.run(0, "last", "--json")
 	var answer struct {
 		Conversation string          `json:"conversation_id"`
@@ -33,7 +33,7 @@ func TestLastAnswer(t *testing.T) {
 		t.Fatal(encoded, err)
 	}
 	fixture.run(0, "fork", "copy")
-	second, _ := fixture.run(0, "-c", "original", "--no-tools", "second")
+	second, _ := fixture.run(0, "-c", "original", "--tools=off", "second")
 	var newer string
 	encoded, _ = fixture.run(0, "last", "-c", "original", "--json")
 	if err := member(encoded, "run_id", &newer); err != nil {
@@ -59,13 +59,13 @@ func TestLastAnswer(t *testing.T) {
 // TestLastStructuredAnswer keeps rejected candidates out of pipelines and warns about a later failed attempt.
 func TestLastStructuredAnswer(t *testing.T) {
 	fixture := setup(t)
-	accepted, _ := fixture.run(0, "--no-tools", "--schema", yesNoSchema, `fake:json-invalid-once { "answer": true }`)
+	accepted, _ := fixture.run(0, "--tools=off", "--schema", yesNoSchema, `fake:json-invalid-once { "answer": true }`)
 	encoded, _ := fixture.run(0, "last", "--json")
 	var value json.RawMessage
 	if err := member(encoded, "output", &value); err != nil || string(value)+"\n" != accepted {
 		t.Fatal(encoded, err)
 	}
-	failed, _ := fixture.run(core.ExitUnaccepted, "--json", "--no-tools", "--schema", yesNoSchema, "fake:json-invalid")
+	failed, _ := fixture.run(core.ExitUnaccepted, "--json", "--tools=off", "--schema", yesNoSchema, "fake:json-invalid")
 	var run string
 	if err := member(failed, "run_id", &run); err != nil {
 		t.Fatal(err)

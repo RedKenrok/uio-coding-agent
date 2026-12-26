@@ -358,7 +358,7 @@ var scalars = []Entry{
 		Details: "When false, a new conversation does not declare the tool. In an older one, a call to it runs nothing and says why.",
 		value:   func(settings *Settings) any { return settings.Tools.BashSession },
 	},
-	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --no-tools.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},
+	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --tools=off.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},
 	{
 		Key:         "tools.executable_hints",
 		Summary:     "Commands added to the built-in ones that the system prompt names when they are on PATH.",
@@ -445,7 +445,7 @@ var recordLeaves = map[string]map[string]Entry{
 	},
 	"models": {
 		"extends":      {Summary: "Base model record (PROVIDER/MODEL) whose fields this record inherits before applying its own overrides.", Details: "Must name an existing embedded, downloaded or configured model record without forming a cycle."},
-		"tool_support": {Summary: "Whether the model accepts tool calls; unsupported needs --no-tools.", Allowed: ToolSupports},
+		"tool_support": {Summary: "Whether the model accepts tool calls; unsupported needs --tools=off.", Allowed: ToolSupports},
 		"image_input": {
 			Summary: "Whether the model reads images; only supported lets --file, piped input and commands send them.",
 			Allowed: ImageInputs,

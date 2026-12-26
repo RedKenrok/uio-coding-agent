@@ -8,7 +8,7 @@ uio settings set \
   providers.local.base_url http://localhost:11434/v1 \
   providers.local.api_key_env ''
 uio models local
-uio --model local/MODEL --no-tools "hello"
+uio --model local/MODEL --tools=off "hello"
 ```
 
 `uio` appends `/chat/completions`, `/responses`, `/messages`, `/models/{model}:streamGenerateContent` and `/models` to `base_url`, so `base_url` usually ends in `/v1` (including for Anthropic-compatible servers) or `/v1beta` for native Gemini endpoints. A server that exposes two APIs can be added twice under two names. Set `api_key_env` to an environment variable name for hosted gateways, or `''` to send no `Authorization` header. HTTP/HTTPS URLs may not contain credentials, queries or fragments.

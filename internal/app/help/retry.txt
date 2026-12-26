@@ -1,4 +1,4 @@
-uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait | --wait=SECONDS] [--output FILE] [--trust] [--no-tools | --tools] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json | --json-stream]
+uio retry [-c REF] [--repeat] [--expect RUN_ID] [--wait | --wait=SECONDS] [--output FILE] [--trust] [--tools=on | --tools=off] [--set KEY=VALUE] [--network] [--max-steps N] [--max-tokens N] [--timeout SECONDS] [--json | --json-stream]
 
 Send the latest prompt of the attached conversation, or the one -c names, again
 as a new run. It reuses the stored text, piped input, attached files and
@@ -18,7 +18,7 @@ stays in the history, so the model sees what it already did.
 Without --repeat, retry only sends a prompt whose run failed, stopped or was
 interrupted before it ran anything. It keeps stricter limits of the earlier
 run: no tools, fewer steps, fewer tokens, a shorter timeout and less network.
---tools and --network give access back for this run. Extra access that a flag
+--tools=on and --network give access back for this run. Extra access that a flag
 gave to the earlier run alone is not renewed. The values that the conversation
 started with apply as for a prompt, and flags of a retry never change them. It
 never undoes files or reruns old tool calls. To change the model or the input,

@@ -146,7 +146,7 @@ func prepareTurn(ctx context.Context, dependencies Dependencies, request PromptR
 	if notice, err := dependencies.Store.Notice(ctx); err != nil {
 		return turn{}, exitcode.With(core.ExitFailure, err)
 	} else if notice {
-		_ = dependencies.Presentation.Line(output.Warning, "uio: The shell sandbox is off, so Bash runs with your permissions, including files and network. Use --no-tools to disable execution.")
+		_ = dependencies.Presentation.Line(output.Warning, "uio: The shell sandbox is off, so Bash runs with your permissions, including files and network. Use --tools=off to disable execution.")
 	}
 	return currentTurn, nil
 }
@@ -216,7 +216,7 @@ func (currentTurn *turn) discoverPinned(ctx context.Context, dependencies Depend
 	return currentTurn.discover(ctx, dependencies, request.Trust)
 }
 
-// discoverGrantedTools discovers skills and executable hints when a conversation that started with --no-tools enables tools for the first time, keeping the original captured instruction files intact so the cached prompt prefix stays unchanged.
+// discoverGrantedTools discovers skills and executable hints when a conversation that started with --tools=off enables tools for the first time, keeping the original captured instruction files intact so the cached prompt prefix stays unchanged.
 func (currentTurn *turn) discoverGrantedTools(ctx context.Context, dependencies Dependencies, request PromptRequest) error {
 	hadTools, err := dependencies.Store.HadTools(ctx, request.Conversation.ID)
 	if err != nil {
@@ -321,7 +321,7 @@ func (currentTurn *turn) requestSkill(ctx context.Context, dependencies Dependen
 		return nil
 	}
 	if !currentTurn.catalog.Tools.Enabled {
-		return exitcode.With(core.ExitUsage, errors.New("explicit skills require tools; add --tools, or enable tools in the settings"))
+		return exitcode.With(core.ExitUsage, errors.New("explicit skills require tools; add --tools=on, or enable tools in the settings"))
 	}
 	skillCatalog := currentTurn.message.Skills
 	if currentTurn.discovered() == nil {

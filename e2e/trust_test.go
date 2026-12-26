@@ -52,9 +52,9 @@ func TestTrustNoTTYAndResolvedPaths(t *testing.T) {
 	}
 }
 
-// TestPermissionsWarningOnlyWithTools protects the one-time warning for Bash without the shell sandbox: a run with --no-tools or with the sandbox on neither prints it nor uses up its single display, so the first run with tools and without the sandbox still prints it and later runs do not.
+// TestPermissionsWarningOnlyWithTools protects the one-time warning for Bash without the shell sandbox: a run with --tools=off or with the sandbox on neither prints it nor uses up its single display, so the first run with tools and without the sandbox still prints it and later runs do not.
 func TestPermissionsWarningOnlyWithTools(t *testing.T) {
-	const warning = "Use --no-tools to disable execution"
+	const warning = "Use --tools=off to disable execution"
 	fixture := setup(t)
 	writeConfig(fixture, "[sandbox]\nenabled = true\n")
 	if _, stderr := fixture.run(0, "--trust", "sandboxed"); strings.Contains(stderr, warning) {
@@ -62,13 +62,13 @@ func TestPermissionsWarningOnlyWithTools(t *testing.T) {
 	}
 	writeConfig(fixture, "[sandbox]\nenabled = false\n")
 	fixture.run(0, "clear")
-	if _, stderr := fixture.run(0, "--trust", "--no-tools", "first"); strings.Contains(stderr, warning) {
+	if _, stderr := fixture.run(0, "--trust", "--tools=off", "first"); strings.Contains(stderr, warning) {
 		t.Fatal(stderr)
 	}
-	if _, stderr := fixture.run(0, "--trust", "--tools", "second"); !strings.Contains(stderr, warning) {
+	if _, stderr := fixture.run(0, "--trust", "--tools=on", "second"); !strings.Contains(stderr, warning) {
 		t.Fatal(stderr)
 	}
-	if _, stderr := fixture.run(0, "--tools", "third"); strings.Contains(stderr, warning) {
+	if _, stderr := fixture.run(0, "--tools=on", "third"); strings.Contains(stderr, warning) {
 		t.Fatal(stderr)
 	}
 }

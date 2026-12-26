@@ -34,7 +34,7 @@ func TestCustomEndpointSettingsAndToolRefusal(t *testing.T) {
 	recorder.mutex.Lock()
 	recorder.command = ""
 	recorder.mutex.Unlock()
-	fixture.runReal(0, "--no-tools", "text only")
+	fixture.runReal(0, "--tools=off", "text only")
 	requests := recorder.snapshot()
 	if len(requests) != 1 {
 		t.Fatal(len(requests))

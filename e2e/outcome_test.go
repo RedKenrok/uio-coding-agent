@@ -20,7 +20,7 @@ func TestProviderFailureEndings(t *testing.T) {
 		fakeProvider := newRecorder(t, "")
 		fakeProvider.status = testCase.status
 		fakeProvider.configure(fixture, "")
-		stdout, stderr := fixture.runReal(testCase.code, "--no-tools", "--json", "hello")
+		stdout, stderr := fixture.runReal(testCase.code, "--tools=off", "--json", "hello")
 		var envelope struct {
 			Status  string  `json:"status"`
 			Cause   string  `json:"cause"`

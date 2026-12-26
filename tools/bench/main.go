@@ -606,7 +606,7 @@ func measureCase(binaries []binaryInfo, protocol, caseName string, turns, warmup
 			}
 		}
 	}
-	seedArguments := []string{"--no-tools", "hello"}
+	seedArguments := []string{"--set=tools.enabled=false", "hello"}
 	if operation == "skill" {
 		seedArguments = []string{"--trust", "hello"}
 	}
@@ -631,7 +631,7 @@ func measureCase(binaries []binaryInfo, protocol, caseName string, turns, warmup
 	for seedIndex := 0; seedIndex < turns; seedIndex++ {
 		arguments := seedArguments
 		// Tool access only changes the default seed, so the other seeds keep their meaning.
-		if len(arguments) == 2 && arguments[0] == "--no-tools" && controls.seedAccess[seedIndex%len(controls.seedAccess)] == "on" {
+		if len(arguments) == 2 && arguments[0] == "--set=tools.enabled=false" && controls.seedAccess[seedIndex%len(controls.seedAccess)] == "on" {
 			arguments = []string{"--trust", arguments[1]}
 		}
 		seeder := binaries[0].Path
@@ -721,7 +721,7 @@ func measureCase(binaries []binaryInfo, protocol, caseName string, turns, warmup
 			if recorder != nil {
 				recorder.begin(operation)
 			}
-			arguments := []string{"-v", "--no-tools", "hello"}
+			arguments := []string{"-v", "--set=tools.enabled=false", "hello"}
 			if catalog != "none" {
 				arguments = []string{"-v", "--trust", "hello"}
 			}

@@ -142,11 +142,11 @@ func TestModelEvaluationViews(t *testing.T) {
 	fixture := setup(t)
 	server := newEvaluationServer(t)
 	server.configure(fixture, false)
-	fixture.runReal(0, "--no-tools", "--name", "base", "--effort", "low", "first question")
+	fixture.runReal(0, "--tools=off", "--name", "base", "--effort", "low", "first question")
 	fixture.runReal(0, "continue", "base")
 	fixture.runReal(0, "fork", "alt")
-	fixture.runReal(0, "--no-tools", "--model", "chat/m", "second question")
-	fixture.runReal(0, "--no-tools", "-c", "base", "--model", "native/m", "second question")
+	fixture.runReal(0, "--tools=off", "--model", "chat/m", "second question")
+	fixture.runReal(0, "--tools=off", "-c", "base", "--model", "native/m", "second question")
 
 	output, _ := fixture.runReal(0, "status", "--requests", "-c", "base", "--json")
 	var rows []usageJSON
@@ -222,7 +222,7 @@ func TestModelEvaluationViews(t *testing.T) {
 	}
 
 	server.configure(fixture, true)
-	fixture.runReal(0, "--no-tools", "--name", "summary", "third question")
+	fixture.runReal(0, "--tools=off", "--name", "summary", "third question")
 	output, _ = fixture.runReal(0, "history", "-c", "summary", "--reasoning", "--json")
 	var reasoning []struct {
 		Text  *string         `json:"reasoning"`

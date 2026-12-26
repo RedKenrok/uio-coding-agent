@@ -362,7 +362,7 @@ func TestEveryToolHelperIsReaped(t *testing.T) {
 func TestRefusedCallReplaysAfterKill(t *testing.T) {
 	fixture := setup(t)
 	ready := filepath.Join(filepath.Dir(fixture.dataDirectory), "ready-refused")
-	command := fixture.command("--no-tools", "fake:tools")
+	command := fixture.command("--tools=off", "fake:tools")
 	command.Env = append(command.Env, "UIO_TEST_PAUSE=after_tool_result", "UIO_TEST_READY="+ready)
 	command.Stdout, command.Stderr = io.Discard, io.Discard
 	if err := command.Start(); err != nil {
@@ -383,7 +383,7 @@ func TestRefusedCallReplaysAfterKill(t *testing.T) {
 		t.Fatal(refusal)
 	}
 	request := filepath.Join(filepath.Dir(fixture.dataDirectory), "request.json")
-	next := fixture.command("--no-tools", "after the kill")
+	next := fixture.command("--tools=off", "after the kill")
 	next.Env = append(next.Env, "UIO_TEST_REQUEST="+request)
 	if output, err := next.CombinedOutput(); err != nil {
 		t.Fatal(string(output), err)

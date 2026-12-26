@@ -27,7 +27,7 @@ Usage:
   uio retry [--repeat]                  send the latest prompt again
 
 Examples:
-  git diff | uio --no-tools "explain the risk"
+  git diff | uio --tools=off "explain the risk"
   uio --schema result.json "classify this failure"
   uio diff --stat && uio undo --dry-run
 
@@ -59,7 +59,7 @@ Delegating:
   uio --name NAME "TASK"        start the subagent NAME, or continue it
   uio --name a "..." & uio --name b "..." & wait
                                 run subagents in parallel
-  Options: --model MODEL, --effort LEVEL, --no-tools, --file PATH, --references,
+  Options: --model MODEL, --effort LEVEL, --tools=off, --file PATH, --references,
   --max-steps N, --max-tokens N, --timeout SECONDS, --json.
   A subagent starts without this conversation, so give it every fact it needs.
   Its limits can only be lower than this run's. Its answer is printed on stdout.

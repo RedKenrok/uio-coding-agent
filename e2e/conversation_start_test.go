@@ -71,8 +71,8 @@ func TestStartFlagsStay(t *testing.T) {
 		other    any
 		notice   string
 	}{
-		{[]string{"--no-tools"}, "tools.enabled", false, []string{"--tools"}, true, "--no-tools"},
-		{[]string{"--tools"}, "tools.enabled", true, []string{"--no-tools"}, false, "--tools"},
+		{[]string{"--tools=off"}, "tools.enabled", false, []string{"--tools=on"}, true, "--tools=off"},
+		{[]string{"--tools=on"}, "tools.enabled", true, []string{"--tools=off"}, false, "--tools=on"},
 		{[]string{"--network"}, "sandbox.network", "proxy", []string{"--network=off"}, "off", "--network"},
 		{[]string{"--network=on"}, "sandbox.network", "on", []string{"--network"}, "proxy", "--network=on"},
 		{[]string{"--max-steps", "5"}, "limits.max_steps", 5.0, []string{"--max-steps", "4"}, 4.0, "--max-steps 5"},
@@ -284,22 +284,24 @@ func TestStartValueHidesSettings(t *testing.T) {
 	}
 }
 
-// TestToolsFlag protects --tools. It wins over settings that disable tools, cannot be combined with --no-tools, and does not give a model tools that it does not support.
+// TestToolsFlag protects --tools. It wins over settings that disable tools, takes its value with = or a space, uses the last value when it is repeated, and does not give a model tools that it does not support.
 func TestToolsFlag(t *testing.T) {
 	fixture := setup(t)
 	writeConfig(fixture, "[tools]\nenabled = false\n")
 	fixture.run(0, "--trust", "first")
 	expectSetting(fixture, "settings file", "tools.enabled", false)
-	fixture.run(0, "--trust", "--tools", "second")
-	expectSetting(fixture, "--tools", "tools.enabled", true)
+	fixture.run(0, "--trust", "--tools=on", "second")
+	expectSetting(fixture, "--tools=on", "tools.enabled", true)
 	fixture.run(0, "third")
-	expectSetting(fixture, "after --tools", "tools.enabled", false)
-	for _, arguments := range [][]string{{"--tools", "--no-tools", "x"}, {"--no-tools", "--tools", "x"}, {"retry", "--tools", "--no-tools"}, {"settings", "--tools", "--no-tools"}} {
-		if _, diagnostic := fixture.run(2, arguments...); !strings.Contains(diagnostic, "--tools and --no-tools are mutually exclusive") {
+	expectSetting(fixture, "after --tools=on", "tools.enabled", false)
+	fixture.run(0, "--tools=off", "--tools", "on", "fourth")
+	expectSetting(fixture, "--tools on", "tools.enabled", true)
+	for _, arguments := range [][]string{{"--tools", "task"}, {"--tools=", "task"}, {"--tools=true", "task"}} {
+		if _, diagnostic := fixture.run(2, arguments...); !strings.Contains(diagnostic, "--tools requires on or off") {
 			t.Fatal(arguments, diagnostic)
 		}
 	}
-	if settings, _ := fixture.run(0, "settings", "--tools", "get", "tools.enabled"); !strings.Contains(settings, "tools.enabled = true  (flag --tools)") {
+	if settings, _ := fixture.run(0, "settings", "--tools=on", "get", "tools.enabled"); !strings.Contains(settings, "tools.enabled = true  (flag --tools)") {
 		t.Fatal(settings)
 	}
 }
@@ -368,8 +370,8 @@ func TestStartOfOtherConversations(t *testing.T) {
 // TestOnlyStoredPromptsStart protects what counts as the start. A preview and a prompt that is refused before it is stored set nothing. A stored first prompt sets the values even when it fails or is cancelled.
 func TestOnlyStoredPromptsStart(t *testing.T) {
 	fixture := setup(t)
-	fixture.run(0, "--dry-run", "--trust", "--no-tools", "preview")
-	fixture.run(2, "--no-tools", "/skill:missing explain")
+	fixture.run(0, "--dry-run", "--trust", "--tools=off", "preview")
+	fixture.run(2, "--tools=off", "/skill:missing explain")
 	fixture.run(0, "--trust", "first")
 	expectSetting(fixture, "after a refused prompt", "tools.enabled", true)
 
@@ -438,21 +440,21 @@ func TestTwoFirstPrompts(t *testing.T) {
 // TestRetryKeepsStart protects retry. It runs with the start values, never sets any, gives back tools or network only through its own flags, and does not renew extra access that a flag gave one prompt.
 func TestRetryKeepsStart(t *testing.T) {
 	fixture := setup(t)
-	fixture.run(0, "--trust", "--no-tools", "first")
-	fixture.run(0, "retry", "--repeat", "--trust", "--tools", "--max-steps", "5")
-	expectSetting(fixture, "retry --tools", "tools.enabled", true)
+	fixture.run(0, "--trust", "--tools=off", "first")
+	fixture.run(0, "retry", "--repeat", "--trust", "--tools=on", "--max-steps", "5")
+	expectSetting(fixture, "retry --tools=on", "tools.enabled", true)
 	fixture.run(0, "second")
 	expectSetting(fixture, "prompt after a retry", "tools.enabled", false)
 	expectSetting(fixture, "prompt after a retry", "limits.max_steps", 50.0)
-	fixture.run(0, "--tools", "--network", "--max-steps", "4", "third")
+	fixture.run(0, "--tools=on", "--network", "--max-steps", "4", "third")
 	fixture.run(0, "retry", "--repeat")
 	expectSetting(fixture, "retry of extra access", "tools.enabled", false)
 	expectSetting(fixture, "retry of extra access", "sandbox.network", "off")
 	expectSetting(fixture, "retry of a stricter limit", "limits.max_steps", 4.0)
-	fixture.run(0, "--tools", "--no-stdin", "fourth")
+	fixture.run(0, "--tools=on", "--no-stdin", "fourth")
 	fixture.run(0, "retry", "--repeat", "--set", "sandbox.network=on")
 	expectSetting(fixture, "retry --set", "sandbox.network", "on")
-	if flags := latestSettings(fixture, "primary").startFlags(); !slices.Equal(flags, []string{"--no-tools"}) {
+	if flags := latestSettings(fixture, "primary").startFlags(); !slices.Equal(flags, []string{"--tools=off"}) {
 		t.Fatal(flags)
 	}
 

@@ -42,9 +42,9 @@ Kept until another prompt changes them:
 
 Kept for the whole conversation when they are on its first prompt, and for one
 prompt only on a later one:
-  \-\-no\-tools            disable Bash
-  \-\-tools               enable Bash, also when the settings or the first
-                        prompt disabled it
+  \-\-tools=on, \-\-tools=off
+                        turn Bash on or off, whatever the settings or the first
+                        prompt chose
   \-\-network             let sandboxed commands use the proxy network (use
                         \-\-network=on for full access)
   \-\-max\-steps N, \-\-max\-tokens N, \-\-timeout SECONDS
@@ -236,7 +236,7 @@ after the inherited history, and requires trust for the new folder.
 Send the latest prompt again as a new run.
 .PP
 .nf
-uio retry [\-c REF] [\-\-repeat] [\-\-expect RUN_ID] [\-\-wait | \-\-wait=SECONDS] [\-\-output FILE] [\-\-trust] [\-\-no\-tools | \-\-tools] [\-\-set KEY=VALUE] [\-\-network] [\-\-max\-steps N] [\-\-max\-tokens N] [\-\-timeout SECONDS] [\-\-json | \-\-json\-stream]
+uio retry [\-c REF] [\-\-repeat] [\-\-expect RUN_ID] [\-\-wait | \-\-wait=SECONDS] [\-\-output FILE] [\-\-trust] [\-\-tools=on | \-\-tools=off] [\-\-set KEY=VALUE] [\-\-network] [\-\-max\-steps N] [\-\-max\-tokens N] [\-\-timeout SECONDS] [\-\-json | \-\-json\-stream]
 
 Send the latest prompt of the attached conversation, or the one \-c names, again
 as a new run. It reuses the stored text, piped input, attached files and
@@ -256,7 +256,7 @@ stays in the history, so the model sees what it already did.
 Without \-\-repeat, retry only sends a prompt whose run failed, stopped or was
 interrupted before it ran anything. It keeps stricter limits of the earlier
 run: no tools, fewer steps, fewer tokens, a shorter timeout and less network.
-\-\-tools and \-\-network give access back for this run. Extra access that a flag
+\-\-tools=on and \-\-network give access back for this run. Extra access that a flag
 gave to the earlier run alone is not renewed. The values that the conversation
 started with apply as for a prompt, and flags of a retry never change them. It
 never undoes files or reruns old tool calls. To change the model or the input,
@@ -459,8 +459,8 @@ comma\-separated items and maps as name=value pairs, for example:
   uio settings add sandbox.allowed_domains api.example.com
 
 The prompt flags \-\-model, \-\-effort, \-\-subagent\-model, \-\-subagent\-effort,
-\-\-max\-steps, \-\-max\-tokens, \-\-timeout, \-\-no\-tools, \-\-tools, \-\-set and \-\-network
-show the settings a prompt with those flags would use. With \-c REF, "conversation
+\-\-max\-steps, \-\-max\-tokens, \-\-timeout, \-\-tools, \-\-set and \-\-network show
+the settings a prompt with those flags would use. With \-c REF, "conversation
 start" marks a value that a flag of its first prompt chose.
 .fi
 .SS doctor
@@ -706,11 +706,11 @@ uio exits 6.
   uio trust remove DIR       stop trusting DIR
 
 Without tools the model answers in text and cannot run commands:
-  uio \-\-no\-tools "explain this code"
+  uio \-\-tools=off "explain this code"
   uio settings set tools.enabled false     for every run
 
-\-\-network, \-\-no\-tools and \-\-tools stay for the whole conversation when they are
-on its first prompt. On a later prompt they count for that prompt only.
+\-\-network and \-\-tools stay for the whole conversation when they are on its first
+prompt. On a later prompt they count for that prompt only.
 
 Inside an agent run, uio only starts subagents and inspects; it cannot change
 settings, trust or the shell's conversation. A subagent can only inspect its

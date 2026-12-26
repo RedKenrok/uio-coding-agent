@@ -38,7 +38,7 @@ func TestSettingsEditsKeepEpochAndEndpointSwitchResets(t *testing.T) {
 	fixture := setup(t)
 	fakeProvider := delegateRecorder(t, "")
 	fakeProvider.configure(fixture, "")
-	fixture.runReal(0, "--trust", "--no-tools", "first")
+	fixture.runReal(0, "--trust", "--tools=off", "first")
 	database := fixture.database()
 	var firstEpoch int64
 	if err := database.QueryRow("SELECT max(id) FROM projection_epochs").Scan(&firstEpoch); err != nil {
@@ -57,7 +57,7 @@ func TestSettingsEditsKeepEpochAndEndpointSwitchResets(t *testing.T) {
 	if err := os.WriteFile(file, []byte(updated), 0600); err != nil {
 		t.Fatal(err)
 	}
-	fixture.runReal(0, "--trust", "--no-tools", "second")
+	fixture.runReal(0, "--trust", "--tools=off", "second")
 	var epoch int64
 	if err := database.QueryRow("SELECT max(id) FROM projection_epochs").Scan(&epoch); err != nil || epoch != firstEpoch {
 		t.Fatal("price/limit edit reset epoch", epoch, firstEpoch, err)
@@ -85,7 +85,7 @@ func TestSettingsEditsKeepEpochAndEndpointSwitchResets(t *testing.T) {
 	if err := os.WriteFile(file, []byte(updated), 0600); err != nil {
 		t.Fatal(err)
 	}
-	fixture.runReal(0, "--trust", "--no-tools", "third")
+	fixture.runReal(0, "--trust", "--tools=off", "third")
 	if err := database.QueryRow("SELECT max(id) FROM projection_epochs").Scan(&epoch); err != nil || epoch == firstEpoch {
 		t.Fatal("service switch reused old epoch", epoch, err)
 	}

@@ -24,9 +24,8 @@ type Overrides struct {
 	MaxTokens      *int64
 	// Verbosity is empty when no verbosity flag was given.
 	Verbosity string
-	// Tools and NoTools are --tools and --no-tools. At most one is set.
-	Tools   bool
-	NoTools bool
+	// Tools is --tools=on or --tools=off, or nil without the flag.
+	Tools *bool
 	// Network overrides sandbox.network: "proxy" for bare --network, or an explicit mode such as "on" for --network=on.
 	Network string
 	// Set holds the KEY=VALUE overrides from --set flags.
@@ -37,7 +36,7 @@ type Overrides struct {
 func (overrides Overrides) Empty() bool {
 	return overrides.Model == nil && overrides.Effort == nil && overrides.SubagentModel == nil && overrides.SubagentEffort == nil &&
 		overrides.MaxSteps == nil && overrides.Timeout == nil && overrides.MaxTokens == nil &&
-		overrides.Verbosity == "" && !overrides.Tools && !overrides.NoTools && overrides.Network == "" && len(overrides.Set) == 0
+		overrides.Verbosity == "" && overrides.Tools == nil && overrides.Network == "" && len(overrides.Set) == 0
 }
 
 // Override layers the environment and then command-line overrides over the loaded files, for a command that does not continue a conversation.
@@ -128,11 +127,8 @@ func (overrides Overrides) assignments() ([]core.StartValue, error) {
 	if overrides.MaxTokens != nil {
 		add("limits.max_tokens", *overrides.MaxTokens, "--max-tokens")
 	}
-	if overrides.Tools {
-		add("tools.enabled", true, "--tools")
-	}
-	if overrides.NoTools {
-		add("tools.enabled", false, "--no-tools")
+	if overrides.Tools != nil {
+		add("tools.enabled", *overrides.Tools, "--tools")
 	}
 	if overrides.Network != "" {
 		add("sandbox.network", overrides.Network, "--network")

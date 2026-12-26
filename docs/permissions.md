@@ -5,10 +5,10 @@ Bash commands run inside the [shell sandbox](#shell-sandbox) by default: they ca
 ```sh
 uio trust list
 uio trust remove /absolute/path/to/project
-uio --no-tools "explain this code"
+uio --tools=off "explain this code"
 ```
 
-The first prompt with tools in an untrusted directory asks on `/dev/tty` to trust the directory and its descendants. If the folder is not a Git root, the prompt warns how many nested Git repositories sit below it. The prompt lists each instruction file with its estimated tokens (or `none`), and each skill with its path and estimated tokens, below a heading with their number and total tokens. The total is left out when a skill cannot be read or is over 1 MiB. Any `.agents/uio.toml` file requires its own confirmation, even with `--no-tools`, and asks again whenever its content changes. Declining or having no terminal exits 6; pass `--trust` in scripts when you choose to trust upfront. Trust uses resolved paths; `uio trust remove DIR` also revokes project settings trust below `DIR`.
+The first prompt with tools in an untrusted directory asks on `/dev/tty` to trust the directory and its descendants. If the folder is not a Git root, the prompt warns how many nested Git repositories sit below it. The prompt lists each instruction file with its estimated tokens (or `none`), and each skill with its path and estimated tokens, below a heading with their number and total tokens. The total is left out when a skill cannot be read or is over 1 MiB. Any `.agents/uio.toml` file requires its own confirmation, even with `--tools=off`, and asks again whenever its content changes. Declining or having no terminal exits 6; pass `--trust` in scripts when you choose to trust upfront. Trust uses resolved paths; `uio trust remove DIR` also revokes project settings trust below `DIR`.
 
 With `sandbox.enabled = false`, the first tool-enabled run prints a one-time warning on stderr and commands run with your OS permissions. An agent can never grant trust; see [invocation constraints](reference/commands.md#invocation-constraints) and [undo](data-and-recovery.md#undo-the-file-changes-of-a-run).
 
@@ -25,7 +25,7 @@ On the first prompt of a conversation, `--network` also counts for the prompts a
 
 uio does not run commands when the project is your home folder, a folder above it, or `/`, because your keys and private files would then be part of the project. Start uio in a subfolder instead. A Git repository in your home folder, such as one for dotfiles, does not count as the project of the folders below it.
 
-macOS itself enforces the sandbox. When the sandbox cannot start, tool calls are refused until you disable the sandbox at your own risk (`uio settings set sandbox.enabled false`) or use `--no-tools` ([supported systems](installation.md#supported-systems)).
+macOS itself enforces the sandbox. When the sandbox cannot start, tool calls are refused until you disable the sandbox at your own risk (`uio settings set sandbox.enabled false`) or use `--tools=off` ([supported systems](installation.md#supported-systems)).
 
 With the sandbox enabled, commands:
 

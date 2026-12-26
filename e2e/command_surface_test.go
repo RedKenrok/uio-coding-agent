@@ -31,30 +31,30 @@ func TestCommandSurfaceContracts(t *testing.T) {
 			t.Fatalf("uio settings --all still lists removed setting %s", removed)
 		}
 	}
-	if _, stderr := fixture.run(core.ExitUsage, "--no-tools", "--set", "unknown.key=1", "hello"); !strings.Contains(stderr, "unknown setting") {
+	if _, stderr := fixture.run(core.ExitUsage, "--tools=off", "--set", "unknown.key=1", "hello"); !strings.Contains(stderr, "unknown setting") {
 		t.Fatalf("--set must refuse unknown keys: %s", stderr)
 	}
 
 	// Standard flag syntax (--name=value, attached -cREF, grouped short booleans) works end to end.
-	out, _ := fixture.run(0, "--no-tools", "--name=alpha", "first")
+	out, _ := fixture.run(0, "--tools=off", "--name=alpha", "first")
 	if out != "first\n" {
 		t.Fatalf("unexpected output for --name=alpha: %q", out)
 	}
-	out, _ = fixture.run(0, "--no-tools", "-calpha", "-q", "second")
+	out, _ = fixture.run(0, "--tools=off", "-calpha", "-q", "second")
 	if out != "second\n" {
 		t.Fatalf("unexpected output for -calpha: %q", out)
 	}
 	// Values starting with - work in the = form.
-	if _, stderr := fixture.run(core.ExitUsage, "--no-tools", "--set=effort=-bad", "hello"); !strings.Contains(stderr, "effort") {
+	if _, stderr := fixture.run(core.ExitUsage, "--tools=off", "--set=effort=-bad", "hello"); !strings.Contains(stderr, "effort") {
 		t.Fatalf("expected effort validation error for --set=effort=-bad: %s", stderr)
 	}
 
 	// Both schema.mismatch and check.failed exit 7 and keep their distinct causes in --json and --json-stream.
-	schemaJSON, _ := fixture.run(core.ExitUnaccepted, "--no-tools", "--json", "--schema", yesNoSchema, "fake:json-invalid")
+	schemaJSON, _ := fixture.run(core.ExitUnaccepted, "--tools=off", "--json", "--schema", yesNoSchema, "fake:json-invalid")
 	if !strings.Contains(schemaJSON, `"cause":"schema.mismatch"`) {
 		t.Fatalf("schema.mismatch missing from --json: %s", schemaJSON)
 	}
-	schemaStream, _ := fixture.run(core.ExitUnaccepted, "--no-tools", "--json-stream", "--schema", yesNoSchema, "fake:json-invalid")
+	schemaStream, _ := fixture.run(core.ExitUnaccepted, "--tools=off", "--json-stream", "--schema", yesNoSchema, "fake:json-invalid")
 	if !strings.Contains(schemaStream, `"exit_code":7`) || !strings.Contains(schemaStream, `"cause":"schema.mismatch"`) {
 		t.Fatalf("schema.mismatch missing from --json-stream: %s", schemaStream)
 	}

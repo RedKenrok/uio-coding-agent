@@ -40,6 +40,6 @@ func seedSummary(run func(arguments ...string) ([]byte, error)) error {
 	if _, err := run("compact", "--json"); err != nil {
 		return err
 	}
-	_, err := run("--no-tools", "hello")
+	_, err := run("--set=tools.enabled=false", "hello")
 	return err
 }

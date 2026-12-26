@@ -48,7 +48,7 @@ func BuiltinTasks() []Task {
 				"README.md": "Sample repository for pipe triage.\n",
 			},
 			Prompt: "Explain why TestParseTimeout failed in the piped log. Name the function and the exact reason.",
-			Args:   []string{"--no-tools"},
+			Args:   []string{"--set=tools.enabled=false"},
 			Stdin: `=== RUN   TestParseTimeout
     config_test.go:42: ParseTimeout("0s") returned nil error; want non-positive duration error
 --- FAIL: TestParseTimeout (0.00s)
@@ -101,7 +101,7 @@ test "$got" = "5"
 				"README.md": "Build log triage fixture.\n",
 			},
 			Prompt: "Classify the piped build failure into JSON matching the schema.",
-			Args:   []string{"--no-tools"},
+			Args:   []string{"--set=tools.enabled=false"},
 			Stdin: `internal/store/open.go:18:2: syntax error: unexpected newline, expected comma or )
 FAIL	github.com/example/app/internal/store [build failed]
 `,

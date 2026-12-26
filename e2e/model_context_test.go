@@ -292,7 +292,7 @@ func TestPlainTextToolResultsAllProtocols(t *testing.T) {
 	}
 }
 
-// TestSkillsGrantedAfterNoToolsFirstTurn protects Plan 3 item 7: a conversation started with --no-tools omits skills on turn 1, then --tools adds the skill catalog and command hints to the "Tool access has been granted." notice on turn 2 while keeping turn 1 unchanged.
+// TestSkillsGrantedAfterNoToolsFirstTurn protects Plan 3 item 7: a conversation started with --tools=off omits skills on turn 1, then --tools=on adds the skill catalog and command hints to the "Tool access has been granted." notice on turn 2 while keeping turn 1 unchanged.
 func TestSkillsGrantedAfterNoToolsFirstTurn(t *testing.T) {
 	fixture := setup(t)
 	var mutex sync.Mutex
@@ -312,17 +312,17 @@ func TestSkillsGrantedAfterNoToolsFirstTurn(t *testing.T) {
 	installSkill(t, fixture.workingDirectory, "folded", "folded")
 
 	// Turn 1 without tools: no skill catalog in message 1.
-	fixture.runReal(0, "--no-tools", "just answer")
+	fixture.runReal(0, "--tools=off", "just answer")
 	mutex.Lock()
 	firstMessages := requests[0]["messages"].([]any)
 	mutex.Unlock()
 	turn1User, _ := firstMessages[1].(map[string]any)["content"].(string)
 	if strings.Contains(turn1User, "[folded]") {
-		t.Fatalf("turn 1 with --no-tools should omit skills: %q", turn1User)
+		t.Fatalf("turn 1 with --tools=off should omit skills: %q", turn1User)
 	}
 
 	// Turn 2 with tools enabled: turn 1 prefix stays identical, turn 2 grants tools and includes the skill catalog, and /skill:folded works.
-	fixture.runReal(0, "--trust", "--tools", "/skill:folded now use tools")
+	fixture.runReal(0, "--trust", "--tools=on", "/skill:folded now use tools")
 	mutex.Lock()
 	secondMessages := requests[1]["messages"].([]any)
 	mutex.Unlock()

@@ -139,7 +139,7 @@ func TestResponsesTerminalCompletedText(t *testing.T) {
 				fakeProvider.deltas = testCase.deltas
 				fakeProvider.emptyOutput = emptyOutput
 				fakeProvider.configure(fixture, "")
-				command := fixture.real("--no-tools", "explain the code")
+				command := fixture.real("--tools=off", "explain the code")
 				terminal, err := pty.Start(command)
 				if err != nil {
 					t.Fatal(err)
@@ -227,7 +227,7 @@ func TestResponsesEmptyEnvelopeJSON(t *testing.T) {
 	fakeProvider := newRecorder(t, "")
 	fakeProvider.emptyOutput = true
 	fakeProvider.configure(fixture, "")
-	output, _ := fixture.runReal(0, "--no-tools", "--json", "reply with a short answer")
+	output, _ := fixture.runReal(0, "--tools=off", "--json", "reply with a short answer")
 	var result struct {
 		Response string
 		Status   string
@@ -549,11 +549,11 @@ func TestFailedRequestsKeepUserMessages(t *testing.T) {
 	fakeProvider := newRecorder(t, "")
 	fakeProvider.status = 400
 	fakeProvider.configure(fixture, "")
-	_, stderr := fixture.runReal(1, "--no-tools", "first")
+	_, stderr := fixture.runReal(1, "--tools=off", "first")
 	if strings.Contains(stderr, "test-secret") {
 		t.Fatal(stderr)
 	}
-	fixture.runReal(1, "--no-tools", "second")
+	fixture.runReal(1, "--tools=off", "second")
 	var resets int
 	if err := fixture.database().QueryRow(`SELECT count(*) FROM events WHERE kind='projection_reset'`).Scan(&resets); err != nil {
 		t.Fatal(err)
@@ -812,8 +812,8 @@ func TestToolsSwitchKeepsEpoch(t *testing.T) {
 	fakeProvider := newRecorder(t, "")
 	fakeProvider.configure(fixture, "")
 	fixture.runReal(0, "--trust", "first")
-	fixture.runReal(0, "--no-tools", "second")
-	fixture.runReal(0, "--no-tools", "third")
+	fixture.runReal(0, "--tools=off", "second")
+	fixture.runReal(0, "--tools=off", "third")
 	fixture.runReal(0, "fourth")
 	fixture.runReal(0, "fifth")
 	var count int
@@ -1021,8 +1021,8 @@ func TestContextLimitAndBareStickyModel(t *testing.T) {
 	fixture := setup(t)
 	fakeProvider := newRecorder(t, "")
 	fakeProvider.configure(fixture, "")
-	fixture.runReal(0, "--no-tools", "--model", "gpt-6-sol", "--effort", "high", "first")
-	fixture.runReal(0, "--no-tools", "second")
+	fixture.runReal(0, "--tools=off", "--model", "gpt-6-sol", "--effort", "high", "first")
+	fixture.runReal(0, "--tools=off", "second")
 	var epochs int
 	if err := fixture.database().QueryRow(`SELECT count(*) FROM projection_epochs`).Scan(&epochs); err != nil {
 		t.Fatal(err)
@@ -1032,7 +1032,7 @@ func TestContextLimitAndBareStickyModel(t *testing.T) {
 	}
 	fixture.runReal(2, "--effort", "minimal", "third")
 	fakeProvider.configure(fixture, "[models.\"recorder/tiny\"]\ncontext_window = 128\nmax_output_tokens = 64\nefforts = [\"high\"]\n")
-	fixture.runReal(4, "--no-tools", "--model", "tiny", "hello")
+	fixture.runReal(4, "--tools=off", "--model", "tiny", "hello")
 	var kind string
 	if err := fixture.database().QueryRow(`SELECT json_extract(payload_json,'$.cause') FROM events WHERE kind='run_finished' ORDER BY id DESC LIMIT 1`).Scan(&kind); err != nil {
 		t.Fatal(err)
@@ -1072,7 +1072,7 @@ func TestForkWithoutToolsKeepsParentPrefix(t *testing.T) {
 	fakeProvider.configure(fixture, "")
 	fixture.runReal(0, "--trust", "first")
 	fixture.runReal(0, "fork", "no-tools-branch")
-	fixture.runReal(0, "--no-tools", "in fork")
+	fixture.runReal(0, "--tools=off", "in fork")
 	fakeProvider.mutex.Lock()
 	requests := append([][]byte(nil), fakeProvider.requests...)
 	fakeProvider.mutex.Unlock()

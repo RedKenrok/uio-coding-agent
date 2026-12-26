@@ -29,14 +29,14 @@ func TestContinueConversationWithTextOnlyModelAndSwitchBack(t *testing.T) {
 	)
 
 	// Turn 1: send image on the image-capable model.
-	fixture.runReal(0, "--trust", "--no-tools", "--file", "photo.png", "describe this photo")
+	fixture.runReal(0, "--trust", "--tools=off", "--file", "photo.png", "describe this photo")
 	requests := server.snapshot()
 	if len(requests) != 1 || !bytes.Contains(requests[0], encodedImage) {
 		t.Fatalf("expected turn 1 request to carry the base64 image; got %d requests", len(requests))
 	}
 
 	// Turn 2: switch to text-only model; earlier image becomes a note and user is told once.
-	_, stderrTurn2 := fixture.runReal(0, "--model", "chat/text-only", "--no-tools", "summarize what we discussed")
+	_, stderrTurn2 := fixture.runReal(0, "--model", "chat/text-only", "--tools=off", "summarize what we discussed")
 	if !strings.Contains(stderrTurn2, "does not read") || !strings.Contains(stderrTurn2, "replaced 1 earlier file") {
 		t.Fatalf("expected one-time stderr notice on switch to text-only model, got: %q", stderrTurn2)
 	}
@@ -52,13 +52,13 @@ func TestContinueConversationWithTextOnlyModelAndSwitchBack(t *testing.T) {
 	}
 
 	// Turn 3: another turn on the same text-only model reuses the epoch and must NOT repeat the notice.
-	_, stderrTurn3 := fixture.runReal(0, "--no-tools", "one more text question")
+	_, stderrTurn3 := fixture.runReal(0, "--tools=off", "one more text question")
 	if strings.Contains(stderrTurn3, "does not read") {
 		t.Fatalf("expected one-time notice not to repeat on subsequent text-only turn, got: %q", stderrTurn3)
 	}
 
 	// Turn 4: switch back to the image-capable model; original image must be sent again.
-	fixture.runReal(0, "--model", "chat/fixture", "--no-tools", "look at the photo again")
+	fixture.runReal(0, "--model", "chat/fixture", "--tools=off", "look at the photo again")
 	requests = server.snapshot()
 	if len(requests) != 4 {
 		t.Fatalf("expected 4 requests, got %d", len(requests))

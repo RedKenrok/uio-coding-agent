@@ -56,7 +56,7 @@ context_window = 32768
 max_output_tokens = 4096
 `, server.URL+"/v1"))
 
-	stdout, _ := keyFixture.runReal(0, "--no-tools", "hello")
+	stdout, _ := keyFixture.runReal(0, "--tools=off", "hello")
 	if strings.TrimSpace(stdout) != "ok" {
 		t.Fatalf("unexpected response: %q", stdout)
 	}
@@ -85,7 +85,7 @@ api_key_command = "echo DO_NOT_LEAK_OUT; echo DO_NOT_LEAK_ERR >&2; exit 3"
 context_window = 32768
 max_output_tokens = 4096
 `, server.URL+"/v1"))
-	_, stderr := badKeyFixture.runReal(10, "--no-tools", "hello")
+	_, stderr := badKeyFixture.runReal(10, "--tools=off", "hello")
 	if strings.Contains(stderr, "DO_NOT_LEAK_OUT") || strings.Contains(stderr, "DO_NOT_LEAK_ERR") {
 		t.Fatalf("failing api_key_command leaked output: %s", stderr)
 	}
@@ -240,7 +240,7 @@ func TestOIUDiscoveryEndToEnd(t *testing.T) {
 		t.Fatalf("doctor did not report discovered oiu socket:\n%s", doctorOut)
 	}
 
-	promptOut, promptErr := runWithHome(fixture, home, nil, 0, "--no-tools", "hello")
+	promptOut, promptErr := runWithHome(fixture, home, nil, 0, "--tools=off", "hello")
 	if strings.TrimSpace(promptOut) != "hello from oiu" {
 		t.Fatalf("unexpected prompt stdout: %q (stderr: %s)", promptOut, promptErr)
 	}
@@ -286,7 +286,7 @@ func TestOIUDiscoveryEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	badFixture := setup(t)
-	_, badPromptErr := runWithHome(badFixture, home, nil, 2, "--no-tools", "hello")
+	_, badPromptErr := runWithHome(badFixture, home, nil, 2, "--tools=off", "hello")
 	if !strings.Contains(badPromptErr, "version 99") {
 		t.Fatalf("expected prompt refusal naming version 99, got: %s", badPromptErr)
 	}

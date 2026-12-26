@@ -337,8 +337,8 @@ func TestSessionToolWithoutAccess(t *testing.T) {
 		return chatReply{text: "done"}
 	})
 	server.configure(fixture, fmt.Sprintf(localModels, 100000))
-	fixture.runReal(0, "--no-tools", "one")
-	fixture.runReal(0, "--trust", "--tools", "two")
+	fixture.runReal(0, "--tools=off", "one")
+	fixture.runReal(0, "--trust", "--tools=on", "two")
 	if !strings.Contains(results[1], "Tool access is revoked for this turn; the command was not run.") || !strings.Contains(results[3], "\nvalue=ran\n") {
 		t.Fatal(results)
 	}

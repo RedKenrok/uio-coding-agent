@@ -93,18 +93,18 @@ uio usage cache
 ```sh
 # 1. Loop over lines without uio consuming the loop's stdin
 while IFS= read -r file; do
-  uio --new --no-stdin --no-tools -q "Summarise $file"
+  uio --new --no-stdin --tools=off -q "Summarise $file"
 done < files.txt
 
 # 2. Extract structured fields from --json with jq
-uio --new --no-tools --json "hello" | jq -r '{status, response}'
+uio --new --tools=off --json "hello" | jq -r '{status, response}'
 
 # 3. Run inside a CI or build job with explicit limits and trust
 uio --new --trust --no-stdin --max-steps 5 --timeout 120 --json \
   "Check why the build failed" > report.json
 
 # 4. Write the final answer atomically on exit 0 with --output
-uio --new --no-tools --output release-notes.md "Draft release notes"
+uio --new --tools=off --output release-notes.md "Draft release notes"
 ```
 
 Use `--wait` or `--wait=SECONDS` when another invocation may hold the same conversation lease, and `--json-stream` to follow progress line by line:

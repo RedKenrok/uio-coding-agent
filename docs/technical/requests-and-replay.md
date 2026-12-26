@@ -60,7 +60,7 @@ Prefix stability is a contract within an epoch, not across every operation. Adap
 - **Dynamic context.** The system prompt names the working directory, and the project instructions and skills go into the first user message. uio discovers them once ([captured context](requests-and-replay.md)). A frozen system prompt and earlier messages never change.
 - **Stable content.** The store keeps truncation markers and rendered tool output with each result. Serialisation uses stable key and tool order. New renderer behaviour affects only new segments or an explicit new epoch.
 
-`--no-tools` (or `tools.enabled = false`) revokes tool access without touching the request prefix. Tool access is not part of the epoch contract. Every request of an epoch declares the frozen tool schema. So switching access neither starts an epoch nor changes the cache key, and history is never re-rendered. The next user message announces the change instead.
+`--tools=off` (or `tools.enabled = false`) revokes tool access without touching the request prefix. Tool access is not part of the epoch contract. Every request of an epoch declares the frozen tool schema. So switching access neither starts an epoch nor changes the cache key, and history is never re-rendered. The next user message announces the change instead.
 
 `internal/prompt` compares the access recorded in the previous message's `turn_context.tools` with the current run. It adds the revoked or granted notice ([run without tools](../tools-and-subagents.md#run-without-tools)) as the first line of the context changes. A first message has no such notice, because the system prompt states the access that the conversation starts with.
 

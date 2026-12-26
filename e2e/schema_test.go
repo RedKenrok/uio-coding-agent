@@ -51,7 +51,7 @@ func countNotices(fixture *testFixture, reason core.NoticeReason) int {
 // TestSchemaAnswerAloneOnStdout protects the plain output of --schema: the validated value as compact JSON is the only thing on stdout, the schema is stored in run_started, and a model without native structured output reads the schema at the end of the message.
 func TestSchemaAnswerAloneOnStdout(t *testing.T) {
 	fixture := setup(t)
-	stdout, _ := fixture.run(0, "--no-tools", "--schema", yesNoSchema, `{ "answer": true }`)
+	stdout, _ := fixture.run(0, "--tools=off", "--schema", yesNoSchema, `{ "answer": true }`)
 	if stdout != "{\"answer\":true}\n" {
 		t.Fatalf("%q", stdout)
 	}
@@ -71,7 +71,7 @@ func TestSchemaAnswerAloneOnStdout(t *testing.T) {
 	if err := os.WriteFile(path, []byte(yesNoSchema), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if stdout, _ = fixture.run(0, "--no-tools", "--schema", path, `{"answer":false}`); stdout != "{\"answer\":false}\n" {
+	if stdout, _ = fixture.run(0, "--tools=off", "--schema", path, `{"answer":false}`); stdout != "{\"answer\":false}\n" {
 		t.Fatalf("%q", stdout)
 	}
 }
@@ -79,7 +79,7 @@ func TestSchemaAnswerAloneOnStdout(t *testing.T) {
 // TestSchemaCorrectionAndMismatch protects the correction step: an answer that does not match gets one more request with the validation error, and a second mismatch ends the run with schema_mismatch, exit 7 and nothing on stdout.
 func TestSchemaCorrectionAndMismatch(t *testing.T) {
 	fixture := setup(t)
-	stdout, _ := fixture.run(0, "--no-tools", "--schema", yesNoSchema, `fake:json-invalid-once {"answer":false}`)
+	stdout, _ := fixture.run(0, "--tools=off", "--schema", yesNoSchema, `fake:json-invalid-once {"answer":false}`)
 	if stdout != "{\"answer\":false}\n" || countNotices(fixture, core.NoticeSchemaCorrection) != 1 {
 		t.Fatalf("%q", stdout)
 	}
@@ -87,12 +87,12 @@ func TestSchemaCorrectionAndMismatch(t *testing.T) {
 	if err := fixture.database().QueryRow(`SELECT json_extract(payload_json,'$.text') FROM events WHERE kind='notice' AND json_extract(payload_json,'$.reason')='schema_correction'`).Scan(&correction); err != nil || !strings.Contains(correction, "the answer is not one JSON value") {
 		t.Fatal(correction, err)
 	}
-	stdout, stderr := fixture.run(core.ExitUnaccepted, "--no-tools", "--schema", yesNoSchema, "fake:json-invalid")
+	stdout, stderr := fixture.run(core.ExitUnaccepted, "--tools=off", "--schema", yesNoSchema, "fake:json-invalid")
 	if stdout != "" || !strings.Contains(stderr, "the final answer did not match the schema") || runStatus(fixture) != "failed/schema.mismatch" || countNotices(fixture, core.NoticeSchemaCorrection) != 2 {
 		t.Fatalf("%q %q", stdout, stderr)
 	}
 	// The correction counts as a step, so a run limited to one step stops at its limit instead.
-	fixture.run(core.ExitLimit, "--no-tools", "--max-steps", "1", "--schema", yesNoSchema, `fake:json-invalid-once {"answer":true}`)
+	fixture.run(core.ExitLimit, "--tools=off", "--max-steps", "1", "--schema", yesNoSchema, `fake:json-invalid-once {"answer":true}`)
 	if runStatus(fixture) != "stopped/limit.steps" {
 		t.Fatal(runStatus(fixture))
 	}
@@ -114,20 +114,20 @@ func TestSchemaExactNumbersAndPrivateMessages(t *testing.T) {
 		code  int
 	}{{"2.0", 0}, {"1e400", 0}, {"1.00000000000000001", core.ExitUnaccepted}, {"1e-500", core.ExitUnaccepted}} {
 		answer := `{"x":` + testCase.value + `}`
-		if stdout, _ := fixture.run(testCase.code, "--no-tools", "--schema", integer, answer); testCase.code == 0 && stdout != answer+"\n" {
+		if stdout, _ := fixture.run(testCase.code, "--tools=off", "--schema", integer, answer); testCase.code == 0 && stdout != answer+"\n" {
 			t.Errorf("%s: %q", answer, stdout)
 		}
-		stdout, _ := fixture.run(testCase.code, "--no-tools", "--json", "--schema", integer, answer)
+		stdout, _ := fixture.run(testCase.code, "--tools=off", "--json", "--schema", integer, answer)
 		if testCase.code == 0 && !strings.Contains(stdout, `"output":`+answer) {
 			t.Errorf("%s: %s", answer, stdout)
 		}
-		stdout, _ = fixture.run(testCase.code, "--no-tools", "--json-stream", "--schema", integer, answer)
+		stdout, _ = fixture.run(testCase.code, "--tools=off", "--json-stream", "--schema", integer, answer)
 		if testCase.code == 0 && !strings.Contains(stdout, `"output":`+answer) {
 			t.Errorf("%s: %s", answer, stdout)
 		}
 	}
 	private := `{"type":"object","properties":{"kind":{"enum":["low","high"]}},"required":["kind"],"additionalProperties":false}`
-	stdout, stderr := fixture.run(core.ExitUnaccepted, "--no-tools", "--json", "--schema", private, `{"kind":"MARKER-value"}`)
+	stdout, stderr := fixture.run(core.ExitUnaccepted, "--tools=off", "--json", "--schema", private, `{"kind":"MARKER-value"}`)
 	var result struct{ Message string }
 	if err := json.Unmarshal([]byte(stdout), &result); err != nil {
 		t.Fatal(stdout, err)
@@ -160,14 +160,14 @@ func TestSchemaPathCannotBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{regular, link} {
-		if stdout, _ := fixture.run(0, "--no-tools", "--schema", path, `{"answer":true}`); stdout != "{\"answer\":true}\n" {
+		if stdout, _ := fixture.run(0, "--tools=off", "--schema", path, `{"answer":true}`); stdout != "{\"answer\":true}\n" {
 			t.Errorf("%s: %q", path, stdout)
 		}
 	}
 	runs := countEvents(fixture, core.EventRunStarted)
 	for _, path := range []string{pipe, "/dev/zero", large} {
 		started := time.Now()
-		fixture.run(core.ExitUsage, "--no-tools", "--schema", path, `{"answer":true}`)
+		fixture.run(core.ExitUsage, "--tools=off", "--schema", path, `{"answer":true}`)
 		if time.Since(started) > 5*time.Second {
 			t.Errorf("%.40s took %v", path, time.Since(started))
 		}
@@ -181,7 +181,7 @@ func TestSchemaPathCannotBlock(t *testing.T) {
 func TestSchemaJSONEnvelope(t *testing.T) {
 	fixture := setup(t)
 	read := func(code int, prompt string) map[string]json.RawMessage {
-		stdout, _ := fixture.run(code, "--no-tools", "--json", "--schema", yesNoSchema, prompt)
+		stdout, _ := fixture.run(code, "--tools=off", "--json", "--schema", yesNoSchema, prompt)
 		var envelope map[string]json.RawMessage
 		if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
 			t.Fatal(stdout, err)
@@ -196,7 +196,7 @@ func TestSchemaJSONEnvelope(t *testing.T) {
 	if string(envelope["output"]) != "null" || string(envelope["status"]) != `"failed"` || string(envelope["cause"]) != `"schema.mismatch"` {
 		t.Fatal(envelope)
 	}
-	stdout, _ := fixture.run(0, "--no-tools", "--json", "no schema")
+	stdout, _ := fixture.run(0, "--tools=off", "--json", "no schema")
 	if !strings.Contains(stdout, `"output":null`) {
 		t.Fatal("a run without a schema reported output", stdout)
 	}
@@ -221,10 +221,10 @@ func TestSchemaAfterCommandsAndInLaterTurns(t *testing.T) {
 // TestSchemaCorrectionReplaysAfterFork protects the correction as part of the durable history: a fork replays it in the request of its next run like any other message.
 func TestSchemaCorrectionReplaysAfterFork(t *testing.T) {
 	fixture := setup(t)
-	fixture.run(0, "--no-tools", "--schema", yesNoSchema, `fake:json-invalid-once {"answer":true}`)
+	fixture.run(0, "--tools=off", "--schema", yesNoSchema, `fake:json-invalid-once {"answer":true}`)
 	fixture.run(0, "fork", "branch")
 	request := filepath.Join(filepath.Dir(fixture.dataDirectory), "request.json")
-	command := fixture.command("--no-tools", "after the fork")
+	command := fixture.command("--tools=off", "after the fork")
 	command.Env = append(command.Env, "UIO_TEST_REQUEST="+request)
 	if content, err := command.CombinedOutput(); err != nil {
 		t.Fatal(string(content), err)

@@ -49,7 +49,7 @@ func TestTerminalPresentationDetailsPTY(t *testing.T) {
 		defer server.Close()
 
 		writeModelContextConfig(t, fixture, fmtConfigChat(server.URL))
-		command := fixture.real("--no-tools", "explain")
+		command := fixture.real("--tools=off", "explain")
 		command.Env = append(command.Env, "TERM=xterm-256color", "NO_COLOR=")
 		master, err := pty.StartWithSize(command, &pty.Winsize{Cols: 80, Rows: 24})
 		if err != nil {
@@ -117,7 +117,7 @@ func TestTerminalPresentationDetailsPTY(t *testing.T) {
 		defer slowServer.Close()
 
 		writeModelContextConfig(t, fixture, fmtConfigChat(slowServer.URL))
-		intCmd := fixture.real("--no-tools", "interrupt me")
+		intCmd := fixture.real("--tools=off", "interrupt me")
 		intCmd.Env = append(intCmd.Env, "TERM=xterm-256color", "NO_COLOR=")
 		intMaster, err := pty.StartWithSize(intCmd, &pty.Winsize{Cols: 80, Rows: 24})
 		if err != nil {
@@ -200,7 +200,7 @@ func TestTerminalPresentationDetailsPTY(t *testing.T) {
 		}
 
 		// UIO_TRACE_TRANSPORT=1 with -v shows raw transport trace.
-		cmd := fixture.real("-v", "--no-tools", "trace please")
+		cmd := fixture.real("-v", "--tools=off", "trace please")
 		cmd.Env = append(cmd.Env, "UIO_TRACE_TRANSPORT=1")
 		var outBuf, errBuf bytes.Buffer
 		cmd.Stdout = &outBuf
@@ -229,7 +229,7 @@ func TestTerminalPresentationDetailsPTY(t *testing.T) {
 		}
 
 		// Create one history turn and verify history pipes through $PAGER on a PTY.
-		fixture.run(0, "--no-tools", "hello pager history")
+		fixture.run(0, "--tools=off", "hello pager history")
 		cmd := fixture.command("history")
 		cmd.Env = append(cmd.Env, "TERM=xterm-256color", `PAGER=sed 's/^/PAGED> /'`)
 		master, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 80, Rows: 24})

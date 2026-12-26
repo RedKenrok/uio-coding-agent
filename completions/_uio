@@ -72,8 +72,7 @@ _uio() {
         '--conversation[use another conversation]:ref:_uio_complete_conversations' \
         '-c[use another conversation]:ref:_uio_complete_conversations' \
         '--trust[trust this directory]' \
-        '--no-tools[disable Bash]' \
-        '--tools[enable Bash, also when the settings or the start of the conversation disable it]' \
+        '--tools[turn Bash on or off, whatever the settings or the start of the conversation say]:mode:(on off)' \
         '*--set[override a setting without changing the settings files (repeatable)]:key=value:' \
         '--network[let sandboxed commands use the proxy network (or --network=on for full access)]' \
         '--edit[write the prompt in your editor]' \
@@ -268,8 +267,7 @@ _uio() {
         '--wait[wait for a busy conversation up to SECONDS (default 60)]' \
         '--output[write the final answer to FILE on success]:file:_files' \
         '--trust[trust this directory]' \
-        '--no-tools[disable Bash]' \
-        '--tools[enable Bash, also when the settings or the start of the conversation disable it]' \
+        '--tools[turn Bash on or off, whatever the settings or the start of the conversation say]:mode:(on off)' \
         '*--set[override a setting without changing the settings files (repeatable)]:key=value:' \
         '--network[let sandboxed commands use the proxy network (or --network=on for full access)]' \
         '--max-steps[step limit]:n:' \
@@ -427,8 +425,7 @@ _uio() {
         '--conversation[use another conversation]:ref:_uio_complete_conversations' \
         '-c[use another conversation]:ref:_uio_complete_conversations' \
         '--json[write JSON]' \
-        '--no-tools[disable Bash]' \
-        '--tools[enable Bash, also when the settings or the start of the conversation disable it]' \
+        '--tools[turn Bash on or off, whatever the settings or the start of the conversation say]:mode:(on off)' \
         '*--set[override a setting without changing the settings files (repeatable)]:key=value:' \
         '--network[let sandboxed commands use the proxy network (or --network=on for full access)]' \
         '--model[provider/model]:model:_uio_complete_models' \

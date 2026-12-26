@@ -70,7 +70,7 @@ func TestSettingsConveniences(t *testing.T) {
 		t.Fatalf("expected config.toml inside dotfiles folder: %v", statErr)
 	}
 	// Run a prompt using the symlinked data folder and verify the symlink stays intact and the database opens on the target disk.
-	runWithLinks(0, "--trust", "--no-tools", "hello through symlinks")
+	runWithLinks(0, "--trust", "--tools=off", "hello through symlinks")
 	if info, statErr := os.Lstat(linkedDataDir); statErr != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("expected data symlink %s to remain a symlink", linkedDataDir)
 	}
@@ -139,7 +139,7 @@ func TestSettingsConveniences(t *testing.T) {
 		t.Fatal(err)
 	}
 	offRequest := filepath.Join(root, "ref-off.json")
-	offCmd := fixture.command("--new", "--no-tools", "look at @main.go")
+	offCmd := fixture.command("--new", "--tools=off", "look at @main.go")
 	offCmd.Env = replaceEnv(offCmd.Env, "XDG_CONFIG_HOME", xdgConfig)
 	offCmd.Env = replaceEnv(offCmd.Env, "UIO_DATA_DIR", linkedDataDir)
 	offCmd.Env = append(offCmd.Env, "UIO_TEST_REQUEST="+offRequest)
@@ -156,7 +156,7 @@ func TestSettingsConveniences(t *testing.T) {
 
 	runWithLinks(0, "settings", "set", "input.references", "true")
 	onRequest := filepath.Join(root, "ref-on.json")
-	onCmd := fixture.command("--new", "--no-tools", "look at @main.go")
+	onCmd := fixture.command("--new", "--tools=off", "look at @main.go")
 	onCmd.Env = replaceEnv(onCmd.Env, "XDG_CONFIG_HOME", xdgConfig)
 	onCmd.Env = replaceEnv(onCmd.Env, "UIO_DATA_DIR", linkedDataDir)
 	onCmd.Env = append(onCmd.Env, "UIO_TEST_REQUEST="+onRequest)

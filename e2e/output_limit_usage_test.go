@@ -24,7 +24,7 @@ func TestOutputLimitKeepsUsage(t *testing.T) {
 			}))
 			defer server.Close()
 			writeConfig(fixture, fmt.Sprintf("model = \"local/model\"\n[providers.local]\nprotocol = %q\nbase_url = %q\napi_key_env = \"UIO_RECORDER_KEY\"\n[models.\"local/model\"]\ncontext_window = 32768\nmax_output_tokens = 1024\nefforts = []\n", test.protocol, server.URL+"/v1"))
-			fixture.runReal(4, "--no-tools", "hello")
+			fixture.runReal(4, "--tools=off", "hello")
 			var input, output *int64
 			if err := fixture.database().QueryRow(`SELECT input_tokens,output_tokens FROM provider_attempts ORDER BY rowid DESC LIMIT 1`).Scan(&input, &output); err != nil {
 				t.Fatal(err)

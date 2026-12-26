@@ -143,7 +143,7 @@ type turn struct {
 	catalog  models.Catalog
 	message  store.Message
 	initial  *session.Context
-	// grantedDiscovery holds commands and skills discovered when a conversation started with --no-tools enables tools on a later turn.
+	// grantedDiscovery holds commands and skills discovered when a conversation started with --tools=off enables tools on a later turn.
 	grantedDiscovery *session.Context
 	// schema is the run's --schema, or nil.
 	schema *schema.Schema

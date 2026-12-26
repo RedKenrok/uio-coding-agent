@@ -19,16 +19,16 @@ func TestProjectListings(t *testing.T) {
 	gitProject(t, fixture, map[string]string{"src/example": "hello"})
 	linked := filepath.Join(root, "linked")
 	gitCommand(t, fixture, "worktree", "add", "--detach", linked)
-	fixture.run(0, "--no-tools", "investigate main")
+	fixture.run(0, "--tools=off", "investigate main")
 	fixture.run(0, "name", "main-project")
 	fixture.workingDirectory = linked
-	fixture.run(0, "--name", "linked-project", "--no-tools", "investigate linked")
+	fixture.run(0, "--name", "linked-project", "--tools=off", "investigate linked")
 	fixture.workingDirectory = filepath.Join(root, "nested")
 	if err := os.Mkdir(fixture.workingDirectory, 0700); err != nil {
 		t.Fatal(err)
 	}
 	gitCommand(t, fixture, "init", "-q")
-	fixture.run(0, "--name", "nested-project", "--no-tools", "investigate nested")
+	fixture.run(0, "--name", "nested-project", "--tools=off", "investigate nested")
 	if _, refusal := fixture.run(2, "--trust", "still in main"); !strings.Contains(refusal, "this conversation works in "+root+", and you are in "+fixture.workingDirectory) {
 		t.Fatal("entering a nested project must be refused:", refusal)
 	}
@@ -75,7 +75,7 @@ func TestProjectOutsideGit(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.workingDirectory = folder
-	fixture.run(0, "--no-tools", "old prompt")
+	fixture.run(0, "--tools=off", "old prompt")
 	fixture.workingDirectory = root
 	if err := os.Remove(folder); err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestProjectMismatch(t *testing.T) {
 	}
 	for _, directory := range []struct{ path, boundary string }{{filepath.Join(other, "lib"), other}, {linked, linked}} {
 		fixture.workingDirectory = directory.path
-		for _, arguments := range [][]string{{}, {"--no-tools"}, {"-q"}, {"--json"}, {"--json-stream"}} {
+		for _, arguments := range [][]string{{}, {"--tools=off"}, {"-q"}, {"--json"}, {"--json-stream"}} {
 			output, diagnostic := fixture.run(2, append(arguments, "again")...)
 			wantsJSON := len(arguments) == 1 && (arguments[0] == "--json" || arguments[0] == "--json-stream")
 			if (output != "") != wantsJSON || !strings.Contains(diagnostic, "conversation.project_mismatch") || !strings.Contains(diagnostic, pinned) || !strings.Contains(diagnostic, directory.boundary) {

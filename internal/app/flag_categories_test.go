@@ -16,7 +16,7 @@ const (
 
 // promptFlagCategories gives every flag of a prompt its category. A new flag has to get one here, so nobody forgets to decide whether it sticks.
 var promptFlagCategories = map[string]string{
-	"--verbose": keptFromStart, "--quiet": keptFromStart, "--no-tools": keptFromStart, "--tools": keptFromStart, "--network": keptFromStart,
+	"--verbose": keptFromStart, "--quiet": keptFromStart, "--tools": keptFromStart, "--network": keptFromStart,
 	"--max-steps": keptFromStart, "--max-tokens": keptFromStart, "--timeout": keptFromStart, "--set": keptFromStart,
 	"--model": keptUntil, "--effort": keptUntil, "--subagent-model": keptUntil, "--subagent-effort": keptUntil,
 	"--file": countsOnce, "--references": countsOnce, "--edit": countsOnce, "--edit-file": countsOnce, "--schema": countsOnce, "--output": countsOnce,
@@ -27,7 +27,7 @@ var promptFlagCategories = map[string]string{
 
 // TestEveryPromptFlagHasACategory reads the flag table of the prompt command. Each flag needs a category, and the flags of each category must do what it says: only the second kind leaves start values, and only the third kind sets a choice.
 func TestEveryPromptFlagHasACategory(t *testing.T) {
-	samples := map[string]string{"--max-steps": "5", "--max-tokens": "5", "--timeout": "5", "--set": "tools.output_tokens=4000", "--output": "answer.txt", "--schema": "{}", "--file": "note.txt", "--edit-file": "note.txt", "--name": "worker", "--conversation": "abc", "--model": "fake/echo", "--effort": "low", "--subagent-model": "fake/echo", "--subagent-effort": "low"}
+	samples := map[string]string{"--max-steps": "5", "--max-tokens": "5", "--timeout": "5", "--tools": "off", "--set": "tools.output_tokens=4000", "--output": "answer.txt", "--schema": "{}", "--file": "note.txt", "--edit-file": "note.txt", "--name": "worker", "--conversation": "abc", "--model": "fake/echo", "--effort": "low", "--subagent-model": "fake/echo", "--subagent-effort": "low"}
 	accepted := findCommand(commandTable, "prompt").Flags
 	for _, flag := range accepted {
 		category, known := promptFlagCategories[flag]

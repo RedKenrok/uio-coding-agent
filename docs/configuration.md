@@ -36,17 +36,17 @@ The first prompt is the moment to set up a conversation. Each flag of a prompt b
 
 | One prompt only | Sticks when it starts the conversation | Sticks until another prompt changes it |
 | --- | --- | --- |
-| `--file`, `--references`, `--edit`, `--edit-file` | `--no-tools`, `--tools` | `--model` |
+| `--file`, `--references`, `--edit`, `--edit-file` | `--tools` | `--model` |
 | `--schema` | `--network` | `--effort` |
 | `--output`, `--json`, `--json-stream` | `--quiet`, `--verbose` | `--subagent-model` |
 | `--wait`, `--no-stdin`, `--dry-run` | `--max-steps`, `--max-tokens`, `--timeout` | `--subagent-effort` |
 | `--set retention.*` | `--set` for all other settings | `--set` for the settings of these four flags |
 
 ```sh
-uio --new --no-tools --max-steps 5 "explain the parser"
+uio --new --tools=off --max-steps 5 "explain the parser"
 uio "and the lexer?"                       # no tools, at most 5 steps
-uio --tools "now fix the bug you found"    # tools for this prompt only
-uio status                                 # Started with: --max-steps 5 --no-tools
+uio --tools=on "now fix the bug you found" # tools for this prompt only
+uio status                                 # Started with: --max-steps 5 --tools=off
 ```
 
 - **A flag in the middle column counts once on a later prompt.** The prompt after it has the value of the start again. To change the value for good, start a new conversation.

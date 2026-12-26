@@ -31,7 +31,8 @@ func stored(t *testing.T, overrides Overrides) []core.StartValue {
 func TestStartValuesLayer(t *testing.T) {
 	t.Setenv("UIO_TOOLS", "1")
 	steps := 5
-	start := stored(t, Overrides{NoTools: true, MaxSteps: &steps, Set: []string{
+	tools := false
+	start := stored(t, Overrides{Tools: &tools, MaxSteps: &steps, Set: []string{
 		"sandbox.pass_env=START_TOKEN", "sandbox.allow_localhost_ports=5432,6379", "subagents.max_tokens=30000000", `models."local/a".effort_map=low=low`, "tools.apply_patch=true",
 	}})
 	loaded := Loaded{Settings: Defaults()}
@@ -39,7 +40,7 @@ func TestStartValuesLayer(t *testing.T) {
 	if err := loaded.ResolveSettings(start, Overrides{MaxSteps: &other}); err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Tools.Enabled || loaded.Origins["tools.enabled"] != (core.SettingOrigin{Kind: "conversation_start", Key: "tools.enabled", Detail: "--no-tools"}) {
+	if loaded.Tools.Enabled || loaded.Origins["tools.enabled"] != (core.SettingOrigin{Kind: "conversation_start", Key: "tools.enabled", Detail: "--tools"}) {
 		t.Fatal("the environment won over a start value:", loaded.Origins["tools.enabled"])
 	}
 	if loaded.Limits.MaxSteps != 7 || loaded.Origins["limits.max_steps"].Kind != "flag" {

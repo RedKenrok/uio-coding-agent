@@ -118,8 +118,8 @@ func TestCompactionStatesChangedAccess(t *testing.T) {
 	if start := compacted(); !strings.Contains(start, "\n---\nSandbox changed. Commands run in a sandbox. ") || strings.Count(start, "Network access allowed.") != 1 {
 		t.Fatal("the compacted start leaves out the present sandbox:", start)
 	}
-	fixture.runReal(0, "--no-tools", "fifth")
-	fixture.runReal(0, "--no-tools", "sixth")
+	fixture.runReal(0, "--tools=off", "fifth")
+	fixture.runReal(0, "--tools=off", "sixth")
 	if start := compacted(); strings.Count(start, "\n---\nTool access has been revoked.\n") != 1 || strings.Contains(start, "sandbox") {
 		t.Fatal("the compacted start leaves out the revoked tools:", start)
 	}

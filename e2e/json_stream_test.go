@@ -98,7 +98,7 @@ func TestJSONStreamDeliversEventsWhileTheRunWorks(t *testing.T) {
 	fakeProvider.answer, fakeProvider.deltas = "streamed answer", []string{"streamed "}
 	fakeProvider.deltaSent, fakeProvider.complete = make(chan struct{}), make(chan struct{})
 	fakeProvider.configure(fixture, "")
-	command := fixture.real("--trust", "--no-tools", "--json-stream", "stream please")
+	command := fixture.real("--trust", "--tools=off", "--json-stream", "stream please")
 	stdout, err := command.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func TestJSONStreamDeliversEventsWhileTheRunWorks(t *testing.T) {
 	fakeProvider.mutex.Lock()
 	fakeProvider.deltaSent, fakeProvider.complete = nil, nil
 	fakeProvider.mutex.Unlock()
-	plain, _ := fixture.runReal(0, "--no-tools", "--json", "stream please")
+	plain, _ := fixture.runReal(0, "--tools=off", "--json", "stream please")
 	if got, want := normalizedResult(t, last.Result), normalizedResult(t, []byte(plain)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the terminal result differs from --json:\n%v\n%v", got, want)
 	}
@@ -207,7 +207,7 @@ func TestJSONStreamReportsCommandsAndChecks(t *testing.T) {
 // TestJSONStreamWithSchemaShowsOnlyTheValidatedAnswer checks that a run with --schema streams no candidate answer: the rejected prose never appears, and the terminal result holds the value.
 func TestJSONStreamWithSchemaShowsOnlyTheValidatedAnswer(t *testing.T) {
 	fixture := setup(t)
-	output, _ := fixture.run(0, "--trust", "--no-tools", "--json-stream", "--schema", yesNoSchema, `fake:json-invalid-once {"answer":false}`)
+	output, _ := fixture.run(0, "--trust", "--tools=off", "--json-stream", "--schema", yesNoSchema, `fake:json-invalid-once {"answer":false}`)
 	events := parseStream(t, output)
 	if strings.Contains(output, "Here is the answer") || len(ofType(events, "text.delta")) != 0 {
 		t.Fatal(output)
