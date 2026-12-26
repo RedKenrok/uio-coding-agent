@@ -63,6 +63,7 @@ func Profile(policy Policy) (string, []string) {
 		rule("allow", "file-read* file-write*", "SYSTEM_TEMPORARY", "regex", []string{"^/private/var/folders/[^/]+/[^/]+/T/" + regexp.QuoteMeta(policy.SystemTemporary) + "(/.*)?$"})
 	}
 	rule("allow", "file-read*", "READ", "subpath", policy.ReadRoots)
+	rule("allow", "file-read*", "GIT_READABLE", "subpath", policy.GitReadable)
 	rule("allow", "file-read* file-write*", "WRITE", "subpath", policy.WriteRoots)
 	// uio's own folders are closed after every rule for a root, so a wide sandbox.read_paths or sandbox.write_paths cannot open them. The parts that commands use are opened again, and the rules below still apply inside those. Metadata stays readable, as it is everywhere, because programs look at each folder above their home.
 	rule("deny", "file-read* file-write*", "PRIVATE", "subpath", policy.Private)
@@ -72,7 +73,10 @@ func Profile(policy Policy) (string, []string) {
 	// The Git directories are read-only apart from what a normal workflow writes. An allow list holds against names this code does not know, such as a commondir file or a submodule's configuration, which Git outside the sandbox would follow.
 	rule("deny", "file-write*", "GIT", "subpath", policy.GitDirectories)
 	rule("allow", "file-write*", "GIT_WRITABLE", "subpath", policy.GitWritable)
-	rule("allow", "file-write*", "GIT_TEMPORARY", "regex", gitTemporaryRegexes(policy.GitDirectories))
+	// A read-only policy has no writable parts, and Git directories of another project have none either.
+	if len(policy.GitWritable) > 0 {
+		rule("allow", "file-write*", "GIT_TEMPORARY", "regex", gitTemporaryRegexes(policy.GitDirectories))
+	}
 	// Secret files are denied after the roots that contain them. The regular expressions also match files that a command creates while it runs, and a template the built-in patterns leave visible is allowed again after them.
 	if policy.Hidden.Builtin {
 		rule("deny", "file-read* file-write*", "HIDDEN_BUILTIN", "regex", hiddenRegexes(policy.HiddenRoots, BuiltinHidden))

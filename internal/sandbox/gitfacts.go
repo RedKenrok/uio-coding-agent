@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +17,8 @@ type gitFacts struct {
 	protected []string
 	// gaps name what cannot be protected.
 	gaps []string
+	// unreadable name the repositories whose configuration Git could not read, so a custom hook folder is not known.
+	unreadable []string
 }
 
 // repositoryVariables point Git at one repository. uio started from a Git hook inherits them, and they would make every command here read that repository instead.
@@ -40,7 +43,10 @@ func readGitFacts(roots []string) gitFacts {
 			continue
 		}
 		command := gitCommand(root, "config", "--list", "--show-origin", "-z")
-		output, _ := command.Output()
+		output, err := command.Output()
+		if err != nil && !errors.Is(err, exec.ErrNotFound) {
+			facts.unreadable = append(facts.unreadable, "Git cannot read the configuration of "+root+", so commands can change its Git hooks if core.hooksPath names another folder")
+		}
 		entries := parseGitConfiguration(string(output))
 		if index == 0 {
 			facts.identity = gitIdentity(entries)
