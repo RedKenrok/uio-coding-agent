@@ -320,7 +320,7 @@ func configureTurnContext(dependencies Dependencies, currentTurn *turn, catalog 
 	currentTurn.message.Context = store.TurnContext{Settings: store.ContextSettings{
 		RunTimeout: catalog.Limits.RunTimeout, ToolTimeout: catalog.Tools.TimeoutSeconds, MaxParallel: catalog.Tools.MaxParallel,
 		ToolOutput: catalog.Tools.OutputTokens, ToolTotal: catalog.Limits.ToolTotal,
-		Window: plan.Capability.Context, Tokenizer: plan.Capability.Tokenizer, MaxOutput: plan.MaxOutput, EditFormat: editFormat(plan), Images: plan.Capability.ImageInput == "supported", PDFs: plan.Capability.PDFInput == "supported", Sandbox: sandboxSummary(dependencies.Catalog.Settings),
+		Window: plan.Capability.Context, Tokenizer: plan.Capability.Tokenizer, MaxOutput: plan.MaxOutput, EditFormat: runEditFormat(catalog.Settings, plan), Images: plan.Capability.ImageInput == "supported", PDFs: plan.Capability.PDFInput == "supported", Sandbox: sandboxSummary(dependencies.Catalog.Settings),
 	}}
 	if dependencies.Parent == nil && catalog.Tools.Enabled {
 		currentTurn.message.Context.Settings.Checks = catalog.Checks.Commands

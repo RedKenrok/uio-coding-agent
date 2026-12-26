@@ -342,6 +342,14 @@ var scalars = []Entry{
 	{Key: "subagents.max_count", Summary: "Most subagents of one run that may be unfinished at the same time.", Type: "integer", Scope: "run", Minimum: bound(1), Maximum: bound(MaxLimit), value: func(settings *Settings) any { return settings.Subagents.MaxCount }},
 	{Key: "subagents.max_tokens", Summary: "Billed tokens all subagents of one run may use together; each child gets a fixed share when it starts.", Type: "integer", Unit: "tokens", Scope: "run", Minimum: bound(1), value: func(settings *Settings) any { return settings.Subagents.MaxTokens }},
 	{Key: "subagents.model", Summary: "Model subagents start with.", Type: "string", Scope: "run", Details: "Starting model for new subagents; the agent may choose another per child. Unset inherits the primary model.", value: func(settings *Settings) any { return settings.Subagents.Model }},
+	{
+		Key:     "tools.apply_patch",
+		Summary: "Gives the model the apply_patch command to edit files; false leaves editing to other commands.",
+		Type:    "boolean",
+		Scope:   "run",
+		Details: "When false, the prompt does not describe or name apply_patch, commands do not find it on PATH, and a call to a tool with that name is refused. uio apply_patch still works.",
+		value:   func(settings *Settings) any { return settings.Tools.ApplyPatch },
+	},
 	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --no-tools.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},
 	{
 		Key:         "tools.executable_hints",

@@ -131,3 +131,26 @@ func TestApplyPatchFromBash(t *testing.T) {
 		t.Fatal("first requests lack the edit guidance of", guidance)
 	}
 }
+
+// TestApplyPatchOff protects tools.apply_patch = false: the parent and its subagent find uio but not apply_patch on PATH, and no request names the command.
+func TestApplyPatchOff(t *testing.T) {
+	fixture := setup(t)
+	fakeProvider := delegateRecorder(t, "command -v uio; command -v apply_patch applypatch || echo parent-without; uio --name worker 'look'")
+	fakeProvider.childCommand = "command -v apply_patch applypatch || echo child-without"
+	fakeProvider.configure(fixture, "[tools]\napply_patch = false\n")
+	fixture.runReal(0, "--trust", "look around")
+	output := toolOutput(fixture)
+	if !regexp.MustCompile(regexp.QuoteMeta(filepath.Join(fixture.dataDirectory, "bin")) + `/[0-9a-f]+-uio/uio\\n`).MatchString(output) {
+		t.Fatal("uio must come from the run's links:", output)
+	}
+	for _, want := range []string{"parent-without", "child-without"} {
+		if !strings.Contains(output, want) {
+			t.Fatal(want, output)
+		}
+	}
+	fakeProvider.mutex.Lock()
+	defer fakeProvider.mutex.Unlock()
+	if len(fakeProvider.requests) == 0 || bytes.Contains(fakeProvider.requests[0], []byte("apply_patch")) {
+		t.Fatal("the first request names apply_patch")
+	}
+}

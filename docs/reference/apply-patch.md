@@ -111,4 +111,8 @@ The first message names the command in its list of available commands. After the
 
 Commands that run in the same project apply one after another, also when they start in different folders of it. A model may send two `apply_patch` commands for one file in a single step, and uio runs them in parallel. Each command locks the project root from reading its files to writing them, so the second one reads what the first one wrote. The project root is the Git work tree around the working directory, or the working directory itself outside Git.
 
+## Turn it off
+
+With `tools.apply_patch = false`, the model does not get the command. The prompt does not name or describe it, commands do not find `apply_patch` or `applypatch` on uio's part of `PATH`, and a call to a tool with one of these names gets `Unknown tool`. `UIO_EDIT_FORMAT` is `none`. `uio apply_patch` still works. A conversation keeps the system prompt of its first message, so a later change of the setting is announced in the next message. A `--set` value applies to that run only; its subagents read the settings files.
+
 [Reference index](README.md)

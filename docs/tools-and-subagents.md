@@ -35,6 +35,8 @@ When a command prints whole PNG, JPEG, GIF, WebP or PDF files (for example `cat 
 
 Every tool-enabled run puts `apply_patch` on `PATH` (also available as `uio apply_patch`). It accepts Codex patches, SEARCH/REPLACE blocks and unified diffs, applying changes only when every hunk matches uniquely so a failed patch never leaves a half-edited file. Claude models see SEARCH/REPLACE first and other models see Codex format first; override per model with `models."PROVIDER/MODEL".edit_format` ([apply_patch reference](reference/apply-patch.md)).
 
+To leave `apply_patch` out, run `uio settings set tools.apply_patch false`, or add `--set tools.apply_patch=false` to one prompt. The model then edits with other commands, such as `sed` and `patch`. These do not check that every change fits before they write. The setting does not limit what commands can change; see [permissions](permissions.md) for that.
+
 ## Check commands after the model finishes
 
 Configure commands that must pass after a primary run edits project files:

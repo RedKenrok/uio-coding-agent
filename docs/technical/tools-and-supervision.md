@@ -270,6 +270,7 @@ The model edits files with [`apply_patch`](../reference/apply-patch.md). This is
 `applypatch.Link` makes `uio`, `apply_patch` and `applypatch` symlinks to the running executable. It does this at the start of every run with tools. The links live in `<data directory>/bin/<digest>`, where the digest is a hash of the executable's path.
 - A directory per executable means that an installed uio and a development build never repoint each other's links. No per-session directories or cleanup are needed.
 - Each link is created under a temporary name and renamed into place. So a concurrent run sees the old or the new link.
+- When `tools.apply_patch` is `false`, only `uio` is linked, in `bin/<digest>-uio`. A separate directory keeps the links of runs with other settings in place.
 - The directory goes first on the commands' `PATH`, once, even when a subagent inherits it.
 - The `uio` link means that the model can always run uio, also when the user's `PATH` has none. A subagent always runs the same build as its parent.
 - A failure only prints a warning, because a `uio` on the user's `PATH` still works.
@@ -296,6 +297,8 @@ The tolerance ladder (`locate`) compares old and file lines one to one. Its last
 The model record's `edit_format` decides which format `apply_patch --help` explains first. The run passes it to commands as `UIO_EDIT_FORMAT`. `usecase.editFormat` fills in an empty value. It chooses `search_replace` when the model ID contains `claude` or the tokenizer is `claude`, and `apply_patch` otherwise. The name check finds Claude behind any provider, such as OpenRouter, where the record may be missing.
 
 The first message names `apply_patch` in its list of available commands (`config.ProvidedHints`). After the list, `prompt.EditGuidance` adds one line in the record's format. The turn settings keep `edit_format`, so a later message whose model has another format announces the change. Claude used the command for multi-line edits only with that line ([findings](performance/findings.md#editing-with-apply_patch-live-runs)). The command never needs the model, because it detects the format from the first line.
+
+`usecase.runEditFormat` records the format `none` when `tools.apply_patch` is `false`. The system prompt then has no edit guidance, `config.Loaded.Hints` leaves out the name, and `bash.Tool.Commands` refuses the tool name. A change to or from `none` is announced like a change of format. An empty format means that an older conversation recorded none, so it still selects `apply_patch`.
 
 `applypatch.Main` holds an exclusive `flock` (a file lock from the operating system) on the project root around its working directory (`sandbox.ProjectRoot`). It holds the lock from planning to writing. The reason is that commands started in different folders of one project can edit the same file through relative paths. The model can send several `apply_patch` commands in one step, and the Bash tool runs them in parallel. Without the lock, each command would plan against the same original, and the last write would undo the others while all report success.
 

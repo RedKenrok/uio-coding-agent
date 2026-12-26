@@ -27,6 +27,7 @@ func TestHintsMergeBuiltinUserAndProject(t *testing.T) {
 		{"defaults", "", "", builtin},
 		{"user additions after built-in, duplicates dropped", "[tools]\nexecutable_hints = ['git', 'rg', 'gh']\n", "", builtin + " git:user gh:user"},
 		{"project list replaces user list", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = ['gh']\n", builtin + " gh:project"},
+		{"without apply_patch", "[tools]\napply_patch = false\n", "", strings.Replace(builtin, " apply_patch:provided", "", 1)},
 		{"empty project list adds nothing", "[tools]\nexecutable_hints = ['make']\n", "[tools]\nexecutable_hints = []\n", builtin},
 	} {
 		writeConfig(t, user, test.user)

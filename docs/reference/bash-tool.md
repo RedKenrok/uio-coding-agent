@@ -46,7 +46,7 @@ The result has status `not_run`, exit code 0 and a text. The text names the prob
 Other cases have their own results:
 
 - A call to another tool gets `Unknown tool "NAME". Nothing ran. The only tool is bash.`
-- A call to a tool named `apply_patch` or `applypatch` runs as Bash instead. Models that were trained with such a tool call it even when it is not declared.
+- A call to a tool named `apply_patch` or `applypatch` runs as Bash instead. Models that were trained with such a tool call it even when it is not declared. When `tools.apply_patch` is `false`, it is refused like any other tool.
   - Arguments with `commands` run as a Bash call.
   - A patch given as a JSON string, or as a string field of an object (such as `{"patch": "..."}` or `{"command": "..."}`), runs as `apply_patch` with the patch on stdin. Next to the patch, the object may only hold `timeout_seconds` and `verbatim`.
   - `timeout_seconds` and `verbatim` may be text, such as `"30"` or `"false"`. The tool is not declared, so a model server does not know their types.

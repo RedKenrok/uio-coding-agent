@@ -121,6 +121,7 @@ Generated from the settings registry. Values describe a new conversation without
 | `subagents.max_count` | integer | `4` | run | Most subagents of one run that may be unfinished at the same time. |
 | `subagents.max_tokens` | integer | `2000000` | run | Billed tokens all subagents of one run may use together; each child gets a fixed share when it starts. |
 | `subagents.model` | string | inherits effective primary choice | run | Model subagents start with. |
+| `tools.apply_patch` | boolean | `true` | run | Gives the model the apply_patch command to edit files; false leaves editing to other commands. |
 | `tools.enabled` | boolean | `true` | run | Gives the model the Bash tool; false is the same as --no-tools. |
 | `tools.executable_hints` | array | `none` | context | Commands added to the built-in ones that the first message names when they are on PATH. |
 | `tools.max_parallel_commands` | integer | `8` | run | Most commands one Bash call may run at the same time. |
@@ -139,7 +140,7 @@ Generated from the settings registry. Values describe a new conversation without
 | `UIO_SHELL_KEY` | Integration-owned stable shell routing key |
 | `UIO_PARENT`, `UIO_TOOLS` | Nested invocation hints exported by Bash; verified run ancestry decides whether a primary agent or a subagent runs the command |
 | `UIO_DELEGATE_FD` | Set by Bash inside the shell sandbox: the descriptor through which a `uio` command runs outside the sandbox. Do not set it |
-| `UIO_EDIT_FORMAT` | Exported by Bash: the run model's edit format, which `apply_patch --help` explains first |
+| `UIO_EDIT_FORMAT` | Exported by Bash: the run model's edit format, which `apply_patch --help` explains first, or `none` when `tools.apply_patch` is `false` |
 | `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` | Built-in API credential sources |
 | `VISUAL`, `EDITOR` | The editor `uio --edit` runs, in that order; when neither is set, it tries `nano`, `pico`, `vim` and `vi` on `PATH` |
 | `TERM`, `NO_COLOR`, `CLICOLOR_FORCE` | Terminal capability and colour hints; forced colour never styles redirected output |
@@ -158,6 +159,7 @@ Bash also sets `GIT_TERMINAL_PROMPT=0`, `GIT_PAGER=cat`, `PAGER=cat`, `NO_COLOR=
 ### Tools and images
 
 - **Executable hints (`tools.executable_hints`):** the first message names available commands on `PATH`. The built-in list is `bash` (required), core commands (`cat`, `head`, `tail`, `find`, `grep`, `patch`, `sed`, `awk`), `uio` and `apply_patch` (linked to the running uio binary first on `PATH` in tool-enabled runs, so they need no lookup), and optional commands (`rg`, `fd`, `sd`, `ast-grep`, `jq`, `pgrep`). `tools.executable_hints` appends unique names in order (at most 64 items, 1 to 64 bytes matching `[A-Za-z0-9._+-]+`, excluding `.`, `..` and leading `-`). Like every array setting, a project list replaces the user list. Hints are checked without execution and captured once when tools are enabled; `uio doctor` checks the same list ([doctor JSON](doctor-json.md)).
+- **Leaving out apply_patch (`tools.apply_patch`):** `false` removes the [`apply_patch`](apply-patch.md#turn-it-off) command from the prompt and from the `PATH` of commands, so the model edits with other commands.
 - **Disabling tools (`tools.enabled`):** setting `false` (or `--no-tools`) revokes Bash for the run while keeping the frozen tool schema so the request prefix stays unchanged ([run without tools](../tools-and-subagents.md#run-without-tools), [Bash tool](bash-tool.md#arguments)). A refused call counts against `limits.max_steps`. A model profile with `tool_support = 'unsupported'` declares no tools and still requires `--no-tools`.
 - **Parallel commands (`tools.max_parallel_commands`):** default 8, at most 64 per Bash call. The [Bash tool](bash-tool.md) describes how a conversation keeps its first-message limit, returns results early, refuses longer lists and announces limit changes.
 - **Output minification (`tools.minify_output`):** default `auto` (`auto` runs lossless transforms and lossy shortening when output exceeds `tools.output_tokens`; `lossless` runs lossless transforms only; `off` cuts only at the token limit). Older settings files with `true` or `false` still work as `auto` and `off`. History always keeps full stored output ([minified output](bash-tool.md#minified-output)).
