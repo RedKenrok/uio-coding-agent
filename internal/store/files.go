@@ -157,6 +157,11 @@ func (store *Store) FileRoots(ctx context.Context, conversation string) ([]strin
 	return queryAll(ctx, store.DB, `SELECT DISTINCT root FROM file_changes WHERE conversation_id=?`, scanString, conversation)
 }
 
+// SnapshotRoots lists the project folders whose snapshots hold runs of any conversation.
+func (store *Store) SnapshotRoots(ctx context.Context) ([]string, error) {
+	return queryAll(ctx, store.DB, `SELECT DISTINCT root FROM file_changes`, scanString)
+}
+
 // UnfinishedFileRuns returns the file records of a conversation whose second snapshot is missing, oldest first. Under the conversation's lease every such run has ended: its process died, or it has not taken the snapshot yet.
 func (store *Store) UnfinishedFileRuns(ctx context.Context, conversation string) ([]FileRun, error) {
 	return store.fileRuns(ctx, `WHERE f.conversation_id=? AND f.after_tree IS NULL ORDER BY f.started_at_ms, f.rowid`, conversation)

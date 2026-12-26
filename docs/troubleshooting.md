@@ -36,6 +36,8 @@ Missing optional commands (`rg`, `fd`, `sd`, `ast-grep`, `jq`, `pgrep`) are info
 | `unknown setting "KEY"; did you mean OTHER?` | Use the suggested key or `uio settings describe`. |
 | `the database needs an upgrade, but another uio is running` | Wait for other `uio` runs to finish and retry ([upgrades](data-and-recovery.md#upgrades)). |
 | `database schema N is from an early uio build` / `needs a newer uio` | [Back up](data-and-recovery.md#backups-and-restore) first; upgrade uio or roll back within 7 days ([upgrades](data-and-recovery.md#upgrades)). |
+| `PATH: Git marker must be a directory or regular file` | uio does not support a `.git` that is a symbolic link. Move the Git folder back into the project, or work in a second work tree from `git worktree add`. |
+| `the file snapshots in PATH could not be cleaned up: ...` | The undo data of one project cannot be packed again, for example because the project folder is gone. It leaves with the conversations of that project; `uio delete --purge REF` removes them now. |
 | `model cache for PROVIDER unavailable` | Run `uio models refresh` to replace the damaged cache file. |
 
 Use `-v` on a prompt for full command diagnostics (and `UIO_TRACE_TRANSPORT=1` for HTTP traces), and always check [exit codes](reference/commands.md#exit-codes) alongside JSON status.

@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -134,7 +135,7 @@ func snapshotHasLatest(t *testing.T, dataDirectory, projectRoot string) bool {
 	if err != nil {
 		resolvedRoot = projectRoot
 	}
-	storeDir := snapshot.StoreOf(dataDirectory, resolvedRoot).Directory()
+	storeDir := snapshot.StoreOf(context.Background(), dataDirectory, resolvedRoot).Directory()
 	cmd := exec.Command("git", "--git-dir", storeDir, "show-ref", "--verify", "--quiet", "refs/uio/latest")
 	return cmd.Run() == nil
 }

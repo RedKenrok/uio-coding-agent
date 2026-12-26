@@ -22,12 +22,12 @@ uio redo                      # take the undo back
 uio rewind                    # undo files and fork before that run
 ```
 
-Undo compares private Git snapshots taken before and after each run (in Git repos and plain folders alike; requires `git` on `PATH`). Pass literal project-relative paths after `--` (for example `uio undo -- README.md docs/`) to restore part of a run, or `--run RUN_ID` from `uio history --runs` for an older run.
+Undo compares private Git snapshots taken before and after each run (in Git repos and plain folders alike; requires `git` on `PATH`). Pass literal project-relative paths after `--` (for example `uio undo -- README.md docs/`) to restore part of a run, or `--run RUN_ID` from `uio history --runs` for an older run. A named run can also be restored when uio cannot read the snapshot of a later one.
 
 - **Dry-run summary:** `uio undo --dry-run` prints a summary line on stderr naming the path count, new files that will be removed, coverage exclusions and whether crash recovery supplied the final snapshot (with the same fields in `--json`).
 - **Conflicts:** if any selected file changed after the run, undo and redo keep all files and exit 11; review `uio diff` before using `--force`. Overlapping runs in the same project or crash-recovered snapshots require both `--run RUN_ID` and `--force`.
 - **The model is told:** undo restores files without changing conversation history, and the next prompt tells the model which files changed back. Use `uio rewind` (or `uio fork --at EVENT_ID`) to branch history too.
-- **Not restored:** ignored files, files larger than 10 MiB, dependency folders (`node_modules`, `vendor`, `target`, `.venv`, `build`, `dist` and similar) and hidden secret files in non-Git folders, repositories over 100,000 files, file ownership/ACLs/timestamps, hard links, Git commits (undo lists them and prints `git reset --soft`), and changes outside the project.
+- **Not restored:** ignored files that Git does not track, files larger than 10 MiB, files that you may not read, repositories inside the project (including submodules; undo and diff name them), empty folders (undo also removes a folder that is empty after it removes the files of the run), a change of only the capitals in a file name, dependency folders (`node_modules`, `vendor`, `target`, `.venv`, `build`, `dist` and similar) and hidden secret files in non-Git folders, repositories over 100,000 files, file ownership/ACLs/timestamps, hard links, Git commits (undo lists them and prints `git reset --soft`, or names the branch that the run switched away from), and changes outside the project.
 
 ## Free space now
 

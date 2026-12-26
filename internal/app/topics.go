@@ -255,14 +255,16 @@ var undoResult = jsonResult{Shape: "object: action, run_id, files, kept_count, .
   kept_count           number kept; above 0 exits 11 except with --dry-run
   path_count           total number of selected paths
   remove_count         new files that will be removed by this restore
-  uncovered            files larger than 10 MiB that the snapshots left out
+  uncovered            files larger than 10 MiB, and repositories inside the
+                       project (ending in /), that the snapshots left out
   coverage_exclusions  paths and folders excluded from the run's snapshots
   recovered_final_snapshot  true when crash recovery supplied the final snapshot
   overlapping          conversation_id, run_id and shared files of runs in
                        other conversations in the same project at that time
   commits              undo: "abc1234 subject" of each commit the run made
   reset_command        undo: the git reset --soft command that moves the
-                       branch back, or null when the run did not move HEAD
+                       branch back, or null when it would not apply
+  left_branch          undo: the branch the run switched away from, or null
   fork_event_id        undo: the event uio fork --at takes to leave the run
                        out of the conversation; null for its first run
 `}
@@ -296,7 +298,8 @@ var jsonResults = map[string]jsonResult{
   state       applied, partial or undone across the original run
   undone      true only when all changes are undone
   files       path, status (added, modified or deleted) and state (applied or undone)
-  uncovered   files larger than 10 MiB that the snapshots left out
+  uncovered   files larger than 10 MiB, and repositories inside the project
+              (ending in /), that the snapshots left out
   patch       the unified diff, "" when the run changed no files
   --all and --since return instead:
   runs        run_id and state of each selected run, oldest first
