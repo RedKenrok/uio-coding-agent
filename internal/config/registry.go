@@ -361,7 +361,7 @@ var scalars = []Entry{
 	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --no-tools.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},
 	{
 		Key:         "tools.executable_hints",
-		Summary:     "Commands added to the built-in ones that the first message names when they are on PATH.",
+		Summary:     "Commands added to the built-in ones that the system prompt names when they are on PATH.",
 		Type:        "array",
 		Scope:       "context",
 		Details:     "Added to the built-in commands without duplicates, in alphabetical order; uio doctor warns when one is missing. Captured once without executing candidates.",
@@ -465,7 +465,7 @@ var recordLeaves = map[string]map[string]Entry{
 				"openai-patches: GPT-6 models, 2,500 patches with no other side limit.",
 		},
 		"edit_format": {
-			Summary: "Edit format that the first message shows this model and apply_patch --help explains first; empty means search_replace for Claude models and apply_patch for others.",
+			Summary: "Edit format that the system prompt shows this model and apply_patch --help explains first; empty means search_replace for Claude models and apply_patch for others.",
 			Allowed: EditFormats,
 			Details: "apply_patch is the Codex envelope that OpenAI models are trained on; search_replace is a path line followed by SEARCH and REPLACE parts, the written form of the exact replacement Claude is trained on. The apply_patch command accepts every format whatever this says.",
 		},

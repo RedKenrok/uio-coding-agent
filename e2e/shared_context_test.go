@@ -32,7 +32,7 @@ func promptBytes(t *testing.T, body []byte) ([]byte, string) {
 	return head, key
 }
 
-// Two conversations in the same directory must send identical bytes up to the request: system text, tools, and the project context that opens the first message. Only then can a provider serve that context from the cache the first of them wrote. On the Responses API, and on a Chat endpoint that accepts it, they also share the cache key, which routes them to the same cache. A subagent shares the bytes up to the delegation guidance, which only its parent gets.
+// Two conversations in the same directory must send identical bytes up to the request: system text, tools, and the project context that opens the first message. Only then can a provider serve that context from the cache the first of them wrote. On the Responses API, and on a Chat endpoint that accepts it, they also share the cache key, which routes them to the same cache. A subagent shares the bytes of the system prompt up to the delegation guidance, which only its parent gets, and its first message opens with the same project context.
 func TestFirstRequestsShareProjectContext(t *testing.T) {
 	for _, protocol := range []string{"openai-chat", "openai-responses", "anthropic"} {
 		t.Run(protocol, func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestFirstRequestsShareProjectContext(t *testing.T) {
 				other   string
 				whole   bool
 			}{
-				{1, "Delegate with uio", "---\nAGENTS.md\nproject-specific instructions", false},
+				{1, "\nDelegate with uio", "", false},
 				{3, "parent task", "another task", true},
 			} {
 				other, otherKey := promptBytes(t, requests[testCase.request])
@@ -89,6 +89,9 @@ func TestFirstRequestsShareProjectContext(t *testing.T) {
 					t.Fatalf("request %d diverges at the wrong place:\n%s\n---\n%s", testCase.request, parent[count:min(len(parent), count+80)], other[count:min(len(other), count+80)])
 				}
 				if !testCase.whole {
+					if !bytes.Contains(other, []byte(jsonText("AGENTS.md\nproject-specific instructions\n---\nIf relevant read the file\n"))) {
+						t.Fatal("the subagent lacks the project context", string(other))
+					}
 					continue
 				}
 				if !bytes.Contains(parent[:count], []byte("project-specific instructions")) || !bytes.Contains(parent[:count], []byte("Write release notes.")) {

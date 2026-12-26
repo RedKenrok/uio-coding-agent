@@ -11,7 +11,7 @@ Defaults: 50 steps, 30-minute run timeout, 60-second tool timeout and 8192 token
 
 ## Which Bash runs
 
-Commands run in the first `bash` on your `PATH`, whatever shell you use yourself. They do not load your shell profile, so your aliases and shell functions do not exist there. macOS comes with Bash 3.2, which lacks newer features such as associative arrays (`declare -A`) and `mapfile`. To give the model a newer version, install one and put its folder before `/bin` on your `PATH`. The standard setup of Homebrew does this for you:
+Commands run in the first `bash` on your `PATH`, whatever shell you use yourself. They do not load your shell profile, so your aliases and shell functions do not exist there. macOS comes with Bash 3.2, which lacks newer features such as associative arrays (`declare -A`) and `mapfile`. uio tells the model which version runs its commands. To give the model a newer version, install one and put its folder before `/bin` on your `PATH`. The standard setup of Homebrew does this for you:
 
 ```sh
 brew install bash
@@ -96,7 +96,7 @@ after_run = ["./scripts/record-result"]
 
 ## Run without tools
 
-`--no-tools` (or `tools.enabled = false`) revokes Bash for one run while keeping the frozen tool definition so the [prompt cache](conversations.md#prompt-cache) stays warm. Any model call to Bash returns `not_run` ([exact text](reference/bash-tool.md#arguments)) and counts as a step. Malformed Bash calls also return `not_run` with the expected shape so the model can retry.
+`--no-tools` (or `tools.enabled = false`) revokes Bash for one run while keeping the frozen tool definition so the [prompt cache](conversations.md#prompt-cache) stays warm. Any model call to Bash returns `not_run` ([exact text](reference/bash-tool.md#arguments)) and counts as a step. A conversation that starts without tools gets the instructions about them with the first prompt that allows them. Malformed Bash calls also return `not_run` with the expected shape so the model can retry.
 
 ## Delegate work
 

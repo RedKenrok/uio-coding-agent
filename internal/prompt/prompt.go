@@ -1,4 +1,4 @@
-// Package prompt owns every piece of model-visible text the harness writes: the frozen system text and tool schema, the discovery context of a first message, change notices, delegation guidance and request labels. The store persists the finished text without composing it.
+// Package prompt owns every piece of model-visible text the harness writes: the frozen system text and tool schema, the project context of a first message, change notices, delegation guidance and request labels. The store persists the finished text without composing it.
 package prompt
 
 import (
@@ -10,23 +10,56 @@ import (
 
 	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
 	"github.com/RedKenrok/uio-coding-agent/internal/buildinfo"
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
-// System is the system prompt text of a conversation with the default settings, which leave out apply_patch and include bash_session.
-var System = SystemText(string(applypatch.FormatNone), true)
+// NoToolsGuidance is all that a conversation that starts without tools reads about them. The tool stays declared, so tools can be granted later without changing the start of the requests.
+const NoToolsGuidance = "You have no tool access."
 
-// SystemText builds the fixed harness guidance placed in the system role: shared behavior rules, Bash execution rules, which explain bash_session when session is true, and how to edit files, which is the model's apply_patch format or, without apply_patch, the use of git apply and sed. Project-specific context stays in the first user message.
-func SystemText(editFormat string, session bool) string {
-	lines := []string{
-		SharedGuidance,
-		"Use Bash. " + BashProcessGuidance(session),
+// Rules is what the tool rules of a run depend on.
+type Rules struct {
+	// Directory is where commands start.
+	Directory string
+	// Commands are the available commands that the rules name.
+	Commands []string
+	// Settings gives the Bash version, the edit format, the kinds of files the model reads, the sandbox and the project checks.
+	Settings  store.ContextSettings
+	Role      core.RunRole
+	Subagents core.SubagentSettings
+	// Session says whether commands find bash_session.
+	Session bool
+}
+
+// Text renders the tool rules, one subject per line, and leaves out what does not apply. The system prompt, the message that grants tools for the first time and the notice of a fork in another folder all use it, so they cannot tell the model different things.
+func (rules Rules) Text() string {
+	lines := []string{bashGuidance(rules.Settings.BashVersion, rules.Directory, rules.Session)}
+	if len(rules.Commands) > 0 {
+		lines = append(lines, "Non-exhaustive list of available Bash commands: "+strings.Join(rules.Commands, ", ")+".")
 	}
-	if guidance := EditGuidance(editFormat); guidance != "" {
-		lines = append(lines, guidance)
+	primary := rules.Role == core.RolePrimary
+	optional := []string{FileGuidance(rules.Settings.Images, rules.Settings.PDFs), EditGuidance(rules.Settings.EditFormat), rules.Settings.Sandbox}
+	if primary {
+		optional = append(optional, Delegation(rules.Subagents))
+	}
+	if primary && len(rules.Settings.Checks) > 0 {
+		optional = append(optional, ChecksGuidance(rules.Settings.Checks))
+	}
+	for _, line := range optional {
+		if line != "" {
+			lines = append(lines, line)
+		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// SystemText builds the system prompt: everything uio says at the start of a conversation. What the project and the user say stays in the first message, because it must not rank as high as the rules of uio. Without tools, the rules are left out.
+func SystemText(tools bool, rules Rules) string {
+	if !tools {
+		return SharedGuidance + "\n" + NoToolsGuidance
+	}
+	return SharedGuidance + "\n" + rules.Text()
 }
 
 // toolDescription explains the command list. The limit is part of the schema, so a model that follows the schema never sends a list the run refuses unless the limit was lowered.
@@ -48,15 +81,14 @@ func ToolSchema(limit int) string {
 		`"required":["commands","timeout_seconds","verbatim"],"additionalProperties":false}}]`, description, limit)
 }
 
-// Contract is the prompt that new conversations freeze with the default settings, with the command list limit of the run that admits their first message.
-func Contract(limit int) store.Prompt { return ContractFor(limit, string(applypatch.FormatNone), true) }
+// Contract is a prompt with the default settings and without facts of a project. A command that opens storage before it knows the conversation uses it, and an admission replaces it.
+func Contract(limit int) store.Prompt {
+	return ContractFor(limit, true, Rules{Settings: store.ContextSettings{EditFormat: string(applypatch.FormatNone)}, Session: true})
+}
 
-// ContractFor builds the frozen prompt contract for a conversation with the given command list limit and apply_patch edit format. Session says whether the run has bash_session. Subagents use the same shape with their own model's edit format.
-func ContractFor(limit int, editFormat string, session bool) store.Prompt {
-	if editFormat == "" {
-		editFormat = "apply_patch"
-	}
-	return store.Prompt{System: SystemText(editFormat, session), Tools: ToolSchema(limit)}
+// ContractFor builds the prompt contract that a conversation freezes with its first message: the system prompt for the run's tool access and rules, and the tool declaration with the command list limit. The tool is declared without tool access too, so a later grant keeps the contract.
+func ContractFor(limit int, tools bool, rules Rules) store.Prompt {
+	return store.Prompt{System: SystemText(tools, rules), Tools: ToolSchema(limit)}
 }
 
 // ErrFrozenTools marks a conversation whose frozen tool declaration this build cannot honor. The caller adds the remedy, because only it knows who reads the error.

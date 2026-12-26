@@ -37,7 +37,7 @@ A prompt is a disposable Go process over durable local state. The CLI parses inp
 **Storage and text**
 - `internal/store` owns persistence and transactions and nothing else. It imports no configuration, discovery or provider package. It writes model-visible text only as it receives it. It renders that text into each protocol's request bytes through `projection.For` inside the transaction that reads the history, so the stored bytes always match it. It asks an injected process inspector whether a recorded owner still runs.
 - `internal/store` stays one package, because snapshot bookkeeping, retention primitives and the run records share its transactions and private connection helpers. A split would have to export those internals.
-- `internal/prompt` owns all model-visible harness text: the frozen system text and tool schema, the first-message discovery context, change notices, delegation guidance and request labels.
+- `internal/prompt` owns all model-visible harness text: the frozen system prompt and tool schema, the project context of the first message, change notices and request labels.
 - Longer model-visible texts live in embedded `.txt` files next to the code that reads them (`internal/prompt`, `internal/summary` and `internal/compaction`). Such texts are the tool description, the summary format and the compaction headers. So a wording change shows as a plain text diff.
 - `internal/retention` holds the cleanup policy over store primitives. The policy covers eligibility, what a shell attachment protects, removal order, batch limits, the automatic time budget and vacuum bounds. The store primitives recheck and delete under the write lock and know nothing of that policy.
 

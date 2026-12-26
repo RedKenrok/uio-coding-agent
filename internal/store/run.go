@@ -277,7 +277,8 @@ func (store *Store) Admit(ctx context.Context, admission core.Admission, owner p
 		if prior.Valid {
 			return errors.New("previous run must be finalized before admission")
 		}
-		if operationErr := freezePrompt(ctx, connection, store.prompt, admission.Conversation); operationErr != nil {
+		first, operationErr := freezePrompt(ctx, connection, store.prompt, admission.Conversation)
+		if operationErr != nil {
 			return operationErr
 		}
 		workDirectory, operationErr := pinWorkingDirectory(ctx, connection, admission.Conversation, message.Cwd)
@@ -295,8 +296,10 @@ func (store *Store) Admit(ctx context.Context, admission core.Admission, owner p
 			}
 			message.Text, message.SharedContext = message.Render(message)
 		}
-		if operationErr = recordContext(ctx, connection, admission.Conversation, message); operationErr != nil {
-			return operationErr
+		if first {
+			if operationErr = recordContext(ctx, connection, admission.Conversation, message); operationErr != nil {
+				return operationErr
+			}
 		}
 		provider, model := splitModel(admission.Model)
 		started := map[string]any{"cwd": message.Cwd, "provider": provider, "model": model, "effort": admission.Effort, "version": buildinfo.Version, "role": admission.Role, "root_run_id": admission.RootRunID, "max_steps": admission.MaxSteps, "allow_unknown_usage": admission.AllowUnknownUsage}
@@ -368,9 +371,9 @@ func pinWorkingDirectory(ctx context.Context, connection *sql.Conn, conversation
 	return currentDirectory, err
 }
 
-// recordContext stores the hash of the project context that opens a first message, from which the provider prompt cache key is derived. Only a first message carries such a context, and the hash is never replaced, like the working directory it describes.
+// recordContext stores the hash of the project context that opens a first message, from which the provider prompt cache key is derived. A project without instructions and skills has an empty context, which is hashed too, so the key stays the same when the history is rebuilt. The hash is never replaced, like the working directory it describes.
 func recordContext(ctx context.Context, connection *sql.Conn, conversation string, message Message) error {
-	if message.SharedContext <= 0 || message.SharedContext > len(message.Text) {
+	if message.SharedContext < 0 || message.SharedContext > len(message.Text) {
 		return nil
 	}
 	_, err := connection.ExecContext(ctx, `UPDATE conversations SET context_hash=? WHERE id=? AND context_hash IS NULL`, contextHash(message.Text[:message.SharedContext]), conversation)

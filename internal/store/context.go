@@ -37,6 +37,9 @@ type ContextSettings struct {
 	PDFs   bool `json:"pdfs,omitempty"`
 	// Sandbox describes what sandboxed commands can reach, or is empty when commands run without the sandbox; a change is announced with the new description.
 	Sandbox string `json:"sandbox,omitempty"`
+	// BashPath and BashVersion are the Bash that runs the commands; a change of the version is announced. The path tells a later run whether it must look for the version again. Both are empty in a conversation that was never told a version.
+	BashPath    string `json:"bash_path,omitempty"`
+	BashVersion string `json:"bash_version,omitempty"`
 	// Checks are the project checks uio runs after a final answer of a primary run with tools; a change is announced with the new list.
 	Checks []string `json:"checks,omitempty"`
 }
@@ -47,22 +50,22 @@ type TurnContext struct {
 	Settings ContextSettings `json:"settings"`
 }
 
-// freezePrompt stores the prompt and tools of a conversation on its first message and leaves later messages alone, so the prefix the provider caches never changes.
-func freezePrompt(ctx context.Context, connection *sql.Conn, prompt Prompt, conversation string) error {
+// freezePrompt stores the prompt and tools of a conversation on its first message and leaves later messages alone, so the prefix the provider caches never changes. It reports whether this message is the first.
+func freezePrompt(ctx context.Context, connection *sql.Conn, prompt Prompt, conversation string) (bool, error) {
 	var pending bool
 	if err := connection.QueryRowContext(ctx, `SELECT prompt_hash IS NULL FROM conversations WHERE id=?`, conversation).Scan(&pending); err != nil {
-		return err
+		return false, err
 	}
 	if !pending {
-		return nil
+		return false, nil
 	}
 	// Keep the supported schema even for a disabled first message, so a later enabled epoch can expose the same contract without changing the frozen prompt.
 	hash, err := storePrompt(ctx, connection, prompt)
 	if err != nil {
-		return err
+		return false, err
 	}
 	_, err = connection.ExecContext(ctx, `UPDATE conversations SET prompt_hash=? WHERE id=?`, hash, conversation)
-	return err
+	return true, err
 }
 
 // storePrompt saves a prompt and returns its hash. Prompts are content addressed, so conversations that froze the same contract share one row.

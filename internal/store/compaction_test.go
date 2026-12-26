@@ -54,10 +54,7 @@ func compactRun(t *testing.T, store *Store, run core.Run) (core.Run, int64) {
 func TestCompactEpochStartsAtTheMarker(t *testing.T) {
 	store, conversation, run := setup(t)
 	ctx := context.Background()
-	// A conversation with a project context hash derives its key from that context, which a compaction in the same model keeps.
-	if _, err := store.DB.Exec(`UPDATE conversations SET context_hash='shared' WHERE id=?`, conversation.ID); err != nil {
-		t.Fatal(err)
-	}
+	// The key comes from the project context of the first message, also when that is empty as here, and a compaction in the same model keeps it.
 	key, err := cacheKey(ctx, store.DB, run.Epoch)
 	if err != nil {
 		t.Fatal(err)

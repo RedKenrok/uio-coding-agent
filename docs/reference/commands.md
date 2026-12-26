@@ -1003,7 +1003,7 @@ These commands work inside a primary agent run:
 - `status [--files] [--instructions]` estimates the context space at the run's last committed model turn. Names that the run's hidden-file rules cover are left out.
 - The hidden `uio agent` group (`uio agent usage`, `uio agent checks [--dry-run]`, `uio agent diff [--stat | --name-only] [-- PATH...]`, `uio agent compact`) requires a verified agent run and accepts `--json`. It is omitted from human help and exits 2 outside an agent run.
 
-- `uio agent compact` reads the agent's own summary from stdin and asks the run to start its next model request from it. The new history holds the project context, the summary, the user's latest message and everything from the step that ran the command. A missing or non-UTF-8 summary, or one over 64 KiB, exits 2. The last request of a step wins. When the model's window is unknown, or the new history would not fit half of the window or would not be smaller, the history stays and the model gets a notice with the reason. The first message does not mention this command; `uio help agent` explains it.
+- `uio agent compact` reads the agent's own summary from stdin and asks the run to start its next model request from it. The new history holds the project context, the summary, the user's latest message and everything from the step that ran the command. A missing or non-UTF-8 summary, or one over 64 KiB, exits 2. The last request of a step wins. When the model's window is unknown, or the new history would not fit half of the window or would not be smaller, the history stays and the model gets a notice with the reason. The system prompt does not mention this command; `uio help agent` explains it.
 
 File reports are restricted to the primary conversation and project.
 

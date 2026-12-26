@@ -53,7 +53,7 @@ The first message captures names, descriptions and paths, with separate default 
 uio "/skill:release-notes Draft this release's notes"
 ```
 
-Use the exact frontmatter name at the beginning of the prompt. Unknown names or invocation with disabled tools exit 2 before admission. Manual-only skills cannot be invoked by subagents. This visibility setting does not restrict filesystem access. A first message with tools disabled omits the skill catalogue and executable hints. When a later prompt enables tools, uio discovers them and adds them to the "Tool access has been granted" notice so the cached prefix stays unchanged.
+Use the exact frontmatter name at the beginning of the prompt. Unknown names or invocation with disabled tools exit 2 before admission. Manual-only skills cannot be invoked by subagents. This visibility setting does not restrict filesystem access. A conversation that starts with tools disabled gets no skill catalogue or command list. When a later prompt enables tools, uio discovers them and adds them to the "Tool access has been granted" notice so the cached prefix stays unchanged.
 
 Forks and compacted conversations retain captured instructions and skill selection; a compaction repeats the project context verbatim. [Requests and replay](technical/requests-and-replay.md) documents parsing bounds, discovery precedence and the exact captured context.
 

@@ -42,7 +42,10 @@ func frozenPrompt(fixture *testFixture) (string, string, bool) {
 	return system.String, hash.String, !hash.Valid
 }
 
-// TestPromptAdmissionAndToolTransitions protects when the prompt variant is chosen. Rejected prompts select nothing, the first admitted prompt freezes the variant, and later tool toggles do not change the frozen prompt.
+// bashRules is a sentence of the tool rules that no setting changes, which marks where a model reads them.
+const bashRules = "Stdin is /dev/null. Verify current files."
+
+// TestPromptAdmissionAndToolTransitions protects when the prompt variant is chosen. Rejected prompts select nothing, the first admitted prompt freezes the variant, and later tool toggles do not change the frozen prompt. A start without tools has no tool rules, the first grant brings them all, and a later grant does not repeat them.
 func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	fixture := setup(t)
 	fixture.run(0, "clear")
@@ -61,15 +64,15 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 		t.Fatal(system, pending)
 	}
 	first := latestMessage(fixture)
-	for _, forbidden := range []string{"SKILL.md", "Delegate", "Non-exhaustive list of available Bash commands:", "Current settings", "<session>"} {
+	for _, forbidden := range []string{"SKILL.md", "Delegate", "Bash", "git apply", "sandbox", "Current settings", "<session>"} {
 		if strings.Contains(system+first.Text, forbidden) {
 			t.Fatal("disabled variant contains", forbidden, system, first.Text)
 		}
 	}
-	if !strings.Contains(system, prompt.SharedGuidance) || !strings.Contains(system, prompt.BashProcessGuidance(true)) {
-		t.Fatal("system prompt missing fixed guidance", system)
+	if system != prompt.SharedGuidance+"\n"+prompt.NoToolsGuidance {
+		t.Fatal("system prompt without tools:", system)
 	}
-	if !strings.Contains(first.Text, "\nPinned working directory:") || !strings.Contains(first.Text, prompt.RevokedNotice) || first.Context.Tools {
+	if first.Text != "User request\nfirst" || first.Context.Tools {
 		t.Fatal(first)
 	}
 	fixture.run(6, "enable without trust")
@@ -78,8 +81,10 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	}
 	fixture.run(0, "--trust", "enabled")
 	enabled := latestMessage(fixture)
-	if !strings.Contains(enabled.Text, prompt.GrantedNotice) || !strings.Contains(enabled.Text, "Non-exhaustive list of available Bash commands:") || !strings.Contains(enabled.Text, "Delegate with uio, ") {
-		t.Fatal(enabled.Text)
+	for _, required := range []string{prompt.GrantedNotice, bashRules, " in " + fixture.workingDirectory + ". ", prompt.SessionGuidance, "Non-exhaustive list of available Bash commands:", prompt.ShellEditGuidance, "Delegate with uio, "} {
+		if strings.Count(enabled.Text, required) != 1 {
+			t.Fatal("the first grant lacks or repeats", required, enabled.Text)
+		}
 	}
 	currentSystem, currentHash, pending := frozenPrompt(fixture)
 	if currentSystem != system || currentHash != hash || pending {
@@ -94,7 +99,7 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 		t.Fatal(message.Text)
 	}
 	fixture.run(0, "--trust", "enabled once more")
-	if message := latestMessage(fixture); !strings.HasPrefix(message.Text, "Context changes\n"+prompt.GrantedNotice+" ") {
+	if message := latestMessage(fixture); !strings.HasPrefix(message.Text, "Context changes\n"+prompt.GrantedNotice+" ") || strings.Contains(message.Text, bashRules) {
 		t.Fatal(message.Text)
 	}
 	// Every access change appended to one epoch that declares the tools once.
@@ -107,7 +112,7 @@ func TestPromptAdmissionAndToolTransitions(t *testing.T) {
 	}
 }
 
-// TestInitialInstructionsPlacement protects the layout of the first message: instructions appear once, without fences or a redundant tool-access line, and the guidance of uio, with that on delegation last, comes before them.
+// TestInitialInstructionsPlacement protects who speaks where at the start: the system prompt holds all rules of uio once, with those on delegation last, and the first message holds only the project instructions and the request.
 func TestInitialInstructionsPlacement(t *testing.T) {
 	fixture := setup(t)
 	if err := os.WriteFile(filepath.Join(fixture.workingDirectory, "AGENTS.md"), []byte("project-specific instructions\n"), 0600); err != nil {
@@ -115,22 +120,46 @@ func TestInitialInstructionsPlacement(t *testing.T) {
 	}
 	fixture.run(0, "--trust", "first")
 	system, _, _ := frozenPrompt(fixture)
-	text := latestMessage(fixture).Text
-	if !strings.Contains(system, prompt.SharedGuidance) || !strings.Contains(system, prompt.BashProcessGuidance(true)) {
-		t.Fatal("fixed guidance missing from system role", system)
+	if text := latestMessage(fixture).Text; text != "AGENTS.md\nproject-specific instructions\n---\nUser request\nfirst" {
+		t.Fatal("the first message holds more than the project and the user say:", text)
 	}
-	if strings.Contains(text, prompt.SharedGuidance) || strings.Contains(text, prompt.BashProcessGuidance(true)) || strings.Contains(text, "Tool access: enabled") {
-		t.Fatal("instructions duplicated in user message or redundant tool-access line", system, text)
+	position := -1
+	for _, required := range []string{prompt.SharedGuidance + "\nUse Bash ", " on macOS (" + runtime.GOARCH + ") in " + fixture.workingDirectory + ". ", bashRules, "\nNon-exhaustive list of available Bash commands:", prompt.ShellEditGuidance, "\nDelegate with uio, "} {
+		next := strings.Index(system, required)
+		if next <= position && position >= 0 || next < 0 || strings.Count(system, required) != 1 {
+			t.Fatal("the system prompt lacks, repeats or misplaces", required, system)
+		}
+		position = next
 	}
-	commands := strings.Index(text, "Non-exhaustive list of available Bash commands:")
-	delegate := strings.Index(text, "Delegate with uio, ")
-	agents := strings.Index(text, "---\nAGENTS.md\nproject-specific instructions\n")
-	// Only a primary agent gets the delegation guidance, so it follows the lines that a subagent shares.
-	if commands < 0 || delegate <= commands || agents <= delegate {
-		t.Fatal("instruction sections are out of order", text)
+}
+
+// TestBashVersionInPrompt protects that the model knows which Bash runs its commands: the system prompt names its version, a later prompt with another Bash on PATH announces the new version once, and a program on PATH is never started to find out.
+func TestBashVersionInPrompt(t *testing.T) {
+	fixture := setup(t)
+	folder := t.TempDir()
+	marker := filepath.Join(folder, "started")
+	program := "#!/bin/sh\n# @(#)Bash version 9.1.0(1) release GNU\ntouch '" + marker + "'\n"
+	if err := os.WriteFile(filepath.Join(folder, "bash"), []byte(program), 0700); err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(text[:agents], "---") || strings.Contains(text[:agents], "\n\n") || strings.Count(system, prompt.SharedGuidance) != 1 || strings.Count(system, prompt.BashProcessGuidance(true)) != 1 {
-		t.Fatal("instructions are fenced, spaced or duplicated", system, text)
+	command := fixture.command("--trust", "first")
+	command.Env = append(command.Env, "PATH="+folder+":/usr/bin:/bin")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatal(err, string(output))
+	}
+	if system, _, _ := frozenPrompt(fixture); !strings.Contains(system, "\nUse Bash 9.1 on macOS") {
+		t.Fatal(system)
+	}
+	fixture.run(0, "second")
+	if text := latestMessage(fixture).Text; !strings.HasPrefix(text, "Context changes\nBash is now version 3.") || !strings.HasSuffix(text, ".\n---\nUser request\nsecond") {
+		t.Fatal(text)
+	}
+	fixture.run(0, "third")
+	if text := latestMessage(fixture).Text; text != "User request\nthird" {
+		t.Fatal(text)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatal("the program on PATH was started")
 	}
 }
 
@@ -147,7 +176,7 @@ func TestInitialDelegationModes(t *testing.T) {
 				t.Fatal(err)
 			}
 			fixture.run(0, "--trust", "first")
-			text := latestMessage(fixture).Text
+			text, _, _ := frozenPrompt(fixture)
 			switch maximum {
 			case 1:
 				if !strings.Contains(text, "giving all needed context: uio --name anne '...'.") || strings.Contains(text, "& wait") {
@@ -174,7 +203,7 @@ func TestEmptyForkSelectsPromptAtFirstAdmission(t *testing.T) {
 	fixture.run(0, "--no-tools", "first branch message")
 	system, _, pending := frozenPrompt(fixture)
 	first := latestMessage(fixture)
-	if pending || !strings.Contains(system, prompt.SharedGuidance) || first.Context.Tools || !strings.Contains(first.Text, prompt.RevokedNotice) || strings.Contains(first.Text, "Non-exhaustive list of available Bash commands:") || fixture.status().WorkDir != fixture.workingDirectory {
+	if pending || system != prompt.SharedGuidance+"\n"+prompt.NoToolsGuidance || first.Context.Tools || first.Text != "User request\nfirst branch message" || fixture.status().WorkDir != fixture.workingDirectory {
 		t.Fatal("empty fork did not select disabled variant", system, pending, first.Text)
 	}
 }
@@ -190,7 +219,7 @@ func TestContextDirectorySettingsAndForkBoundary(t *testing.T) {
 		}
 	}
 	fixture.run(0, "--trust", "--max-steps", "10", "first")
-	if message := latestMessage(fixture); strings.Contains(message.Text, "Current settings") || strings.Contains(message.Text, "max steps") || strings.Contains(message.Text, "max subagents") || !strings.HasSuffix(message.Text, "User request\nfirst") {
+	if message := latestMessage(fixture); message.Text != "User request\nfirst" {
 		t.Fatal("initial context is not concise", message.Text)
 	}
 	var boundary string
@@ -274,14 +303,14 @@ func TestNativeContextNoticesAndEffectiveSettings(t *testing.T) {
 			if len(requests) != 7 {
 				t.Fatal(len(requests))
 			}
-			if bytes.Count(requests[0], []byte(prompt.SharedGuidance)) != 1 || bytes.Count(requests[0], []byte(prompt.BashProcessGuidance(true))) != 1 || bytes.Count(requests[1], []byte(prompt.BashProcessGuidance(true))) != 1 {
+			if bytes.Count(requests[0], []byte(prompt.SharedGuidance)) != 1 || bytes.Contains(requests[0], []byte(bashRules)) || bytes.Count(requests[1], []byte(bashRules)) != 1 || bytes.Count(requests[6], []byte(bashRules)) != 1 {
 				t.Fatal("native requests duplicate or omit initial instructions")
 			}
 			// Tool access changes append notices; only the model change at request 5 rebuilds.
 			for _, i := range []int{1, 2, 3, 4, 6} {
 				assertPrefix(t, requests[i-1], requests[i])
 			}
-			if !bytes.Contains(requests[0], []byte(prompt.RevokedNotice)) || !bytes.Contains(requests[1], []byte(prompt.GrantedNotice)) || bytes.Count(requests[6], []byte(prompt.RevokedNotice)) != 2 {
+			if !bytes.Contains(requests[0], []byte(prompt.NoToolsGuidance)) || !bytes.Contains(requests[1], []byte(prompt.GrantedNotice)) || bytes.Count(requests[6], []byte(prompt.RevokedNotice)) != 1 {
 				t.Fatal("tool access notices missing")
 			}
 			for i, payload := range requests {
@@ -336,7 +365,7 @@ func TestToolDisabledSubagentPrompt(t *testing.T) {
 				if !bytes.Contains(payload, []byte("Agent request")) || bytes.Contains(payload, []byte("--name anne")) {
 					t.Fatal("child request label or delegation context is wrong", string(payload))
 				}
-				if strings.Contains(request.Instructions, "Delegate") || strings.Contains(request.Instructions, "coding agent") || len(request.Tools) == 0 || bytes.Contains(payload, []byte(prompt.RevokedNotice)) != disabled {
+				if strings.Contains(request.Instructions, "Delegate") || strings.Contains(request.Instructions, "coding agent") || len(request.Tools) == 0 || strings.Contains(request.Instructions, prompt.NoToolsGuidance) != disabled || strings.Contains(request.Instructions, bashRules) == disabled {
 					t.Fatal(string(payload))
 				}
 				if disabled && bytes.Contains(payload, []byte("Non-exhaustive list of available Bash commands:")) {
@@ -401,8 +430,8 @@ func TestDiscoveryAndPinnedDirectory(t *testing.T) {
 	if err := json.Unmarshal(first, &message); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(message.Text, "Environment: "+runtime.GOOS+"/"+runtime.GOARCH) || !strings.Contains(message.Text, "Non-exhaustive list of available Bash commands:") {
-		t.Fatal("missing environment snapshot", message.Text)
+	if system, _, _ := frozenPrompt(fixture); !strings.Contains(system, " in "+subdirectory+". ") || !strings.Contains(system, "Non-exhaustive list of available Bash commands:") {
+		t.Fatal("missing environment snapshot", system)
 	}
 	rootPos := strings.Index(message.Text, "root instructions")
 	nearestPos := strings.Index(message.Text, "nearest instructions")
@@ -494,5 +523,22 @@ func TestOversizedInstructionsAndNoTools(t *testing.T) {
 	}
 	if trusted != 0 {
 		t.Fatal("tools-off trusted directory")
+	}
+}
+
+// TestForkHereBeforeTheFirstMessage protects a fork in another folder of a conversation without messages: it has a pinned folder but no frozen prompt, so its first prompt must still give the model the rules and instructions of that folder.
+func TestForkHereBeforeTheFirstMessage(t *testing.T) {
+	fixture := setup(t)
+	fixture.run(0, "clear")
+	other := filepath.Join(filepath.Dir(fixture.workingDirectory), "other")
+	writeFixtureFile(t, filepath.Join(other, "AGENTS.md"), "other instructions\n")
+	fixture.workingDirectory = other
+	fixture.run(0, "fork", "--here", "moved")
+	fixture.run(0, "--trust", "first")
+	if system, _, _ := frozenPrompt(fixture); !strings.Contains(system, " in "+other+". ") || !strings.Contains(system, "Non-exhaustive list of available Bash commands:") {
+		t.Fatal(system)
+	}
+	if text := latestMessage(fixture).Text; text != "AGENTS.md\nother instructions\n---\nUser request\nfirst" {
+		t.Fatal(text)
 	}
 }

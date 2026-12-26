@@ -2,7 +2,6 @@ package prompt
 
 import (
 	"fmt"
-	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -23,60 +22,57 @@ type Admission struct {
 	Initial *session.Context
 	// GrantedDiscovery carries the executable hints and skill catalog discovered when a conversation that started with --no-tools enables tools for the first time.
 	GrantedDiscovery *session.Context
+	// Rules are the tool rules of this run. Only a first grant repeats them in a message; the system prompt holds them otherwise.
+	Rules Rules
 	// Settings supplies the role, the pinned working directory and the delegation limits.
 	Settings core.Admission
 	Tools    bool
 }
 
-// Request returns the finished text of a user message: discovery context or change notices first, then the labeled request. Shared is the length in bytes of the project context at the start of a first message, which other conversations in the same directory share (see Opening); it is zero for later messages.
+// Request returns the finished text of a user message: the project context or change notices first, then the labeled request. Shared is the length in bytes of the project context at the start of a first message, which other conversations in the same directory share; it is zero for later messages and for a project without instructions and skills.
 func Request(admission Admission) (text string, shared int) {
-	notice := contextNotice(admission.Previous, admission.Message, admission.Settings, admission.Tools, admission.GrantedDiscovery)
-	delegation := ""
-	if admission.Previous == nil && admission.Tools && admission.Settings.Role == core.RolePrimary {
-		delegation = Delegation(admission.Settings.SubagentSettings)
+	if admission.Initial != nil {
+		discovery := *admission.Initial
+		discovery.Tools = admission.Tools
+		text = Context(discovery)
+		if shared = len(text); shared > 0 {
+			text += "---\n"
+		}
 	}
 	label := core.UserRequestLabel
 	if admission.Settings.Role == core.RoleSubagent {
 		label = core.AgentRequestLabel
 	}
-	if admission.Initial != nil {
-		discovery := *admission.Initial
-		discovery.Tools = admission.Tools
-		discovery.EditFormat = admission.Message.Context.Settings.EditFormat
-		discovery.Images = admission.Message.Context.Settings.Images
-		discovery.PDFs = admission.Message.Context.Settings.PDFs
-		context, specific := Opening(discovery, admission.Message.Context.Settings.Sandbox, delegation)
-		text = context + specific
-		if checks := admission.Message.Context.Settings.Checks; admission.Tools && admission.Settings.Role == core.RolePrimary && len(checks) > 0 {
-			text += "---\n" + ChecksGuidance(checks) + "\n"
-		}
-		if notice != "" {
-			text += "---\n" + strings.TrimSuffix(notice, "---\n")
-		}
-		return text + "---\n" + label + admission.Message.Text, len(context)
-	}
-	if delegation != "" {
-		notice = delegation + "\n---\n" + notice
-	}
-	return notice + label + admission.Message.Text, 0
+	return text + contextNotice(admission) + label + admission.Message.Text, shared
 }
 
 // RetryNotice tells the model that the request below repeats the previous one, so it checks what the earlier attempt already did instead of starting over blindly.
 const RetryNotice = "The user sent the previous request again with uio retry. The messages, command results and file changes of the earlier attempt remain; check what is already done before you repeat work."
 
 // contextNotice lists what changed since the previous message. A change in tool access is announced here and only here: the tool definitions stay in every request, so the model learns about revoked or granted access from the message that follows the change.
-func contextNotice(previous *store.Message, message store.Message, admission core.Admission, tools bool, granted *session.Context) string {
+func contextNotice(change Admission) string {
+	previous, message, admission, tools := change.Previous, change.Message, change.Settings, change.Tools
 	var lines []string
-	justGranted := previous != nil && !previous.Context.Tools && tools
+	// The notice of a fork in another folder precedes this message and holds the full rules, so nothing about them is repeated.
+	moved := message.ProjectNotice != nil
+	// A fork from before the first completed run has no previous message, but keeps the system prompt of a parent that may have started without tools. Only then is there a discovery for the grant.
+	justGranted := tools && (previous != nil && !previous.Context.Tools || previous == nil && change.GrantedDiscovery != nil)
 	if previous != nil && previous.Context.Tools && !tools {
 		lines = append(lines, RevokedNotice)
 	}
-	if justGranted {
-		lines = append(lines, grantedNotices(previous, message, admission, granted)...)
-	}
-	// Newly granted tools come with the current guidance in full, so only a run that kept its tools hears what changed about them.
-	if previous != nil && tools && !justGranted {
-		lines = append(lines, toolChangeNotices(previous.Context.Settings, message.Context.Settings, admission, message.ProjectNotice != nil)...)
+	switch {
+	case justGranted && moved:
+		lines = append(lines, GrantedNotice)
+	case justGranted && change.GrantedDiscovery != nil:
+		lines = append(lines, GrantedNotice, change.Rules.Text())
+		if granted := change.GrantedDiscovery; len(granted.Skills) > 0 {
+			lines = append(lines, strings.TrimSuffix(formatSkillCatalog(granted.Dir, granted.SkillsPath, granted.GlobalSkillsPath, granted.Skills), "\n"))
+		}
+	case justGranted:
+		lines = append(lines, grantedAgainNotices(previous, message, admission)...)
+	case previous != nil && tools && !moved:
+		// Newly granted tools come with the current guidance, so only a run that kept its tools hears what changed about them.
+		lines = append(lines, toolChangeNotices(previous.Context.Settings, message.Context.Settings, admission)...)
 	}
 	for _, restore := range message.Restores {
 		lines = append(lines, RestoreNotice(restore))
@@ -84,14 +80,14 @@ func contextNotice(previous *store.Message, message store.Message, admission cor
 	if message.RetryOf != "" {
 		lines = append(lines, RetryNotice)
 	}
-	if previous != nil && message.ProjectNotice == nil && previous.Cwd != "" && previous.Cwd != message.Cwd {
+	if previous != nil && !moved && previous.Cwd != "" && previous.Cwd != message.Cwd {
 		lines = append(lines, fmt.Sprintf("User directory changed: %q -> %q. Bash commands still start in %q. Resolve 'here' relative to the user's directory.", previous.Cwd, message.Cwd, admission.WorkDir))
 	}
 	if previous != nil {
 		lines = append(lines, settingNotices(&previous.Context.Settings, message.Context.Settings, tools, admission.Role)...)
 		// The guidance depends on the limit only where the example would be refused, so most changes of the limit say nothing. Newly granted tools already include it above.
 		before := core.SubagentSettings{MaxSubagents: previous.Context.Settings.MaxSubagents}
-		if guidance := Delegation(admission.SubagentSettings); tools && admission.Role == core.RolePrimary && !justGranted && guidance != Delegation(before) {
+		if guidance := Delegation(admission.SubagentSettings); tools && admission.Role == core.RolePrimary && !justGranted && !moved && guidance != Delegation(before) {
 			lines = append(lines, guidance)
 		}
 	}
@@ -101,32 +97,29 @@ func contextNotice(previous *store.Message, message store.Message, admission cor
 	return "Context changes\n" + strings.Join(lines, "\n") + "\n---\n"
 }
 
-// grantedNotices is the guidance a run gets when tools are granted after a message without them: the command hints, media guidance, delegation, skill catalog, sandbox and check guidance that only apply with tools. Fixed Bash rules already live in the system prompt.
-func grantedNotices(previous *store.Message, message store.Message, admission core.Admission, granted *session.Context) []string {
+// grantedAgainNotices is the guidance a run gets when tools come back after a message without them. The model read the full rules when it first had tools, so this holds only what it most needs again and what may have changed meanwhile.
+func grantedAgainNotices(previous *store.Message, message store.Message, admission core.Admission) []string {
 	settings := message.Context.Settings
 	lines := []string{GrantedNotice + " Use the supplied tool definition for arguments and timeout behavior."}
-	var commands []string
-	if granted != nil {
-		commands = granted.Commands
+	if guidance := FileGuidance(settings.Images, settings.PDFs); guidance != "" {
+		lines = append(lines, guidance)
 	}
-	if hints := BashGuidance(commands, runtime.GOOS, settings.EditFormat, settings.Images, settings.PDFs); hints != "" {
-		lines = append(lines, hints)
+	if notice := bashVersionNotice(previous.Context.Settings, settings); notice != "" {
+		lines = append(lines, notice)
 	}
-	if previous != nil {
-		if notice := editFormatNotice(previous.Context.Settings.EditFormat, settings.EditFormat); notice != "" {
-			lines = append(lines, notice)
-		}
+	if notice := editFormatNotice(previous.Context.Settings.EditFormat, settings.EditFormat); notice != "" {
+		lines = append(lines, notice)
 	}
 	if admission.Role == core.RolePrimary {
 		lines = append(lines, Delegation(admission.SubagentSettings))
 	}
-	if granted != nil && len(granted.Skills) > 0 {
-		lines = append(lines, strings.TrimSuffix(formatSkillCatalog(granted.Dir, granted.SkillsPath, granted.GlobalSkillsPath, granted.Skills), "\n"))
-	} else if len(message.Skills) > 0 || (previous != nil && len(previous.Skills) > 0) {
+	if len(message.Skills) > 0 || len(previous.Skills) > 0 {
 		lines = append(lines, "Read the relevant SKILL.md before using a skill from the supplied catalog.")
 	}
 	if settings.Sandbox != "" {
 		lines = append(lines, settings.Sandbox)
+	} else if previous.Context.Settings.Sandbox != "" {
+		lines = append(lines, SandboxOffNotice)
 	}
 	if admission.Role == core.RolePrimary && len(settings.Checks) > 0 {
 		lines = append(lines, ChecksGuidance(settings.Checks))
@@ -134,8 +127,16 @@ func grantedNotices(previous *store.Message, message store.Message, admission co
 	return lines
 }
 
-// toolChangeNotices lists what changed about the tools of a run that had them before and still has them: project checks, the sandbox, the edit format and the kinds of files the model reads. When projectChanged is true, the project-change notice already carries the new sandbox summary, so sandbox changes are not repeated here.
-func toolChangeNotices(previous, current store.ContextSettings, admission core.Admission, projectChanged bool) []string {
+// bashVersionNotice announces that commands run in another version of Bash than before, for example because PATH changed, or is empty when the model has nothing to learn from it.
+func bashVersionNotice(previous, current store.ContextSettings) string {
+	if previous.BashPath == "" || current.BashVersion == "" || current.BashVersion == previous.BashVersion {
+		return ""
+	}
+	return "Bash is now version " + current.BashVersion + "."
+}
+
+// toolChangeNotices lists what changed about the tools of a run that had them before and still has them: project checks, the sandbox, the Bash version, the edit format and the kinds of files the model reads.
+func toolChangeNotices(previous, current store.ContextSettings, admission core.Admission) []string {
 	var lines []string
 	primary := admission.Role == core.RolePrimary
 	if primary && !slices.Equal(current.Checks, previous.Checks) {
@@ -145,12 +146,15 @@ func toolChangeNotices(previous, current store.ContextSettings, admission core.A
 			lines = append(lines, "Project checks changed. "+ChecksGuidance(current.Checks))
 		}
 	}
-	if !projectChanged && current.Sandbox != previous.Sandbox {
+	if current.Sandbox != previous.Sandbox {
 		if current.Sandbox == "" {
-			lines = append(lines, "Commands no longer run in a sandbox.")
+			lines = append(lines, SandboxOffNotice)
 		} else {
 			lines = append(lines, "Sandbox changed. "+current.Sandbox)
 		}
+	}
+	if notice := bashVersionNotice(previous, current); notice != "" {
+		lines = append(lines, notice)
 	}
 	if notice := editFormatNotice(previous.EditFormat, current.EditFormat); notice != "" {
 		lines = append(lines, notice)

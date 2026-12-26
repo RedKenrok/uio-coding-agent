@@ -50,11 +50,6 @@ type Context struct {
 	OS               string            `json:"os"`
 	Arch             string            `json:"arch"`
 	Commands         []string          `json:"commands"`
-	// EditFormat is the apply_patch format the model is shown first. It belongs to the model, not to discovery, so the request sets it from the turn's settings, as it does with Tools.
-	EditFormat string `json:"-"`
-	// Images and PDFs are set when the model reads images or PDF documents, so the guidance can say how to look at one. Like EditFormat they belong to the model.
-	Images bool `json:"-"`
-	PDFs   bool `json:"-"`
 }
 
 // readText reads a regular file of project instructions, at most limit bytes, and returns its cleaned text, raw SHA-256 hex digest, raw bytes read, and whether it was truncated. The file is opened without blocking and read with a bound, so a FIFO or an enormous file cannot hang or exhaust discovery.

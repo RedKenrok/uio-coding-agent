@@ -85,7 +85,7 @@ Decide whether an estimated stop is useful, when to refuse unpriced models and h
 
 ### Web search as a command
 
-The model can search the web with a `web_search` command, built into uio like `apply_patch`. Bash commands of a run find it on `PATH`, and the first message names it among the available commands:
+The model can search the web with a `web_search` command, built into uio like `apply_patch`. Bash commands of a run find it on `PATH`, and the system prompt names it among the available commands:
 
 ```sh
 web_search "go sqlite3 fts5 build tag"
