@@ -85,7 +85,7 @@ func TestSystemPrompt(t *testing.T) {
 	const commands = "Non-exhaustive list of available Bash commands: bash, head, uio.\n"
 	const media = "Call cat on images and PDFs to see them.\n"
 	const sandbox = "Commands run in a sandbox."
-	const delegate = "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up."
+	const delegate = "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. Up to 4 subagents can be active at a time."
 	full := Rules{
 		Directory: "/repo", Commands: []string{"bash", "head", "uio"}, Role: core.RolePrimary, Subagents: core.SubagentSettings{MaxSubagents: 4}, Session: true,
 		Settings: store.ContextSettings{BashVersion: "5.3", EditFormat: "none", Images: true, PDFs: true, Sandbox: sandbox},

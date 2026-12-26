@@ -85,10 +85,10 @@ func contextNotice(change Admission) string {
 	}
 	if previous != nil {
 		lines = append(lines, settingNotices(&previous.Context.Settings, message.Context.Settings, tools, admission.Role)...)
-		// The guidance depends on the limit only where the example would be refused, so most changes of the limit say nothing. Newly granted tools already include it above.
+		// Newly granted tools already include the guidance with the limit above.
 		before := core.SubagentSettings{MaxSubagents: previous.Context.Settings.MaxSubagents}
-		if guidance := Delegation(admission.SubagentSettings); tools && admission.Role == core.RolePrimary && !justGranted && !moved && guidance != Delegation(before) {
-			lines = append(lines, guidance)
+		if notice := delegationNotice(before, admission.SubagentSettings); tools && admission.Role == core.RolePrimary && !justGranted && !moved && notice != "" {
+			lines = append(lines, notice)
 		}
 	}
 	if len(lines) == 0 {
@@ -222,16 +222,30 @@ func listFiles(entries []string) string {
 	return strings.Join(entries[:restoreNoticeFiles], ", ") + fmt.Sprintf(" and %d more", len(entries)-restoreNoticeFiles)
 }
 
-// Delegation explains in one paragraph how a primary run starts subagents. It leaves out the limit, and the default model and how to change it: the user states a wish for these, uio help explains the options, and uio refuses a subagent over the limit with a reason. A subagent that tries to delegate is refused in the same way.
+// Delegation explains in one paragraph how a primary run starts subagents. It ends with the limit, so the model can plan its work around it instead of finding it through a refusal. It leaves out the default model and how to change it: the user states a wish for these, and uio help explains the options. A subagent that tries to delegate is refused in the same way.
 func Delegation(settings core.SubagentSettings) string {
 	// A zero limit forbids all children, not just parallel children. Do not suggest a command that the root policy would refuse, there or for a limit of one.
 	switch {
 	case settings.MaxSubagents <= 0:
 		return "Delegation is disabled this run; you cannot start subagents."
 	case settings.MaxSubagents == 1:
-		return "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up."
+		return "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up. Only 1 subagent can be active at a time."
 	}
-	return "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up."
+	return fmt.Sprintf("Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. "+subagentLimit, settings.MaxSubagents)
+}
+
+// subagentLimit is the sentence that names the limit when more than one subagent may run.
+const subagentLimit = "Up to %d subagents can be active at a time."
+
+// delegationNotice is what a message says after the limit of subagents changed: the new limit alone while the model may still start several, and the whole guidance when the example in it changes too.
+func delegationNotice(before, after core.SubagentSettings) string {
+	switch {
+	case before.MaxSubagents == after.MaxSubagents:
+		return ""
+	case before.MaxSubagents > 1 && after.MaxSubagents > 1:
+		return fmt.Sprintf(subagentLimit, after.MaxSubagents)
+	}
+	return Delegation(after)
 }
 
 // settingNotices lists the model-visible settings that differ between two messages, one line each in a stable (sorted) order. Settings the model cannot act on in its current situation are left out: tool and subagent settings without tools, and subagent settings for non-primary roles. The default model and effort of new subagents are left out, because the delegation guidance does not name them. A nil previous means there is nothing to compare with, so the initial settings add no noise.

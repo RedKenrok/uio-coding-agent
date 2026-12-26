@@ -47,12 +47,12 @@ func TestContextSettingNotices(t *testing.T) {
 	}
 }
 
-// TestDelegationInstructions protects the delegation guidance for each limit: disabled for zero, an example without a parallel command for one, and the parallel example for more. No text names the limit or a model.
+// TestDelegationInstructions protects the delegation guidance for each limit: disabled for zero, an example without a parallel command for one, and the parallel example for more. The text names the limit and no model.
 func TestDelegationInstructions(t *testing.T) {
 	for maximumSubagents, want := range map[int]string{
 		0: "Delegation is disabled this run; you cannot start subagents.",
-		1: "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up.",
-		4: "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up.",
+		1: "Delegate with uio, giving all needed context: uio --name anne '...'. Reuse a name to follow up. Only 1 subagent can be active at a time.",
+		4: "Delegate with uio, giving all needed context and separate files or worktrees: uio --name anne '...' & uio --name bea '...' & wait. Reuse a name to follow up. Up to 4 subagents can be active at a time.",
 	} {
 		if text := Delegation(core.SubagentSettings{MaxSubagents: maximumSubagents, SubagentModel: "fake/echo"}); text != want {
 			t.Fatalf("%d: %s", maximumSubagents, text)
@@ -60,15 +60,21 @@ func TestDelegationInstructions(t *testing.T) {
 	}
 }
 
-// TestSubagentDefaultsAreNotAnnounced protects the first message and the notices from the settings of subagents that the guidance leaves out: another default model or effort, and another limit that allows the same commands, say nothing.
-func TestSubagentDefaultsAreNotAnnounced(t *testing.T) {
+// TestSubagentSettingsNotices protects what a message says about changed subagent settings: another default model or effort says nothing, another limit is named alone, and the whole guidance returns only when its example changes.
+func TestSubagentSettingsNotices(t *testing.T) {
 	before := store.ContextSettings{SubagentModel: "fake/echo", MaxSubagents: 4}
-	after := before
-	after.SubagentEffort, after.MaxSubagents = "high", 3
-	admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: 3, SubagentModel: "fake/echo", SubagentEffort: "high"}}
 	previous := store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: before}}
-	if text := contextNotice(Admission{Previous: &previous, Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: after}}, Settings: admission, Tools: true}); text != "" {
-		t.Fatal(text)
+	for maximum, want := range map[int]string{
+		4: "",
+		3: "Context changes\nUp to 3 subagents can be active at a time.\n---\n",
+		1: "Context changes\n" + Delegation(core.SubagentSettings{MaxSubagents: 1}) + "\n---\n",
+	} {
+		after := before
+		after.SubagentEffort, after.MaxSubagents = "high", maximum
+		admission := core.Admission{Run: core.Run{RunIdentity: core.RunIdentity{WorkDir: "/repo"}}, Role: core.RolePrimary, SubagentSettings: core.SubagentSettings{MaxSubagents: maximum, SubagentModel: "fake/echo", SubagentEffort: "high"}}
+		if text := contextNotice(Admission{Previous: &previous, Message: store.Message{Cwd: "/repo", Context: store.TurnContext{Tools: true, Settings: after}}, Settings: admission, Tools: true}); text != want {
+			t.Fatalf("limit %d: %q, want %q", maximum, text, want)
+		}
 	}
 }
 
