@@ -193,6 +193,17 @@ func (loaded *Loaded) ApplyPinnedSandbox(effective map[string]any) []string {
 	return differing
 }
 
+// UserPassEnv returns the entries of the effective sandbox.pass_env that the user's own settings file or a flag names. Only these may forward a variable that looks like a credential. The layers are read themselves, because the effective list can come from a project file or a pinned conversation that repeats the user's entry.
+func (loaded Loaded) UserPassEnv() []string {
+	var names []string
+	for _, kind := range []string{"user_config", "flag"} {
+		if list, ok := pinnedStringList(loaded.Layers[kind]["sandbox.pass_env"]); ok {
+			names = append(names, list...)
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(loaded.Sandbox.PassEnv), func(name string) bool { return !slices.Contains(names, name) })
+}
+
 // pinnedStringList decodes a string list from a hydrated JSON settings snapshot (either []string or []any of strings).
 func pinnedStringList(raw any) ([]string, bool) {
 	if raw == nil {

@@ -14,8 +14,11 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
-// apiKeyCommandTimeout bounds how long providers.NAME.api_key_command may run when the caller's context has no tighter deadline.
-const apiKeyCommandTimeout = 15 * time.Second
+// apiKeyCommandTimeout bounds how long providers.NAME.api_key_command may run. A password manager can ask the user to unlock it, so the limit leaves time for that. Tests shorten it.
+var apiKeyCommandTimeout = time.Minute
+
+// apiKeyCommandWaitDelay is how long uio waits for output after the command ended or was stopped. A program that the command left running can keep the output open.
+const apiKeyCommandWaitDelay = time.Second
 
 // apiKeyCommandMaxBytes bounds stdout read from api_key_command so a misconfigured command cannot exhaust memory.
 const apiKeyCommandMaxBytes = 64 * 1024
@@ -31,24 +34,25 @@ func ResolveAPIKey(ctx context.Context, provider string, endpoint Endpoint) (str
 		}
 		return "", nil
 	}
-	commandCtx := ctx
-	var cancel context.CancelFunc
-	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
-		commandCtx, cancel = context.WithTimeout(ctx, apiKeyCommandTimeout)
-		defer cancel()
-	}
+	commandCtx, cancel := context.WithTimeout(ctx, apiKeyCommandTimeout)
+	defer cancel()
 	command := exec.CommandContext(commandCtx, "sh", "-c", endpoint.KeyCommand)
 	var stdout boundedBuffer
 	stdout.limit = apiKeyCommandMaxBytes
 	command.Stdout = &stdout
 	command.Stderr = io.Discard
-	if err := command.Run(); err != nil {
+	command.WaitDelay = apiKeyCommandWaitDelay
+	// ErrWaitDelay means that the command succeeded but left a program behind that holds its output open; the key was printed before.
+	if err := command.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+		if errors.Is(commandCtx.Err(), context.DeadlineExceeded) {
+			return "", fmt.Errorf("providers.%s.api_key_command timed out", provider)
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
 		var exitError *exec.ExitError
 		if errors.As(err, &exitError) {
 			return "", fmt.Errorf("providers.%s.api_key_command failed with exit code %d", provider, exitError.ExitCode())
-		}
-		if errors.Is(commandCtx.Err(), context.DeadlineExceeded) {
-			return "", fmt.Errorf("providers.%s.api_key_command timed out", provider)
 		}
 		return "", fmt.Errorf("providers.%s.api_key_command could not start", provider)
 	}

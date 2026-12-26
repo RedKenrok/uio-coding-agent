@@ -97,10 +97,18 @@ func (keychain macOSKeychain) Delete(account string) error {
 	return nil
 }
 
-// Exists checks item metadata in the login Keychain without reading or unlocking the secret value.
-func (keychain macOSKeychain) Exists(account string) bool {
+// Exists checks item metadata in the login Keychain without reading or unlocking the secret value, so it also works while the Keychain is locked.
+func (keychain macOSKeychain) Exists(account string) (bool, error) {
 	command := exec.Command("/usr/bin/security", keychain.arguments("find-generic-password", "-s", keychainService, "-a", account)...)
 	command.Stdout = io.Discard
 	command.Stderr = io.Discard
-	return command.Run() == nil
+	err := command.Run()
+	if err == nil {
+		return true, nil
+	}
+	var exitError *exec.ExitError
+	if errors.As(err, &exitError) && exitError.ExitCode() == securityExitNotFound {
+		return false, nil
+	}
+	return false, errKeychainUnavailable
 }

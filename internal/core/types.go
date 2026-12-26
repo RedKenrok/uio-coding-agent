@@ -189,6 +189,8 @@ func (usage Usage) Billed() int64 {
 type LimitError struct {
 	Kind    LimitKind
 	Message string
+	// Usage is what an answer that stopped at the output limit used, when the provider reported both token counts, and nil otherwise.
+	Usage *Usage
 }
 
 // ArgumentError marks a call the model shaped wrongly, such as arguments that do not match the tool schema or an undeclared tool name. The loop answers such a call with a not_run result that carries Message, instead of failing the run, so the model can correct the call; the run's step and token limits bound the retries.
@@ -287,6 +289,9 @@ type History interface {
 	Correction(context.Context, Run, string) error
 	// FailedCheck records the message that sends a failed project check back to the model.
 	FailedCheck(context.Context, Run, CheckFailure) error
+	// TakeCompaction removes and returns the compaction that a command of the run asked for, and reports whether there was one. CompactionSkipped tells the model why it was not applied.
+	TakeCompaction(context.Context, Run) (CompactionRequest, bool, error)
+	CompactionSkipped(ctx context.Context, run Run, reason string) error
 }
 
 // Journal records provider requests and their physical attempts, so billing stays known for requests that produced no turn and for a process that was killed mid-request.

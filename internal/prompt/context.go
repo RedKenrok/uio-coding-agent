@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/session"
 )
@@ -135,9 +136,11 @@ func ReadableKinds(images, documents bool) string {
 	return ""
 }
 
-// EditGuidance tells the model how to edit files with apply_patch, in the format of its model record. Each family is shown the format it is trained on: OpenAI models the Codex envelope, Claude the exact replacement. The command accepts every format either way, so a wrong guess costs nothing but tokens.
+// EditGuidance tells the model how to edit files with apply_patch, in the format of its model record. Each family is shown the format it is trained on: OpenAI models the Codex envelope, Claude the exact replacement. The command accepts every format either way, so a wrong guess costs nothing but tokens. A run without apply_patch gets ShellEditGuidance instead.
 func EditGuidance(format string) string {
 	switch format {
+	case string(applypatch.FormatNone):
+		return ShellEditGuidance
 	case "apply_patch":
 		return "Edit files with the apply_patch command: apply_patch <<'EOF', then *** Begin Patch, *** Update File: PATH, hunk lines that start with a space (unchanged), - or +, and *** End Patch. It writes nothing unless every hunk fits; apply_patch --help shows adding, deleting and moving files."
 	case "search_replace":
@@ -146,8 +149,8 @@ func EditGuidance(format string) string {
 	return ""
 }
 
-// MacSedGuidance is the macOS line of BashGuidance.
-const MacSedGuidance = "macOS sed needs an empty backup suffix to edit in place: sed -i '' 's/old/new/' FILE."
+// ShellEditGuidance tells a model without apply_patch how to edit files with the commands of macOS. Each part covers a failure that looks like success or that models run into: git apply --recount accepts the wrong line counts models write but misreads a second file, sed exits 0 when nothing matches and rejects the GNU form of -i, and patch without -N reverts a patch that is already applied, because stdin is empty and its question defaults to yes.
+const ShellEditGuidance = "Edit several lines with git apply --recount <<'EOF', then --- a/PATH, +++ b/PATH and @@ -1,3 +1,3 @@ hunks with unchanged lines around each change, one file per patch. It writes nothing unless every hunk fits. Do not edit one file from parallel commands. macOS sed needs an empty backup suffix to edit in place: sed -i '' 's/old/new/' FILE. It exits 0 when nothing matched, so check the result. Run patch with -N, or it reverts a patch that is already applied."
 
 // Opening renders the start of a conversation's first message as two parts. Shared is the project context from Context. Specific is what differs between roles: the delegation guidance of a primary agent, or the revoked notice of a first message without tool access; it is empty for a subagent or a summary target with tools.
 //

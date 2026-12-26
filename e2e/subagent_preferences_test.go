@@ -169,7 +169,7 @@ func TestPrimaryInspectsLiveRootPolicyAndSubagentCannot(t *testing.T) {
 	}
 	for role, needles := range map[string][]string{
 		"primary":  {`"subagent_effort":"high"`, `"kind":"root_run"`},
-		"subagent": {"inspect=5", "nested=5", "subagents cannot use uio"},
+		"subagent": {"inspect=5", "nested=5", "uio settings is not available to subagents"},
 	} {
 		payload := output(role)
 		for _, needle := range needles {

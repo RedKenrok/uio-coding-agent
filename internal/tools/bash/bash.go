@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -60,7 +61,7 @@ type Tool struct {
 	ShrinkImages bool
 	// LinkDirectory holds the apply_patch links to this binary and goes first on the commands' PATH; empty when the links could not be made.
 	LinkDirectory string
-	// EditFormat is the model's edit_format, passed to apply_patch --help so it explains that format first.
+	// EditFormat is the model's edit_format, passed to apply_patch --help so it explains that format first. With applypatch.FormatNone the model has no apply_patch, and a call to a tool of that name is refused.
 	EditFormat string
 	// Sandbox runs every command inside a sandbox policy; nil runs commands with all of the user's permissions.
 	Sandbox *Sandbox
@@ -199,7 +200,8 @@ func (tool Tool) Commands(call core.Call) ([]string, error) {
 	if !tool.Enabled {
 		return nil, errors.New("tools are disabled")
 	}
-	if call.Name != "bash" && !bashcall.IsPatchTool(call.Name) {
+	patchCall := bashcall.IsPatchTool(call.Name) && tool.EditFormat != string(applypatch.FormatNone)
+	if call.Name != "bash" && !patchCall {
 		return nil, &core.ArgumentError{Message: fmt.Sprintf("Unknown tool %q. Nothing ran. The only tool is bash.", call.Name)}
 	}
 	if problem := tool.Sandbox.problem(); problem != "" {
@@ -211,6 +213,10 @@ func (tool Tool) Commands(call core.Call) ([]string, error) {
 	}
 	if len(parsed.Commands) == 0 || slices.Contains(parsed.Commands, "") {
 		return nil, invalidArguments("commands must list at least one command and no command may be empty")
+	}
+	// A program argument cannot hold a NUL character, so the supervisor could not start and the run would end.
+	if slices.ContainsFunc(parsed.Commands, func(text string) bool { return strings.ContainsRune(text, 0) }) {
+		return nil, invalidArguments("a command must not contain a NUL character, the one with code zero; let the program that prints it make it instead, such as printf with a backslash and 000")
 	}
 	if _, err = commandTimeout(tool.Timeout, parsed.Timeout); err != nil {
 		return nil, invalidArguments("timeout_seconds must be " + schemaTypes["timeout_seconds"])
@@ -360,7 +366,7 @@ func (tool Tool) Launch(ctx context.Context, run core.Run, command core.Command,
 		return core.Result{}, err
 	}
 	// A command that runs too long or prints too much is stopped, and its result keeps the output it printed, so the model can read what happened and continue.
-	status, err := tool.await(ctx, run.ID, identity.Group, deadline, flood, done)
+	status, err := tool.await(ctx, run.ID, identity.Group, timeout, deadline, flood, done)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -401,8 +407,9 @@ func (tool Tool) Launch(ctx context.Context, run core.Run, command core.Command,
 	return tool.finish(result, command, parsed, &capture, refusedFrom), nil
 }
 
-// await waits until a running command exits, floods its output, reaches its timeout or reaches the run's deadline, and returns the status of its result. An interruption returns the error instead, and finalization records the outcome.
-func (tool Tool) await(ctx context.Context, run string, group int, deadline *time.Timer, flood, done <-chan struct{}) (core.ToolStatus, error) {
+// await waits until a running command exits, floods its output, reaches its timeout or reaches the run's deadline, and returns the status of its result. An interruption returns the error instead, and finalization records the outcome. deadline first fires after timeout.
+func (tool Tool) await(ctx context.Context, run string, group int, timeout time.Duration, deadline *time.Timer, flood, done <-chan struct{}) (core.ToolStatus, error) {
+	delegated := false
 	for {
 		select {
 		case <-flood:
@@ -418,7 +425,14 @@ func (tool Tool) await(ctx context.Context, run string, group int, deadline *tim
 		case <-deadline.C:
 			// A subagent has its own deadline and the run's, and its answer is what the parent waits for, so the command timeout only stops the call once no subagent in it is still at work.
 			if tool.Delegating != nil && tool.Delegating(ctx, run, group) {
+				delegated = true
 				deadline.Reset(delegationRecheck)
+				continue
+			}
+			// The time of the subagent used up the timeout, so the work that follows it gets the full timeout again. The run's deadline still bounds a command that runs one subagent after another.
+			if delegated {
+				delegated = false
+				deadline.Reset(timeout)
 				continue
 			}
 			return core.ToolTimedOut, nil
@@ -515,7 +529,7 @@ func (tool Tool) finish(result core.Result, command core.Command, parsed argumen
 		if tool.Minify != "" && tool.Minify != MinifyOff && (parsed.Verbatim == nil || !*parsed.Verbatim) {
 			excerpt, result.Minified = MinifyMode(command.Text, text, tool.Minify, fits)
 		}
-		result.ModelOutput = Truncate(excerpt, modelTokens, tool.Tokenizer)
+		result.ModelOutput = Truncate(excerpt, modelTokens, tool.Tokenizer, capture.dropped())
 	}
 	if note := tool.Sandbox.denialNote(text, refusedFrom); note != "" {
 		result.ModelOutput += "\n" + note
@@ -632,14 +646,40 @@ var (
 	networkDenials = []string{"Could not resolve host", "Temporary failure in name resolution", "nodename nor servname provided", "Network is unreachable"}
 )
 
+// refusalNote names what the proxy refused while a command ran, with the remedy that fits each reason. All commands of a run share the proxy, so the note does not say that this command caused the refusal.
+func refusalNote(refusals []netproxy.Refusal) string {
+	var hosts, ports, local []string
+	for _, refusal := range refusals {
+		switch refusal.Reason {
+		case netproxy.PortClosed:
+			ports = append(ports, net.JoinHostPort(refusal.Host, refusal.Port))
+		case netproxy.LocalAddress:
+			local = append(local, refusal.Host)
+		default:
+			hosts = append(hosts, refusal.Host)
+		}
+	}
+	var parts []string
+	if len(hosts) > 0 {
+		parts = append(parts, "It does not allow "+strings.Join(hosts, ", ")+"; if the task needs these hosts, tell the user, who can allow them with sandbox.allowed_domains.")
+	}
+	if len(ports) > 0 {
+		parts = append(parts, "It connects only to ports 80 and 443, so it refused "+strings.Join(ports, ", ")+"; allowing the host does not change that.")
+	}
+	if len(local) > 0 {
+		parts = append(parts, "It does not connect to local or private addresses, which "+strings.Join(local, ", ")+" leads to; allowing the host does not change that.")
+	}
+	return "uio: the shell sandbox's network proxy refused a connection while this command ran. Another command that ran at the same time can have caused it. " + strings.Join(parts, " ") + " Do not look for a way around it."
+}
+
 // denialNote is the line added to a result whose output looks like a sandbox refusal. Without it, a model tends to try one path after another to get around the refusal; the note tells it to stop and names the setting the user can change instead.
 func (shell *Sandbox) denialNote(output string, refusedFrom int) string {
 	if shell == nil {
 		return ""
 	}
 	if shell.Proxy != nil {
-		if hosts, _ := shell.Proxy.Refused(refusedFrom); len(hosts) > 0 {
-			return "uio: the shell sandbox's network proxy refused " + strings.Join(hosts, ", ") + ". Do not look for a way around it; if the task needs these hosts, tell the user, who can allow them with sandbox.allowed_domains."
+		if refusals, _ := shell.Proxy.Refused(refusedFrom); len(refusals) > 0 {
+			return refusalNote(refusals)
 		}
 		if containsAny(output, networkDenials) {
 			return "uio: in the shell sandbox, commands reach the network only through the proxy in HTTPS_PROXY and ALL_PROXY, which allows package registries and the hosts in sandbox.allowed_domains. Do not look for a way around it; if the task needs another host, tell the user."
@@ -762,6 +802,9 @@ type delegation struct {
 
 // maximumDelegationPayload bounds the delegation setup received over the private proceed pipe.
 const maximumDelegationPayload = 32 << 20
+
+// signalledExitWait is how long a supervisor that received a stop signal waits for its shell to exit by itself. It is well below procinfo.StopGrace, after which a stop that came from uio kills the group.
+const signalledExitWait = 500 * time.Millisecond
 
 // Internal is the supervisor process that Launch starts (the hidden "__supervise" command). It reads the delegation setup and release byte from descriptor 3, starts the command line it was given (Bash, or Bash inside the sandbox), and sends a start signal and then the exit status on descriptor 5. Descriptor 4 is the liveness pipe: when the parent closes it or dies, or the supervisor receives a termination signal, the whole process group is terminated, so no command outlives the run that started it.
 func Internal(command []string, check func(*delegate.Request, delegate.Limits) error) int {
@@ -929,12 +972,15 @@ func Internal(command []string, check func(*delegate.Request, delegate.Limits) e
 	}
 	// A disconnected parent closes liveness too, which triggers group cleanup below.
 	_, _ = reportWrite.Write([]byte{1})
+	return overseeShell(shell, reportWrite, parentGone, terminate)
+}
+
+// overseeShell waits for the started shell, reports its exit status and returns the supervisor's own exit code. When the parent goes away, a stop signal arrives or the shell leaves processes behind, it ends the whole process group.
+func overseeShell(shell *exec.Cmd, reportWrite *os.File, parentGone <-chan struct{}, terminate <-chan os.Signal) int {
 	done := make(chan error, 1)
 	go func() { done <- shell.Wait() }()
-	select {
-	case <-parentGone:
-	case <-terminate:
-	case err := <-done:
+	// finished sends the exit status of the shell and tells whether its group is empty.
+	finished := func(err error) bool {
 		code, signalName, ok := procinfo.ExitStatus(err)
 		if !ok {
 			// The shell could not be run at all, the convention for "command not found".
@@ -945,6 +991,24 @@ func Internal(command []string, check func(*delegate.Request, delegate.Limits) e
 		_ = reportWrite.Close()
 		alive, err := procinfo.GroupAlive(os.Getpid(), os.Getpid())
 		if err == nil && !alive {
+			return true
+		}
+		return false
+	}
+	select {
+	case <-parentGone:
+	case <-terminate:
+		// A command such as "kill 0" signals its whole group, which holds this supervisor. The shell then exits by itself, and its status keeps the run going, where a missing status would end it.
+		select {
+		case err := <-done:
+			if finished(err) {
+				return 0
+			}
+		case <-parentGone:
+		case <-time.After(signalledExitWait):
+		}
+	case err := <-done:
+		if finished(err) {
 			return 0
 		}
 	}

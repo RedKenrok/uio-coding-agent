@@ -563,7 +563,11 @@ func (doc *pdfDocument) decodeStream(stream pdfStream) ([]byte, error) {
 		doc.inflated += len(inflated)
 		data = inflated
 	}
-	if parms, ok := asDict(stream.dict["DecodeParms"]); ok {
+	settings := stream.dict["DecodeParms"]
+	if list, ok := settings.([]any); ok && len(list) == 1 {
+		settings = list[0]
+	}
+	if parms, ok := asDict(settings); ok {
 		if predictor, ok := asInt(parms["Predictor"]); ok && predictor >= 10 {
 			columns := 1
 			if cols, ok := asInt(parms["Columns"]); ok && cols > 0 {

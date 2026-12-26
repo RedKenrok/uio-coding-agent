@@ -121,6 +121,7 @@ Generated from the settings registry. Values describe a new conversation without
 | `subagents.max_count` | integer | `4` | run | Most subagents of one run that may be unfinished at the same time. |
 | `subagents.max_tokens` | integer | `2000000` | run | Billed tokens all subagents of one run may use together; each child gets a fixed share when it starts. |
 | `subagents.model` | string | inherits effective primary choice | run | Model subagents start with. |
+| `tools.apply_patch` | boolean | `false` | run | Gives the model the apply_patch command to edit files; false leaves editing to git apply, sed and other commands. |
 | `tools.enabled` | boolean | `true` | run | Gives the model the Bash tool; false is the same as --no-tools. |
 | `tools.executable_hints` | array | `none` | context | Commands added to the built-in ones that the first message names when they are on PATH. |
 | `tools.max_parallel_commands` | integer | `8` | run | Most commands one Bash call may run at the same time. |
@@ -139,7 +140,7 @@ Generated from the settings registry. Values describe a new conversation without
 | `UIO_SHELL_KEY` | Integration-owned stable shell routing key |
 | `UIO_PARENT`, `UIO_TOOLS` | Nested invocation hints exported by Bash; verified run ancestry decides whether a primary agent or a subagent runs the command |
 | `UIO_DELEGATE_FD` | Set by Bash inside the shell sandbox: the descriptor through which a `uio` command runs outside the sandbox. Do not set it |
-| `UIO_EDIT_FORMAT` | Exported by Bash: the run model's edit format, which `apply_patch --help` explains first |
+| `UIO_EDIT_FORMAT` | Exported by Bash: the run model's edit format, which `apply_patch --help` explains first, or `none` when `tools.apply_patch` is `false` |
 | `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` | Built-in API credential sources |
 | `VISUAL`, `EDITOR` | The editor `uio --edit` runs, in that order; when neither is set, it tries `nano`, `pico`, `vim` and `vi` on `PATH` |
 | `TERM`, `NO_COLOR`, `CLICOLOR_FORCE` | Terminal capability and colour hints; forced colour never styles redirected output |
@@ -157,7 +158,8 @@ Bash also sets `GIT_TERMINAL_PROMPT=0`, `GIT_PAGER=cat`, `PAGER=cat`, `NO_COLOR=
 
 ### Tools and images
 
-- **Executable hints (`tools.executable_hints`):** the first message names available commands on `PATH`. The built-in list is `bash` (required), core commands (`cat`, `head`, `tail`, `find`, `grep`, `patch`, `sed`, `awk`), `uio` and `apply_patch` (linked to the running uio binary first on `PATH` in tool-enabled runs, so they need no lookup), and optional commands (`rg`, `fd`, `sd`, `ast-grep`, `jq`, `pgrep`). `tools.executable_hints` appends unique names in order (at most 64 items, 1 to 64 bytes matching `[A-Za-z0-9._+-]+`, excluding `.`, `..` and leading `-`). Like every array setting, a project list replaces the user list. Hints are checked without execution and captured once when tools are enabled; `uio doctor` checks the same list ([doctor JSON](doctor-json.md)).
+- **Executable hints (`tools.executable_hints`):** the first message names available commands on `PATH`. The built-in list is `bash` (required), core commands (`cat`, `head`, `tail`, `find`, `grep`, `patch`, `sed`, `awk`), `uio` and, when `tools.apply_patch` is `true`, `apply_patch` (both linked to the running uio binary first on `PATH` in tool-enabled runs, so they need no lookup), and optional commands (`rg`, `fd`, `sd`, `ast-grep`, `jq`, `pgrep`). `tools.executable_hints` appends unique names in order (at most 64 items, 1 to 64 bytes matching `[A-Za-z0-9._+-]+`, excluding `.`, `..` and leading `-`). Like every array setting, a project list replaces the user list. Hints are checked without execution and captured once when tools are enabled; `uio doctor` checks the same list ([doctor JSON](doctor-json.md)).
+- **Patch command (`tools.apply_patch`):** `true` gives the model the [`apply_patch`](apply-patch.md#give-it-to-the-model) command, in the prompt and on the `PATH` of commands. With `false`, the default, the prompt explains `git apply` and `sed` instead.
 - **Disabling tools (`tools.enabled`):** setting `false` (or `--no-tools`) revokes Bash for the run while keeping the frozen tool schema so the request prefix stays unchanged ([run without tools](../tools-and-subagents.md#run-without-tools), [Bash tool](bash-tool.md#arguments)). A refused call counts against `limits.max_steps`. A model profile with `tool_support = 'unsupported'` declares no tools and still requires `--no-tools`.
 - **Parallel commands (`tools.max_parallel_commands`):** default 8, at most 64 per Bash call. The [Bash tool](bash-tool.md) describes how a conversation keeps its first-message limit, returns results early, refuses longer lists and announces limit changes.
 - **Output minification (`tools.minify_output`):** default `auto` (`auto` runs lossless transforms and lossy shortening when output exceeds `tools.output_tokens`; `lossless` runs lossless transforms only; `off` cuts only at the token limit). Older settings files with `true` or `false` still work as `auto` and `off`. History always keeps full stored output ([minified output](bash-tool.md#minified-output)).
@@ -193,7 +195,7 @@ The first message names active checks, the next message announces changes, and t
 | `protocol` | `openai-responses`, `openai-chat`, `anthropic` or `gemini`. |
 | `base_url` | `http` or `https` URL (no credentials, query or fragment), or `unix:///PATH/model.sock` / `unix://~/PATH/model.sock` (API root `/v1`, override with `?path=/api/v1`; socket path at most 103 bytes). |
 | `api_key_env` | Environment variable holding the API key, or empty for no `Authorization` header. |
-| `api_key_command` | Command run once per invocation outside the sandbox whose trimmed stdout supplies the API key (user settings only; output is never logged in errors). |
+| `api_key_command` | Command run once per invocation outside the sandbox whose trimmed stdout supplies the API key (user settings only; output is never logged in errors). uio stops the command after 60 seconds, which leaves time to unlock a password manager. |
 | `auth` | Empty for key authentication, or `chatgpt` for `uio login chatgpt` (accepted only on the official OpenAI Responses endpoint; billed by subscription). |
 | `api_equivalent` | Provider whose per-token prices value a subscription provider's requests (for example, built-in `chatgpt` sets `api_equivalent = "openai"`). |
 | `model_listing` | Empty/`standard` (OpenAI shape), `anthropic`, `gemini`, `openrouter` (also supplies limits, prices or PDF support) or `disabled`. |
@@ -216,7 +218,7 @@ Dynamic map keys are quoted TOML components where needed, such as `models."local
 | `image_input`, `pdf_input` | Empty/`unknown`, `supported` or `unsupported`; only `supported` allows [images](../input-output.md#images) or [PDFs](../input-output.md#pdfs) to reach the model. Built-in OpenAI, Anthropic and Gemini records set both; Anthropic and OpenRouter listings report them where supported. |
 | `image_resize` | Scaling and token-estimate rule: `claude-high` (2,576 px/side, 4,784 tokens; Claude 4.7+ and default when empty), `claude-standard` (1,568 px, 1,568 tokens), `openai-high` (2,048 px, 2,500 patches of 32 px; GPT-5.4 to GPT-5.6) or `openai-patches` (2,500 patches, no side cap; GPT-6 models). |
 | `tokenizer` | Empty/`generic`, `o200k` (built-in OpenAI) or `claude` (built-in Anthropic); counts `tools.output_tokens` ([results](bash-tool.md#results)). |
-| `edit_format` | Empty, `search_replace` or `apply_patch`; decides which [apply_patch](apply-patch.md#edit-formats-per-model) format is shown first (empty selects `search_replace` for Claude models and `apply_patch` for others). |
+| `edit_format` | Empty, `search_replace` or `apply_patch`; decides which [apply_patch](apply-patch.md#edit-formats-per-model) format is shown first (empty selects `search_replace` for Claude models and `apply_patch` for others). Only used when `tools.apply_patch` is `true`. |
 | `structured_output` | Empty/`prompt` or `native`; chooses whether `--schema` uses the protocol's schema field or the message ([answers a script can parse](../input-output.md#answers-a-script-can-parse)). |
 | `compaction` | Empty or `native` (`openai-responses` and `anthropic` only); asks the provider for native [compaction](../compaction.md#provider-compaction). The built-in `openai` and `anthropic` records set `native`; `chatgpt` and OpenRouter leave it empty. |
 | `input_price`, `output_price`, `cache_read_price`, `cache_write_price`, `cache_write_1h_price` | Nonnegative per-million-token prices; missing values stay unknown and explicit zero is preserved. |

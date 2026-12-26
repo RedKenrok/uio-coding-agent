@@ -46,7 +46,7 @@ uio --file screenshot.png "the header overlaps the menu here"
 pngpaste - | uio "what does this error dialog mean?"
 ```
 
-uio detects PNG, JPEG, GIF and WebP by file bytes, including from piped input (such as `pngpaste -`). Attaching a new image requires `image_input = "supported"`, otherwise uio exits 2 and prints the `uio settings set` command. Switching an existing conversation that already holds images or PDFs to a model that does not read them starts a new projection epoch in which earlier files are replaced by short text notes (and tells you once on stderr); switching back to a capable model sends the original stored files again. Images may be up to 20 MiB and 8000 pixels per side (animated images are refused). Before storing and sending, uio turns EXIF-rotated photos upright and shrinks large images to the model's `image_resize` limit (at most 5 MiB after shrinking; [details](reference/bash-tool.md#images)). Models that read images can also inspect files printed by Bash ([tools and subagents](tools-and-subagents.md#images)).
+uio detects PNG, JPEG, GIF and WebP by file bytes, including from piped input (such as `pngpaste -`). Attaching a new image requires `image_input = "supported"`, otherwise uio exits 2 and prints the `uio settings set` command. Switching an existing conversation that already holds images or PDFs to a model that does not read them starts a new projection epoch in which earlier files are replaced by short text notes (and tells you once on stderr); switching back to a capable model sends the original stored files again. Images may be up to 20 MiB and 8000 pixels per side (animated images are refused). Phones and cameras can store a second picture after the first one in a JPEG. uio then sends the first picture and tells you on stderr. Before storing and sending, uio turns EXIF-rotated photos upright and shrinks large images to the model's `image_resize` limit (at most 5 MiB after shrinking; [details](reference/bash-tool.md#images)). Models that read images can also inspect files printed by Bash ([tools and subagents](tools-and-subagents.md#images)).
 
 ## PDFs
 
@@ -55,7 +55,7 @@ uio --file invoice.pdf "what is the total amount?"
 curl -s https://example.com/paper.pdf | uio "summarise section 3"
 ```
 
-uio detects PDFs by `%PDF-`. The model record must set `pdf_input = "supported"`, otherwise uio exits 2 and suggests `pdftotext FILE - | uio "..."`. Each PDF may have at most 100 pages and 20 MiB, with at most 40 MiB of PDFs across one conversation's active context (run `uio compact` when full). Encrypted PDFs are refused. On OpenRouter, uio always requests the native PDF engine. Models that read PDFs can also open files printed by Bash ([tools and subagents](tools-and-subagents.md#images)).
+uio detects PDFs by `%PDF-`. The model record must set `pdf_input = "supported"`, otherwise uio exits 2 and suggests `pdftotext FILE - | uio "..."`. Each PDF may have at most 100 pages and 20 MiB, with at most 40 MiB of PDFs across one conversation's active context (run `uio compact` when full). Encrypted PDFs are refused, and so are PDFs with other bytes than white space and NUL bytes after their end. On OpenRouter, uio always requests the native PDF engine. Models that read PDFs can also open files printed by Bash ([tools and subagents](tools-and-subagents.md#images)).
 
 ## Presentation
 

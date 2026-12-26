@@ -35,7 +35,20 @@ type migration struct {
 }
 
 // migrations lists every step after FloorSchema, in order, one per schema version. A step receives the open write transaction and must not commit. schema.sql stays the full current schema, which new databases are created from in one go; TestMigratedSchemaMatchesFreshSchema checks that the floor fixture plus these steps ends in the same schema.
-var migrations []migration
+var migrations = []migration{
+	{Version: 33, Apply: addCompactionRequests},
+}
+
+// addCompactionRequests creates the table that hands a summary an agent wrote with "uio agent compact" to its run.
+func addCompactionRequests(ctx context.Context, connection *sql.Conn) error {
+	_, err := connection.ExecContext(ctx, `CREATE TABLE compaction_requests (
+    run_id           TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    turn_event_id    INTEGER NOT NULL,
+    summary          TEXT NOT NULL,
+    requested_at_ms  INTEGER NOT NULL
+)`)
+	return err
+}
 
 // minimumReader is the oldest schema whose uio may still use a database of this uio's schema: the floor, raised by every step an older uio would misread.
 func minimumReader(steps []migration) int {

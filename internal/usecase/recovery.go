@@ -55,6 +55,17 @@ type Processes interface {
 	Inspect(pid int) (procinfo.Process, error)
 }
 
+// ancestorOwner returns the tool supervisor among the ancestors, or nil when there is none. A run that is not empty limits it to that run's supervisors.
+func ancestorOwner(owners []store.ToolOwner, ancestors map[int]procinfo.Process, run string) *store.ToolOwner {
+	for index, owner := range owners {
+		ancestor, ok := ancestors[owner.PID]
+		if ok && ancestor.Start == owner.Start && !ancestor.Zombie && (run == "" || run == owner.Run) {
+			return &owners[index]
+		}
+	}
+	return nil
+}
+
 // AgentContext finds the agent run, if any, that launched process self. It walks the process ancestry and matches each ancestor against unfinished runs and authorized tool supervisors by PID and start time, so a reused PID never counts. hint is the parent identity the launching tool exported; it must agree with the verified ancestry.
 func AgentContext(ctx context.Context, runs Runs, processes Processes, self int, hint string) (*store.Parent, error) {
 	boot, err := processes.BootID()
@@ -97,7 +108,16 @@ func AgentContext(ctx context.Context, runs Runs, processes Processes, self int,
 			if err != nil {
 				return nil, err
 			}
-			return &store.Parent{Run: run.ID, Role: run.Role, Conversation: conversation, Scope: scope}, nil
+			owners, err := runs.ToolOwners(ctx, boot)
+			if err != nil {
+				return nil, err
+			}
+			parent := &store.Parent{Run: run.ID, Role: run.Role, Conversation: conversation, Scope: scope}
+			// The call is only a detail of the inspection, so a missing one does not refuse the subagent's own run.
+			if owner := ancestorOwner(owners, ancestors, run.ID); owner != nil {
+				parent.Call = owner.Call
+			}
+			return parent, nil
 		}
 		root = run.ID
 		break
@@ -107,14 +127,7 @@ func AgentContext(ctx context.Context, runs Runs, processes Processes, self int,
 	if err != nil {
 		return nil, err
 	}
-	var found *store.ToolOwner
-	for i, owner := range owners {
-		ancestor, ok := ancestors[owner.PID]
-		if ok && ancestor.Start == owner.Start && !ancestor.Zombie && (root == "" || root == owner.Run) {
-			found = &owners[i]
-			break
-		}
-	}
+	found := ancestorOwner(owners, ancestors, root)
 	if found == nil {
 		if root != "" || hint != "" {
 			return nil, errors.New("parent tool ancestry could not be verified")
