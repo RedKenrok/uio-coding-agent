@@ -49,7 +49,7 @@ The exit code is that of the script. Its output is the output of the command, so
 | The working directory | yes |
 | Variables that the environment already had, with the same value | not written to disk, because the next command gets them again |
 | Variables whose names start with `UIO_`, and those that Bash manages, such as `RANDOM` | no |
-| Shell options, such as `set -e`, traps and aliases | no, so a script never stops because of an option from an earlier one |
+| Shell options, such as `set -e` and `extglob`, traps and aliases | no, so a script never stops because of an option from an earlier one |
 | Open files and background jobs | no, because uio ends the process group of each command |
 
 A variable from the environment that a script unsets is back in the next script.
@@ -63,6 +63,8 @@ The state changes only as a whole. In these cases, the state from before the scr
 - The state is larger than 1 MiB. The message names the largest variable and suggests a file in `$TMPDIR`.
 
 When the process is still alive, it prints the line itself. A script that ends with an error or calls `exit` saves its state. Bash reads a script step by step, so a script with a syntax error keeps what ran before that line.
+
+When Bash cannot read the saved state to its end, the script does not run, the state stays and the message suggests `--reset`.
 
 When the working directory is gone, the script starts in the directory of the run, with a line that says so.
 

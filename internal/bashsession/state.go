@@ -86,10 +86,12 @@ func (current session) store(saved state) error {
 
 // wrapper is the Bash script around the script of the model. It writes the variables of the fresh shell to the given descriptor, sources the state and the script at top level, and writes the variables, functions and directory when the shell exits.
 //
-// Each field starts with a letter for its kind and ends with a NUL character, which no Bash value can hold. printf %q writes the values, because declare -p of the Bash 3.2 in macOS doubles some control characters. declare -p gives only the attributes. Everything runs in the shell itself, because a subshell for each variable would make a call six times slower. Traps of the script go first, because a DEBUG trap would print between the fields.
+// Each field starts with a letter for its kind and ends with a NUL character, which no Bash value can hold. printf %q writes the values, because declare -p of the Bash 3.2 in macOS doubles some control characters. declare -p gives only the attributes. Everything runs in the shell itself, because a subshell for each variable would make a call six times slower. Traps of the script go first, because a DEBUG trap would print between the fields. The posix option goes too, because the Bash 3.2 in macOS refuses the process substitution under it and would report no variables.
+//
+// The restored text turns on __uio_restored in its last line. Without it, Bash stopped at a syntax error, and the wrapper ends before the script and before the trap, so a part of the state never replaces the whole. extglob is on during the restore, because Bash cannot read a function with such a pattern without it. The script is named by a variable, because a sourced script without arguments sees those of the wrapper.
 func wrapper(descriptor int) string {
 	return strings.ReplaceAll(`__uio_dump() {
-	builtin set +euxvfC
+	builtin set +euxvfC +o posix
 	builtin local __uio_name __uio_key
 	while IFS= builtin read -r __uio_name; do
 		builtin printf 'V%s\0D' "$__uio_name"
@@ -104,15 +106,26 @@ func wrapper(descriptor int) string {
 	builtin printf 'Z\0'
 }
 __uio_dump start >&DESCRIPTOR 2>/dev/null
-builtin trap '{ builtin trap - DEBUG ERR RETURN; } >/dev/null 2>&1; { __uio_dump end; } >&DESCRIPTOR 2>/dev/null' EXIT
+builtin shopt -s extglob
 . "$1"
-. "$2"
+builtin shopt -u extglob
+[[ $__uio_restored ]] || builtin exit 2
+builtin printf 'R\0' >&DESCRIPTOR
+builtin trap '{ builtin trap - DEBUG ERR RETURN; } >/dev/null 2>&1; { __uio_dump end; } >&DESCRIPTOR 2>/dev/null' EXIT
+__uio_script=$2
+builtin unset __uio_restored
+builtin set --
+. "$__uio_script"
 `, "DESCRIPTOR", fmt.Sprint(descriptor))
 }
 
-// dump is what one Bash wrote about itself. complete is false when it ended before it wrote everything.
+// restored is the last line of the text that a new Bash sources, by which the wrapper knows that Bash read all of it.
+const restored = "\n__uio_restored=yes\n"
+
+// dump is what one Bash wrote about itself. restored is false when the saved state could not be read, so the script did not run. complete is false when Bash ended before it wrote everything.
 type dump struct {
 	state    state
+	restored bool
 	complete bool
 }
 
@@ -179,6 +192,8 @@ func readDump(source io.Reader) dump {
 					restore.WriteString("builtin export -f " + words[2] + "\n")
 				}
 			}
+		case 'R':
+			result.restored = true
 		case 'C':
 			result.state.Directory = text
 		case 'Z':

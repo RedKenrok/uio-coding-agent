@@ -157,7 +157,7 @@ func (current session) run(script []byte, stdin io.Reader, stdout, stderr io.Wri
 		current.say("the working directory of the session is gone; the script starts in the directory of this command")
 		directory = ""
 	}
-	for name, content := range map[string][]byte{restoreName: saved.Restore, scriptName: script, runningName: nil} {
+	for name, content := range map[string][]byte{restoreName: append(saved.Restore, restored...), scriptName: script, runningName: nil} {
 		if err = os.WriteFile(current.path(name), content, 0o600); err != nil {
 			return 0, err
 		}
@@ -183,6 +183,10 @@ func (current session) run(script []byte, stdin io.Reader, stdout, stderr io.Wri
 	// Bash has written everything by now. Only a job in the background of a killed script can still hold the pipe open, and it writes nothing.
 	_ = reader.SetReadDeadline(time.Now().Add(time.Second))
 	result := <-dumped
+	if !result.restored {
+		_ = os.Remove(current.path(runningName))
+		return 0, fmt.Errorf("the saved state cannot be restored; start again with %s --reset", Name)
+	}
 	switch {
 	case !result.complete:
 		current.say("the state was not saved, because the script was killed, set its own EXIT trap or used exec. The state from before it stays")

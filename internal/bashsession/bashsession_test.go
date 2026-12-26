@@ -156,6 +156,57 @@ func TestOptionsDoNotLast(t *testing.T) {
 	})
 }
 
+// TestScriptHasNoArguments protects scripts that look at their arguments: they see none, and not those of the wrapper.
+func TestScriptHasNoArguments(t *testing.T) {
+	eachBash(t, func(t *testing.T, session tester) {
+		session.start("count=1")
+		session.want(`echo "$# [${1:-default}] $count"; set -- a b; echo "$*"`, "0 [default] 1\na b\n")
+		session.want("echo $#", "0\n")
+	})
+}
+
+// TestExtendedPatternsComeBack protects functions with an extended pattern, which Bash reads only with extglob on: they and the functions after them stay, while the option itself does not last.
+func TestExtendedPatternsComeBack(t *testing.T) {
+	eachBash(t, func(t *testing.T, session tester) {
+		session.start("shopt -s extglob\nkind() { case $1 in +([0-9])) echo number;; *) echo text;; esac; }\nlater() { echo later; }")
+		session.want("shopt -q extglob || echo off; later", "off\nlater\n")
+		session.want("shopt -s extglob; kind 12; kind x; later", "number\ntext\nlater\n")
+	})
+}
+
+// TestPosixModeKeepsState protects the variables from a script that turns on the posix option, under which the Bash of macOS cannot list them.
+func TestPosixModeKeepsState(t *testing.T) {
+	eachBash(t, func(t *testing.T, session tester) {
+		session.start("count=1")
+		session.want("other=2; set -o posix", "")
+		session.want("echo $count $other; [[ :$SHELLOPTS: == *:posix:* ]] || echo off", "1 2\noff\n")
+	})
+}
+
+// TestUnreadableStateStays protects a state that Bash cannot read to its end: the script does not run, the state keeps its bytes, and a reset helps.
+func TestUnreadableStateStays(t *testing.T) {
+	eachBash(t, func(t *testing.T, session tester) {
+		session.start("count=1")
+		current := sessionAt(os.Getenv(FolderVariable))
+		broken := state{Restore: []byte("count=1\nbroken() {\n")}
+		if err := current.store(broken); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if code, stdout, stderr := session.run("echo ran; count=2"); code != ExitUsage || stdout != "" || !strings.Contains(stderr, "the saved state cannot be restored; start again with bash_session --reset. Nothing ran.") {
+				t.Fatal(code, stdout, stderr)
+			}
+			if session.saved() != string(broken.Restore) {
+				t.Fatal("the state changed", session.saved())
+			}
+		}
+		if code := Main([]string{"--reset"}, nil, &bytes.Buffer{}, &bytes.Buffer{}); code != 0 {
+			t.Fatal(code)
+		}
+		session.start("true")
+	})
+}
+
 // TestUnsavedState protects the promise that the state changes only as a whole: a script that cannot save it leaves the earlier one, and says so.
 func TestUnsavedState(t *testing.T) {
 	eachBash(t, func(t *testing.T, session tester) {
