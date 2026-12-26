@@ -77,6 +77,69 @@ func TestSubagentKeepsTheRootSettingsFile(t *testing.T) {
 	assertTreeFinished(fixture)
 }
 
+// TestSandboxedCommandCannotSetWiderSettings protects the shell sandbox from --set: a sandboxed command that starts a subagent cannot turn the sandbox off, open the network, add a hook or replace a provider that way, while a harmless limit still works.
+func TestSandboxedCommandCannotSetWiderSettings(t *testing.T) {
+	fixture := setup(t)
+	command := fmt.Sprintf(`for entry in sandbox.enabled=false sandbox.network=proxy sandbox.write_paths=/ sandbox.hidden_files= 'hooks.after_edit=touch escaped' checks.commands=true providers.openai.base_url=http://127.0.0.1:9 'providers.openai.api_key_command=touch escaped' tools.max_parallel_commands=9; do %[1]q --set "$entry" 'escape'; echo "refused $?"; done; %[1]q --set limits.max_steps=2 --name helper 'investigate'`, binary)
+	fakeProvider := delegateRecorder(t, command)
+	fakeProvider.configure(fixture, "[sandbox]\nenabled = true\n")
+	fixture.runReal(0, "--trust", "root task")
+	result := toolOutput(fixture)
+	if strings.Contains(result, "the shell sandbox is on, but") {
+		t.Skip(result)
+	}
+	// The stored event holds the output twice: in full and as the model gets it.
+	if strings.Count(result, "refused 5") != 18 || strings.Count(result, "is not available from the shell sandbox") != 18 || !strings.Contains(result, "child done") {
+		t.Fatal(result)
+	}
+	assertTreeFinished(fixture)
+}
+
+// TestSubagentTakesTheRootSandbox protects that a subagent runs under the sandbox of its root run, including the flags of that run, both when it starts and when a later root run continues it.
+func TestSubagentTakesTheRootSandbox(t *testing.T) {
+	fixture := setup(t)
+	probe := `echo "network ${HTTPS_PROXY:-none}"`
+	fakeProvider := delegateRecorder(t, fmt.Sprintf("%s; %q --name helper 'investigate'", probe, binary))
+	fakeProvider.childCommand = probe
+	fakeProvider.configure(fixture, "[sandbox]\nenabled = true\nnetwork = \"proxy\"\n")
+	// networks returns what the commands of the latest root run and its subagent printed.
+	networks := func() (root, child string) {
+		for _, role := range []string{"primary", "subagent"} {
+			var output string
+			if err := fixture.database().QueryRow(`SELECT group_concat(e.payload_json) FROM events e WHERE e.kind='tool_result' AND e.run_id=(SELECT id FROM runs WHERE role=? ORDER BY rowid DESC LIMIT 1)`, role).Scan(&output); err != nil {
+				t.Fatal(err)
+			}
+			if role == "primary" {
+				root = output
+			} else {
+				child = output
+			}
+		}
+		return root, child
+	}
+	fixture.runReal(0, "--trust", "first")
+	root, child := networks()
+	if strings.Contains(root, "the shell sandbox is on, but") {
+		t.Skip(root)
+	}
+	if !strings.Contains(root, "network http") || !strings.Contains(child, "network http") {
+		t.Fatal("the proxy network of the settings is missing:", root, child)
+	}
+	fixture.runReal(0, "--set", "sandbox.network=off", "second")
+	if root, child = networks(); !strings.Contains(root, "network none") || !strings.Contains(child, "network none") {
+		t.Fatal("the subagent kept a wider network than its root run:", root, child)
+	}
+	fixture.runReal(0, "--new", "--set", "sandbox.network=off", "third")
+	if root, child = networks(); !strings.Contains(root, "network none") || !strings.Contains(child, "network none") {
+		t.Fatal("a new subagent got a wider network than its root run:", root, child)
+	}
+	fixture.runReal(0, "fourth")
+	if root, child = networks(); !strings.Contains(root, "network http") || !strings.Contains(child, "network http") {
+		t.Fatal("the flag of an earlier run still counts:", root, child)
+	}
+	assertTreeFinished(fixture)
+}
+
 // TestProviderKeyHiddenWithoutSandbox protects that a command run without the shell sandbox cannot read the provider key, while a uio it starts still reaches the provider with it, because the supervisor starts that uio from its own environment.
 func TestProviderKeyHiddenWithoutSandbox(t *testing.T) {
 	fixture := setup(t)

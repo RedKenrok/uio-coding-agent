@@ -102,7 +102,7 @@ func handleSettings(invocation *invocation) error {
 			return exitcode.With(core.ExitFailure, err)
 		}
 		if firstSnapshot != nil {
-			target.pinnedSandboxDiffs = catalog.ApplyPinnedSandbox(firstSnapshot.Effective)
+			target.pinnedSandboxDiffs = catalog.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
 		}
 	}
 	if err = catalog.Override(options.Overrides); err != nil {

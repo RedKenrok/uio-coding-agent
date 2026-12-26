@@ -258,7 +258,7 @@ The fields mean the following:
 The fields mean the following:
 
 - Every event has `event_id`, `conversation_id`, `run_id`, `kind` and `payload`.
-- In `history --events`, each `user_message` keeps only its `local_settings.settings_digest` by default. Add `--settings` to expand the stored settings snapshot inline.
+- In `history --events`, each `user_message` keeps only its `local_settings.settings_digest` by default. Add `--settings` to expand the stored settings snapshot inline. A message sent with `--network` or `--set` also keeps `sandbox_before_flags`, the `sandbox.*` values that later messages use.
 - An event ID is a random string. It stays the same when a conversation moves to another database. Every `event_id` of the JSON output uses it, and so does a payload that points at another event.
 - `call_id` is set for `tool_started` and `tool_result` events. It is `null` for the others.
 - `payload` is an object specific to the event kind. It is not a string that contains encoded JSON.
