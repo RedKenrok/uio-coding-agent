@@ -18,6 +18,10 @@ type command struct {
 	agent func(cli.Options) error
 	// agentHelp replaces Help when a primary agent asks, so the agent only reads about the forms it may run. It is set exactly when agent is.
 	agentHelp string
+	// subagent decides whether a subagent's Bash tool may invoke the command; nil refuses it. A subagent only inspects its own conversation, so a command that agent allows stays refused here until it gets its own policy.
+	subagent func(cli.Options) error
+	// subagentHelp replaces Help when a subagent asks. It is set exactly when subagent is.
+	subagentHelp string
 	// prepare opens what the handler needs, such as settings and the database. It runs before the agent check that depends on the verified parent run.
 	prepare func(*invocation) error
 	run     func(*invocation) error
@@ -31,16 +35,16 @@ var commandTable = []command{
 		Flags: cli.With("--new", "--name", "--conversation", "--trust", "--no-tools", "--set", "--network", "--edit", "--edit-file", "--file", "--no-stdin", "--references", "--model", "--effort", "--subagent-model", "--subagent-effort", "--schema", "--max-steps", "--max-tokens", "--timeout", "--wait", "--output", "--dry-run", "--json", "--json-stream"),
 		Args:  promptArguments,
 		Help:  embeddedHelpText("prompt")}, agent: agentAllowed, agentHelp: embeddedHelpText("prompt.agent"), prepare: openStorage, run: handlePrompt},
-	{Spec: cli.Spec{Name: "status", Summary: "show the attached conversation, context use and cost", Flags: cli.With("--conversation", "--files", "--instructions", "--requests", "--refresh", "--json"), Args: cli.StatusArgs, Help: embeddedHelpText("status")}, agent: agentStatus, agentHelp: embeddedHelpText("status.agent"), prepare: openStatus, run: conversationCommand(handleStatus)},
+	{Spec: cli.Spec{Name: "status", Summary: "show the attached conversation, context use and cost", Flags: cli.With("--conversation", "--files", "--instructions", "--requests", "--refresh", "--json"), Args: cli.StatusArgs, Help: embeddedHelpText("status")}, agent: agentStatus, agentHelp: embeddedHelpText("status.agent"), subagent: agentStatus, subagentHelp: embeddedHelpText("status.subagent"), prepare: openStatus, run: conversationCommand(handleStatus)},
 	{Spec: cli.Spec{Name: "name", Summary: "name the attached conversation, or rename it", Flags: cli.With("--conversation", "--json"), Args: cli.Required(cli.SetNewName), Help: embeddedHelpText("name")}, prepare: openStorage, run: handleName},
 	{Spec: cli.Spec{Name: "clear", Summary: "attach this shell to a new, empty conversation", Flags: cli.With("--json"), Args: cli.NoArgs, Help: embeddedHelpText("clear")}, prepare: openStorage, run: handleClear},
 	{Spec: cli.Spec{Name: "continue", Summary: "attach this shell to a conversation", Flags: cli.With("--last", "--json"), Words: []string{"-"}, Args: cli.ContinueArgs, Help: embeddedHelpText("continue")}, prepare: openStorage, run: handleList},
 	{Spec: cli.Spec{Name: "list", Summary: "list conversations or active runs", Flags: cli.With("--active", "--name", "--project", "--json"), Args: cli.ListArgs, Help: embeddedHelpText("list")}, agent: agentAllowed, agentHelp: embeddedHelpText("list.agent"), prepare: openList, run: handleList},
-	{Spec: cli.Spec{Name: "agent", Hidden: true, Summary: "primary-agent inspection commands", Flags: cli.With("--dry-run", "--stat", "--name-only", "--json"), Words: []string{"checks", "usage", "diff"}, Args: cli.AgentArgs, Help: embeddedHelpText("agent")}, agent: agentAllowed, agentHelp: embeddedHelpText("agent.agent"), prepare: openInspection, run: handleAgent},
-	{Spec: cli.Spec{Name: "history", Summary: "print a conversation's turns, events or runs", Flags: cli.With("--conversation", "--events", "--runs", "--reasoning", "--settings", "--run", "--after", "--limit", "--json"), Args: cli.HistoryArgs, Help: embeddedHelpText("history")}, agent: agentAllowed, agentHelp: embeddedHelpText("history.agent"), prepare: openReports, run: handleHistory},
+	{Spec: cli.Spec{Name: "agent", Hidden: true, Summary: "live inspection of the current agent run", Flags: cli.With("--dry-run", "--stat", "--name-only", "--json"), Words: []string{"checks", "usage", "diff"}, Args: cli.AgentArgs, Help: embeddedHelpText("agent")}, agent: agentAllowed, agentHelp: embeddedHelpText("agent.agent"), subagent: subagentLiveRun, subagentHelp: embeddedHelpText("agent.subagent"), prepare: openInspection, run: handleAgent},
+	{Spec: cli.Spec{Name: "history", Summary: "print a conversation's turns, events or runs", Flags: cli.With("--conversation", "--events", "--runs", "--reasoning", "--settings", "--run", "--after", "--limit", "--json"), Args: cli.HistoryArgs, Help: embeddedHelpText("history")}, agent: agentAllowed, agentHelp: embeddedHelpText("history.agent"), subagent: agentAllowed, subagentHelp: embeddedHelpText("history.subagent"), prepare: openReports, run: handleHistory},
 	{Spec: cli.Spec{Name: "last", Summary: "print the last successful answer", Flags: cli.With("--conversation", "--run", "--json"), Args: cli.NoArgs, Unique: true, Help: embeddedHelpText("last")}, agent: agentAllowed, agentHelp: embeddedHelpText("last.agent"), prepare: openInspection, run: handleLast},
 	{Spec: cli.Spec{Name: "usage", Summary: "total tokens and cost across conversations", Flags: cli.With("--by", "--since", "--json"), Words: []string{"cache"}, Args: cli.UsageArgs, Help: embeddedHelpText("usage")}, agent: agentUsage, agentHelp: embeddedHelpText("usage.agent"), prepare: openReports, run: handleUsage},
-	{Spec: cli.Spec{Name: "search", Summary: "find the conversations where something was discussed", Flags: cli.With("--conversation", "--project", "--commands", "--after", "--limit", "--json"), Args: cli.SearchArgs, Help: embeddedHelpText("search")}, agent: agentSearch, agentHelp: embeddedHelpText("search.agent"), prepare: openReports, run: handleSearch},
+	{Spec: cli.Spec{Name: "search", Summary: "find the conversations where something was discussed", Flags: cli.With("--conversation", "--project", "--commands", "--after", "--limit", "--json"), Args: cli.SearchArgs, Help: embeddedHelpText("search")}, agent: agentSearch, agentHelp: embeddedHelpText("search.agent"), subagent: agentSearch, subagentHelp: embeddedHelpText("search.subagent"), prepare: openReports, run: handleSearch},
 	{Spec: cli.Spec{Name: "fork", Summary: "branch at a completed run and attach to the branch", Flags: cli.With("--conversation", "--at", "--here", "--json"), Args: cli.Optional(cli.SetNewName), Help: embeddedHelpText("fork")}, prepare: openStorage, run: handleMaintenance},
 	{Spec: cli.Spec{Name: "retry", Summary: "send the latest prompt again as a new run", Flags: cli.With("--conversation", "--repeat", "--expect", "--wait", "--output", "--trust", "--no-tools", "--set", "--network", "--max-steps", "--max-tokens", "--timeout", "--json", "--json-stream"), Args: cli.NoArgs, Unique: true,
 		Misuse: func(flag string) error {
@@ -68,7 +72,7 @@ var commandTable = []command{
 	{Spec: cli.Spec{Name: "init", Summary: "print shell integration script for zsh, bash or fish", Words: []string{"zsh", "bash", "fish"}, Args: cli.InitArgs, Help: embeddedHelpText("init")}, run: handleInit},
 	{Spec: cli.Spec{Name: "apply_patch", Summary: "edit files with a patch; Bash runs also find it as apply_patch", Args: applyPatchArguments,
 		Help: applyPatchHelp}, agent: agentAllowed, agentHelp: applyPatchHelp, run: handleApplyPatch},
-	{Spec: cli.Spec{Name: "help", Summary: "show the overview or explain one command or topic", Args: cli.HelpArgs, Help: embeddedHelpText("help")}, agent: agentAllowed, agentHelp: embeddedHelpText("help.agent"), run: handleHelp},
+	{Spec: cli.Spec{Name: "help", Summary: "show the overview or explain one command or topic", Args: cli.HelpArgs, Help: embeddedHelpText("help")}, agent: agentAllowed, agentHelp: embeddedHelpText("help.agent"), subagent: agentAllowed, subagentHelp: embeddedHelpText("help.subagent"), run: handleHelp},
 	{Spec: cli.Spec{Name: "version", Implicit: true, Summary: "print the version", Flags: cli.With("--version", "--json"), Args: cli.NoArgs, Help: embeddedHelpText("version")}, agent: agentAllowed, agentHelp: embeddedHelpText("version.agent"), run: handleVersion},
 }
 
@@ -111,11 +115,13 @@ func grammar(table []command) cli.Lookup {
 // agentAllowed is the agent policy of commands that an agent may run with any options.
 func agentAllowed(cli.Options) error { return nil }
 
-// helpPointer ends every refusal a primary agent reads, so a refused agent learns where the commands it may run are listed instead of guessing at the next one.
+// helpPointer is part of every refusal an agent reads, so a refused agent learns where the commands it may run are listed instead of guessing at the next one.
 const helpPointer = `Run "uio help" for what is.`
 
-// errSubagent is the only answer a subagent gets from uio. A subagent's job is to finish its task or report back; inspecting or delegating would make it coordinate instead.
-var errSubagent = errors.New("subagents cannot use uio. Do the work directly, or report back to the primary agent")
+// subagentRefusal names the refused operation and what a subagent does instead. A subagent's job is to finish its task or report back; delegating or inspecting other conversations would make it coordinate instead.
+func subagentRefusal(operation string) error {
+	return fmt.Errorf("%s is not available to subagents. %s Otherwise do the work directly, or report back to the primary agent", operation, helpPointer)
+}
 
 // agentRefusal names the refused operation, so the agent knows which step to drop.
 func agentRefusal(operation string) error {
@@ -162,13 +168,29 @@ func agentSearch(options cli.Options) error {
 	return nil
 }
 
-// authorize applies the agent rules when an agent's Bash tool started this process, judged by the routing hint before storage opens and by the verified parent run after. The subagent rule comes before the command's own policy, so no command can forget it.
+// subagentLiveRun is the subagent policy of "uio agent". A subagent may read its own limits. Checks and file changes belong to the primary run, so their inspection stays there.
+func subagentLiveRun(options cli.Options) error {
+	if options.AgentCommand != "usage" {
+		return exitcode.With(core.ExitRefused, subagentRefusal("uio agent "+options.AgentCommand))
+	}
+	return nil
+}
+
+// authorize applies the agent rules when an agent's Bash tool started this process, judged by the routing hint before storage opens and by the verified parent run after. A verified subagent is judged by the subagent policy alone, which refuses a command that has none, so no command can forget the subagent rule.
 func authorize(invocation *invocation, selected *command) error {
 	if !invocation.route.Agent && invocation.parent == nil {
 		return nil
 	}
 	if invocation.parent != nil && invocation.parent.Role == core.RoleSubagent {
-		return exitcode.With(core.ExitRefused, errSubagent)
+		if selected.subagent == nil {
+			operation := "uio " + selected.Name
+			if selected.Name == "prompt" {
+				// A subagent that delegates writes no command word, so the refusal names what it tried to do.
+				operation = "delegating"
+			}
+			return exitcode.With(core.ExitRefused, subagentRefusal(operation))
+		}
+		return selected.subagent(invocation.options)
 	}
 	if selected.agent == nil {
 		return exitcode.With(core.ExitRefused, agentRefusal("uio "+selected.Name))

@@ -65,7 +65,6 @@ func TestAgentTextsNameOnlyAllowedCommands(t *testing.T) {
 	texts := map[string]string{
 		"overview":     agentOverview,
 		"refusal":      helpPointer,
-		"subagent":     errSubagent.Error(),
 		"restart":      usecase.AgentRestart,
 		"context full": usecase.AgentContextFull,
 		"elsewhere":    usecase.AgentElsewhere,
@@ -88,6 +87,37 @@ func TestAgentTextsNameOnlyAllowedCommands(t *testing.T) {
 				t.Errorf("%s sends an agent to the refused command %s: %q", name, word, text)
 			}
 		}
+	}
+	subagentTexts := map[string]string{"overview": subagentOverview, "refusal": subagentRefusal("delegating").Error()}
+	for _, candidate := range commandTable {
+		subagentTexts["help "+candidate.Name] = candidate.subagentHelp
+	}
+	for name, text := range subagentTexts {
+		for _, word := range commandWords(text) {
+			if found := findCommand(commandTable, word); found.subagent == nil {
+				t.Errorf("%s sends a subagent to the refused command %s: %q", name, word, text)
+			}
+		}
+	}
+}
+
+// TestSubagentOverviewNamesExactlyTheAllowedCommands keeps the subagent overview complete and free of refused commands. Every command with a subagent policy also has subagent help.
+func TestSubagentOverviewNamesExactlyTheAllowedCommands(t *testing.T) {
+	var allowed []string
+	for _, candidate := range commandTable {
+		if (candidate.subagent == nil) != (candidate.subagentHelp == "") {
+			t.Errorf("%s has a subagent policy without help, or help without a policy", candidate.Name)
+		}
+		if candidate.subagent != nil {
+			allowed = append(allowed, candidate.Name)
+		}
+	}
+	slices.Sort(allowed)
+	if want := []string{"agent", "help", "history", "search", "status"}; !slices.Equal(allowed, want) {
+		t.Fatalf("a subagent may run %v, want %v", allowed, want)
+	}
+	if got := commandWords(subagentOverview); !slices.Equal(got, allowed) {
+		t.Fatalf("subagent overview names %v, allowed commands are %v", got, allowed)
 	}
 }
 
@@ -113,6 +143,7 @@ func helpInvocation(t *testing.T, parent *store.Parent, topic string) (*invocati
 // TestHelpChoosesItsReader protects which help text each reader gets: people read the full forms, a primary agent reads the agent forms, and a command refused to agents has no help for them.
 func TestHelpChoosesItsReader(t *testing.T) {
 	primary := &store.Parent{Role: core.RolePrimary}
+	subagent := &store.Parent{Role: core.RoleSubagent}
 	status := findCommand(commandTable, "status")
 	for _, testCase := range []struct {
 		parent *store.Parent
@@ -125,6 +156,8 @@ func TestHelpChoosesItsReader(t *testing.T) {
 		{primary, "", agentOverview},
 		{primary, "status", status.agentHelp},
 		{primary, "agent", findCommand(commandTable, "agent").agentHelp},
+		{subagent, "", subagentOverview},
+		{subagent, "status", status.subagentHelp},
 	} {
 		invocation, printed := helpInvocation(t, testCase.parent, testCase.topic)
 		if err := handleHelp(invocation); err != nil || printed() != testCase.want {
@@ -138,6 +171,14 @@ func TestHelpChoosesItsReader(t *testing.T) {
 			t.Errorf("an agent reading the %s topic: %v", topic, err)
 		}
 	}
+	// A subagent reads no topic, because each one names commands it may not run.
+	for _, topic := range []string{"exit-codes", "json", "permissions", "diff", "last"} {
+		invocation, printed := helpInvocation(t, subagent, topic)
+		var exitError *exitcode.Error
+		if err := handleHelp(invocation); !errors.As(err, &exitError) || exitError.Code != core.ExitRefused || err.Error() != subagentRefusal(map[bool]string{true: "uio ", false: "uio help "}[findTopic(topic) == nil]+topic).Error() || printed() != "" {
+			t.Errorf("a subagent reading help for %s: %v", topic, err)
+		}
+	}
 	invocation, printed := helpInvocation(t, primary, "trust")
 	var exitError *exitcode.Error
 	err := handleHelp(invocation)
@@ -146,16 +187,41 @@ func TestHelpChoosesItsReader(t *testing.T) {
 	}
 }
 
-// TestSubagentIsRefusedEveryCommand protects the order of the agent rules: the subagent rule comes before every command's own policy, so even help and a settings write, which a primary agent would get as exit 0 and exit 6, are the same refusal.
-func TestSubagentIsRefusedEveryCommand(t *testing.T) {
+// TestSubagentPolicy protects the order of the agent rules: a subagent is judged by the subagent policy alone. So a command without one is refused even when a primary agent may run it, and a settings write is the same refusal as any other command.
+func TestSubagentPolicy(t *testing.T) {
 	invocation := &invocation{parent: &store.Parent{Role: core.RoleSubagent}}
+	refused := func(options cli.Options) bool {
+		invocation.options = options
+		var exitError *exitcode.Error
+		err := authorize(invocation, findCommand(commandTable, options.Command))
+		return errors.As(err, &exitError) && exitError.Code == core.ExitRefused
+	}
 	for _, candidate := range commandTable {
-		for _, options := range []cli.Options{{Command: candidate.Name}, {Command: candidate.Name, SettingsOperation: "set", Refresh: true}} {
-			invocation.options = options
-			var exitError *exitcode.Error
-			if err := authorize(invocation, &candidate); !errors.As(err, &exitError) || exitError.Code != core.ExitRefused || !errors.Is(err, errSubagent) {
-				t.Errorf("%s %+v: %v", candidate.Name, options, err)
+		if candidate.subagent != nil {
+			continue
+		}
+		for _, options := range []cli.Options{{Command: candidate.Name}, {Command: candidate.Name, SettingsOperation: "set", Refresh: true, DryRun: true}} {
+			if !refused(options) {
+				t.Errorf("a subagent may run %+v", options)
 			}
+		}
+	}
+	for _, testCase := range []struct {
+		options cli.Options
+		refused bool
+	}{
+		{cli.Options{Command: "help"}, false},
+		{cli.Options{Command: "status"}, false},
+		{cli.Options{Command: "status", Refresh: true}, true},
+		{cli.Options{Command: "history"}, false},
+		{cli.Options{Command: "search"}, false},
+		{cli.Options{Command: "search", Conversation: "other"}, true},
+		{cli.Options{Command: "agent", AgentCommand: "usage"}, false},
+		{cli.Options{Command: "agent", AgentCommand: "checks"}, true},
+		{cli.Options{Command: "agent", AgentCommand: "diff"}, true},
+	} {
+		if got := refused(testCase.options); got != testCase.refused {
+			t.Errorf("%+v refused: %v", testCase.options, got)
 		}
 	}
 	invocation.parent.Role = core.RolePrimary

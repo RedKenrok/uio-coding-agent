@@ -1,0 +1,6 @@
+uio status [--files] [--instructions] [--json]
+uio status --requests [--json]
+
+Show this subagent's conversation: ID, model, context use and usage.
+--files and --instructions exclude hidden files and instruction text.
+--requests lists each model request of this conversation.

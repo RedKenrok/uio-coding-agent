@@ -90,11 +90,28 @@ Run "uio help COMMAND" for details. Exit 5 means a command is not available
 to agents; exit 6 means settings writes are refused.
 `
 
-// handleHelp prints the overview, the help of one command or a topic. A primary agent reads the agent variants of commands and only the topics marked for agents, so everything it reads mentions only what it may run.
+// subagentOverview is "uio help" for a subagent. It lists only what a subagent may run. A test checks that it names exactly the commands with a subagent policy.
+const subagentOverview = `uio inside a subagent run: inspect your own conversation.
+
+  uio agent usage               steps, tokens and time that remain
+  uio status [--files] [--instructions] [--requests]
+                                context use, model and cost
+  uio history [--events | --runs | --reasoning]
+                                earlier turns, also after a compaction
+  uio search QUERY [--commands] find earlier evidence
+
+Run "uio help COMMAND" for details. Exit 5 means a command is not available
+to subagents. You cannot start subagents; report back to the primary agent.
+`
+
+// handleHelp prints the overview, the help of one command or a topic. A subagent reads the subagent variants and no topics. A primary agent reads the agent variants of commands and only the topics marked for agents, so everything it reads mentions only what it may run.
 func handleHelp(invocation *invocation) error {
 	text := overview
 	if invocation.parent != nil {
 		text = agentOverview
+		if invocation.parent.Role == core.RoleSubagent {
+			text = subagentOverview
+		}
 	}
 	if name := invocation.options.Topic; name != "" {
 		var err error
@@ -110,7 +127,12 @@ func handleHelp(invocation *invocation) error {
 
 // helpText finds the help of a command or topic by name, and names the nearest match of a misspelled one.
 func helpText(invocation *invocation, name string) (string, error) {
+	subagent := invocation.parent != nil && invocation.parent.Role == core.RoleSubagent
 	if topic := findTopic(name); topic != nil {
+		if subagent {
+			// Every topic names commands that only a primary agent or a person may run.
+			return "", exitcode.With(core.ExitRefused, subagentRefusal("uio help "+topic.Name))
+		}
 		if invocation.parent != nil && !topic.Agent {
 			return "", exitcode.With(core.ExitRefused, agentRefusal("uio help "+topic.Name))
 		}
@@ -128,6 +150,12 @@ func helpText(invocation *invocation, name string) (string, error) {
 			return "", exitcode.With(core.ExitUsage, unknownHelpWord(invocation.commands, name))
 		}
 		return topicCommand.Help, nil
+	}
+	if subagent {
+		if topicCommand.subagent == nil {
+			return "", exitcode.With(core.ExitRefused, subagentRefusal("uio "+topicCommand.Name))
+		}
+		return topicCommand.subagentHelp, nil
 	}
 	if topicCommand.agent == nil {
 		return "", exitcode.With(core.ExitRefused, agentRefusal("uio "+topicCommand.Name))

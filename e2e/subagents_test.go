@@ -228,31 +228,53 @@ func TestSubagentsParallelFollowupsScopedNamesAndOutput(t *testing.T) {
 	}
 }
 
-// A subagent gets one refusal for every uio command. Verified ancestry decides, so removing the routing hints does not help; only help, which acts on nothing, then shows the human overview without opening storage.
-func TestSubagentRefusedEveryCommandWithStrippedEnvironment(t *testing.T) {
+// subagentOutput returns the output of the only stored tool result of a subagent run.
+func subagentOutput(fixture *testFixture) string {
+	fixture.t.Helper()
+	var output string
+	if err := fixture.database().QueryRow(`SELECT json_extract(e.payload_json,'$.result.output') FROM events e JOIN runs r ON r.id=e.run_id WHERE e.kind='tool_result' AND r.role='subagent'`).Scan(&output); err != nil {
+		fixture.t.Fatal(err)
+	}
+	return output
+}
+
+// TestSubagentInspectsOnlyItself protects what a subagent may run. It reads its own conversation and limits, and every other command is refused. Verified ancestry decides, so removing the routing hints does not help; only help, which acts on nothing, then shows the human overview without opening storage.
+func TestSubagentInspectsOnlyItself(t *testing.T) {
 	fixture := setup(t)
 	fakeProvider := delegateRecorder(t, fmt.Sprintf("%q --name child 'child task'", binary))
 	var script strings.Builder
-	script.WriteString("printf 'role=%s\\n' \"${UIO_ROLE-unset}\"; ")
-	commands := []string{"help", "--help", "status --json", "history --json", "last", "search test", "agent usage", "agent checks --dry-run", "status --files", "clear", "settings set effort low", "'grandchild'", "list --active", "diff", "undo --dry-run", "redo --dry-run"}
-	for i, arguments := range commands {
-		fmt.Fprintf(&script, "%q %s; printf 'normal%d=%%s\\n' $?; ", binary, arguments, i)
-		if !strings.Contains(arguments, "help") {
-			fmt.Fprintf(&script, "env -u UIO_PARENT -u UIO_TOOLS %q %s; printf 'stripped%d=%%s\\n' $?; ", binary, arguments, i)
+	script.WriteString(`printf 'role=%s\n' "${UIO_ROLE-unset}"; `)
+	allowed := []string{"help", "help status", "status --json", "status --files --json", "status --requests --json", "history --json", "history --events --json", "history --runs --json", "search child --json", "search uio --commands --json", "agent usage", "agent usage --json"}
+	refused := []string{"last", "help json", "help diff", "status --refresh", "agent checks --dry-run", "agent diff", "clear", "settings set effort low", "settings --json", "'grandchild'", "--name sibling 'task'", "list", "list --active", "usage", "models", "doctor", "--version", "diff", "undo --dry-run", "redo --dry-run"}
+	run := func(label string, commands []string) {
+		for index, arguments := range commands {
+			fmt.Fprintf(&script, "%q %s; printf '%s-normal%d=%%s\n' $?; ", binary, arguments, label, index)
+			if !strings.Contains(arguments, "help") && arguments != "--version" {
+				fmt.Fprintf(&script, "env -u UIO_PARENT -u UIO_TOOLS %q %s; printf '%s-stripped%d=%%s\n' $?; ", binary, arguments, label, index)
+			}
 		}
 	}
+	run("allowed", allowed)
+	run("refused", refused)
+	// The parent's conversation is outside the scope. Its reference is only known to the subagent through this file.
+	fmt.Fprintf(&script, `%q status -c "$(cat parent-id)"; printf 'parent=%%s\n' $?; %q history --runs "$(cat parent-id)"; printf 'runs=%%s\n' $?; `, binary, binary)
 	fakeProvider.childCommand = script.String()
-	fakeProvider.configure(fixture, "")
-	fixture.runReal(0, "--trust", "parent task")
-	var output string
-	if err := fixture.database().QueryRow(`SELECT json_extract(e.payload_json,'$.result.output') FROM events e JOIN runs r ON r.id=e.run_id WHERE e.kind='tool_result' AND r.role='subagent'`).Scan(&output); err != nil {
+	fakeProvider.configure(fixture, "[tools]\noutput_tokens = 60000\n")
+	fixture.runReal(0, "--trust", "--no-tools", "parent secret-plan")
+	parent := fixture.status().ID
+	if err := os.WriteFile(filepath.Join(fixture.workingDirectory, "parent-id"), []byte(parent), 0600); err != nil {
 		t.Fatal(err)
 	}
-	needles := []string{"role=unset"}
-	for i := range commands {
-		needles = append(needles, fmt.Sprintf("normal%d=5", i))
-		if i > 1 {
-			needles = append(needles, fmt.Sprintf("stripped%d=5", i))
+	fixture.runReal(0, "--trust", "parent task")
+	output := subagentOutput(fixture)
+	needles := []string{"role=unset", "parent=2", "runs=2", `"run_id"`, `"steps_remaining"`, "Billed tokens:", "inspect your own conversation"}
+	for label, commands := range map[string][]string{"allowed": allowed, "refused": refused} {
+		code := map[string]int{"allowed": 0, "refused": 5}[label]
+		for index, arguments := range commands {
+			needles = append(needles, fmt.Sprintf("%s-normal%d=%d\n", label, index, code))
+			if !strings.Contains(arguments, "help") && arguments != "--version" {
+				needles = append(needles, fmt.Sprintf("%s-stripped%d=%d\n", label, index, code))
+			}
 		}
 	}
 	for _, needle := range needles {
@@ -260,11 +282,13 @@ func TestSubagentRefusedEveryCommandWithStrippedEnvironment(t *testing.T) {
 			t.Fatal(needle, output)
 		}
 	}
-	if count := strings.Count(output, "error: subagents cannot use uio. Do the work directly, or report back to the primary agent\n"); count != len(commands)*2-2 {
-		t.Fatal("subagent refusals:", count, output)
+	for _, private := range []string{"secret-plan", "Children:", "child_limit", "Prompting:"} {
+		if strings.Contains(output, private) {
+			t.Fatal(private, output)
+		}
 	}
-	if strings.Contains(output, "uio help") || strings.Contains(output, "Prompting:") {
-		t.Fatal("a subagent was shown help", output)
+	if !strings.Contains(output, "error: delegating is not available to subagents. ") {
+		t.Fatal("no delegation refusal", output)
 	}
 	var count int
 	if err := fixture.database().QueryRow(`SELECT count(*) FROM runs WHERE role='subagent'`).Scan(&count); err != nil {

@@ -408,7 +408,7 @@ func runCommand(invocation *invocation) error {
 		}
 	}
 	if err := authorize(invocation, selected); err != nil {
-		// A refusal judged by the routing hint alone could be the wrong one, because a subagent gets the same refusal for every command. Verifying first costs a read-only open only for commands that are refused anyway.
+		// A refusal judged by the routing hint alone could be the wrong one, because a subagent gets other refusals than a primary agent. Verifying first costs a read-only open only for commands that are refused anyway.
 		if !invocation.route.Agent || invocation.parent != nil {
 			return err
 		}
