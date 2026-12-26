@@ -30,6 +30,29 @@ func TestFloodCapture(t *testing.T) {
 	}
 }
 
+// TestCutOutputKeepsItsSize protects the size of an output that is cut twice: the stored text says how much the capture dropped, also after bytes that grow or vanish when cleaned, and the shorter excerpt for the model counts those bytes too.
+func TestCutOutputKeepsItsSize(t *testing.T) {
+	for name, unit := range map[string]string{"text": "0123456789abcde\n", "invalid bytes": "\xff\xfe\xfd\n", "open escape": "\x1b]0;title", "wide characters": "é漢字\n"} {
+		capture := Capture{Limit: 256 << 10}
+		for capture.Total < 5<<20 {
+			_, _ = capture.Write([]byte(unit))
+		}
+		text := capture.Text()
+		if len(text) > capture.Limit || !utf8.ValidString(text) || !strings.Contains(text, "\n[truncated 4.") {
+			t.Fatalf("%s: %d bytes without the size of the cut", name, len(text))
+		}
+		if name != "text" {
+			continue
+		}
+		for _, family := range families {
+			excerpt := Truncate(text, 1024, family, capture.dropped())
+			if !strings.Contains(excerpt, "[5.0 MiB omitted, about ") || tokens.Count(family, excerpt) > 1024 {
+				t.Fatal(excerpt)
+			}
+		}
+	}
+}
+
 // TestInvalidBytesAndANSI protects the cleaning of captured text: invalid UTF-8 becomes the replacement character and escape sequences are removed.
 func TestInvalidBytesAndANSI(t *testing.T) {
 	capture := Capture{Limit: 100}
@@ -75,10 +98,10 @@ func TestTruncateAroundLimit(t *testing.T) {
 	for _, family := range families {
 		text := numberedLines(300) + "y"
 		limit := tokens.Count(family, text)
-		if got := Truncate(text, limit, family); got != text {
+		if got := Truncate(text, limit, family, 0); got != text {
 			t.Fatal(family, "output at the limit must stay whole")
 		}
-		got := Truncate(text, limit-1, family)
+		got := Truncate(text, limit-1, family, 0)
 		if got == text || tokens.Count(family, got) > limit-1 || !strings.HasSuffix(got, "y") || !strings.Contains(got, " omitted, about ") {
 			t.Fatal(family, tokens.Count(family, got), got)
 		}
@@ -89,7 +112,7 @@ func TestTruncateAroundLimit(t *testing.T) {
 func TestTruncateKeepsQuarterHeadAndTail(t *testing.T) {
 	for _, family := range families {
 		text := numberedLines(4000) + "error: cause at the end\n"
-		got := Truncate(text, 1024, family)
+		got := Truncate(text, 1024, family, 0)
 		head, tail, ok := strings.Cut(got, "[")
 		if !ok || tokens.Count(family, got) > 1024 || !strings.HasPrefix(text, head) || !strings.HasSuffix(got, "error: cause at the end\n") {
 			t.Fatal(family, tokens.Count(family, got), got)
@@ -122,7 +145,7 @@ func TestTruncateCutsInsideAVeryLongLine(t *testing.T) {
 	for _, family := range families {
 		// One line longer than the budget has no boundary near the cut, so the cut inside it stays.
 		text := "start\n" + strings.Repeat("word ", 10000) + "\nend\n"
-		got := Truncate(text, 500, family)
+		got := Truncate(text, 500, family, 0)
 		if tokens.Count(family, got) > 500 || !strings.HasPrefix(got, "start\nword") || !strings.Contains(got, "\n[") || !strings.HasSuffix(got, "word \nend\n") {
 			t.Fatal(family, got)
 		}
@@ -136,7 +159,7 @@ func TestTruncateMultiByteCutPoints(t *testing.T) {
 		for offset := 0; offset < 4; offset++ {
 			text := strings.Repeat("a", offset) + strings.Repeat("😀é漢", 600) + "é"
 			for _, limit := range []int{64, 65, 66, 67, 100, 1001} {
-				got := Truncate(text, limit, family)
+				got := Truncate(text, limit, family, 0)
 				if tokens.Count(family, got) > limit || !utf8.ValidString(got) || strings.ContainsRune(got, utf8.RuneError) {
 					t.Fatal(family, offset, limit, tokens.Count(family, got), got)
 				}
@@ -153,8 +176,8 @@ func TestTruncateTinyLimit(t *testing.T) {
 	for _, family := range families {
 		text := numberedLines(100)
 		for _, limit := range []int{1, 5} {
-			got := Truncate(text, limit, family)
-			if got != omitted(len(text), tokens.Count(family, text))[1:] && got != omitted(len(text), tokens.Count(family, text)) {
+			got := Truncate(text, limit, family, 0)
+			if got != omitted(len(text), tokens.Count(family, text), 0)[1:] && got != omitted(len(text), tokens.Count(family, text), 0) {
 				t.Fatalf("%s %d: %q", family, limit, got)
 			}
 		}
@@ -227,7 +250,7 @@ func FuzzTruncate(f *testing.F) {
 		if limit < 1 || limit > 1<<16 || textutil.Clean(text) != text || strings.Contains(text, "[") {
 			return
 		}
-		got := Truncate(text, limit, family)
+		got := Truncate(text, limit, family, 0)
 		if !utf8.ValidString(got) {
 			t.Fatalf("Truncate(%q, %d) = %q", text, limit, got)
 		}
@@ -244,7 +267,7 @@ func FuzzTruncate(f *testing.F) {
 			t.Fatalf("no marker in %q", got)
 		}
 		// A limit too small for the marker leaves little more than the marker; any other cut stays within the limit.
-		if limit >= tokens.Count(family, omitted(len(text), tokens.Count(family, text)))+8 && tokens.Count(family, got) > limit {
+		if limit >= tokens.Count(family, omitted(len(text), tokens.Count(family, text), 0))+8 && tokens.Count(family, got) > limit {
 			t.Fatalf("Truncate(%q, %d) = %q costs %d", text, limit, got, tokens.Count(family, got))
 		}
 		head = strings.TrimSuffix(head, "\n")

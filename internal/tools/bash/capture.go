@@ -96,19 +96,60 @@ func (capture *Capture) Late() bool { return capture.late }
 // Binary reports whether the output held a NUL byte, which text output never does.
 func (capture *Capture) Binary() bool { return capture.binary }
 
-// Text returns the captured output in order, with a marker where bytes were dropped, cleaned of escape sequences and bounded by the limit.
-func (capture *Capture) Text() string {
-	tail := capture.tail
-	if capture.Total > int64(capture.Limit) && capture.tailStart > 0 {
+// noteRoom is the space the note about dropped bytes takes in a full capture. A smaller limit than noteLimit has no room for it, and gets the plain marker of bound.
+const (
+	noteRoom  = 32
+	noteLimit = 1024
+)
+
+// parts returns the kept start and end of the output, and how many bytes between them are missing. A cut output gives up a few more bytes, so its text and the note fit the limit together.
+func (capture *Capture) parts() (head, tail []byte, dropped int64) {
+	head, tail = capture.head, capture.tail
+	if capture.Total <= int64(capture.Limit) {
+		return head, tail, 0
+	}
+	if capture.tailStart > 0 {
 		// Unroll the ring so the oldest byte comes first.
 		tail = append(append([]byte{}, capture.tail[capture.tailStart:]...), capture.tail[:capture.tailStart]...)
 	}
-	text := string(capture.head)
-	if capture.Total > int64(capture.Limit) {
-		text += "\n[truncated " + textutil.Size(capture.Total-int64(capture.Limit)) + "]\n"
+	if capture.Limit >= noteLimit {
+		head, tail = head[:len(head)-noteRoom/2], tail[noteRoom/2:]
+		// A cut inside a character would leave a replacement character on each side of the note.
+		for step := 1; step < utf8.UTFMax && !utf8.RuneStart(tail[0]); step++ {
+			tail = tail[1:]
+		}
+		for step := 1; step < utf8.UTFMax; step++ {
+			if last, size := utf8.DecodeLastRune(head); last != utf8.RuneError || size != 1 {
+				break
+			}
+			head = head[:len(head)-1]
+		}
 	}
-	return bound(textutil.Clean(finalFrames(text+string(tail))), capture.Limit)
+	return head, tail, capture.Total - int64(len(head)+len(tail))
 }
+
+// dropped is how many bytes of the output Text leaves out, or zero when it holds all of them.
+func (capture *Capture) dropped() int64 {
+	_, _, dropped := capture.parts()
+	return dropped
+}
+
+// Text returns the captured output in order, with a note where bytes were dropped, cleaned of escape sequences and bounded by the limit.
+func (capture *Capture) Text() string {
+	head, tail, dropped := capture.parts()
+	switch {
+	case dropped == 0:
+		return bound(textutil.Clean(finalFrames(string(head)+string(tail))), capture.Limit)
+	case capture.Limit < noteLimit:
+		return bound(textutil.Clean(finalFrames(string(head)+droppedNote(dropped)+string(tail))), capture.Limit)
+	}
+	// Each side is cleaned and bounded alone, so neither an escape sequence that the cut left open nor bytes that grow when cleaned can remove the note.
+	half := (capture.Limit - noteRoom) / 2
+	return bound(textutil.Clean(finalFrames(string(head))), half) + droppedNote(dropped) + bound(textutil.Clean(finalFrames(string(tail))), half)
+}
+
+// droppedNote stands in the stored output where the capture dropped bytes.
+func droppedNote(dropped int64) string { return "\n[truncated " + textutil.Size(dropped) + "]\n" }
 
 // finalFrames keeps what a terminal would show of lines that redraw themselves. Progress bars from tools such as npm, pip, curl and git clone print each frame after a carriage return; removing the carriage returns without applying them, as Clean does, would join every frame into one long line. Within a line only the text after the last carriage return is kept. Carriage returns at the end of a line are skipped when looking for that last one, so a CRLF line ending or a bar that ends with a carriage return keeps its final frame. The remaining carriage returns are left for Clean, which removes them. Overwritten text is dropped rather than merged, because a shorter final frame such as "done" usually replaces the bar instead of correcting a few of its characters.
 func finalFrames(text string) string {
@@ -134,16 +175,16 @@ func finalFrames(text string) string {
 	}
 }
 
-// Truncate cuts output for the model to at most limit tokens of the tokenizer family, which is exact for o200k and an estimate for the others. Build and test failures usually report their cause at the end, so a quarter of the budget keeps the start, where the command echo and early errors appear, and the rest keeps the end. The marker states the size and about how many tokens were left out, so the model can tell the excerpt from the whole output and judge whether rerunning a narrower command is worth it. The cut is deterministic, so replaying a stored result always produces the same bytes.
-func Truncate(text string, limit int, family tokens.Family) string {
+// Truncate cuts output for the model to at most limit tokens of the tokenizer family, which is exact for o200k and an estimate for the others. Build and test failures usually report their cause at the end, so a quarter of the budget keeps the start, where the command echo and early errors appear, and the rest keeps the end. The marker states the size and about how many tokens were left out, so the model can tell the excerpt from the whole output and judge whether rerunning a narrower command is worth it. The cut is deterministic, so replaying a stored result always produces the same bytes. dropped is how many bytes the capture already left out of text; the marker counts them too when it replaces the note about them.
+func Truncate(text string, limit int, family tokens.Family, dropped int64) string {
 	if tokens.Within(family, text, limit) {
 		return text
 	}
 	profile := tokens.Measure(family, text)
 	// The marker for the whole output costs about as many tokens as the one the cut produces. The loop corrects the few tokens by which a shorter number, such as "10 MiB" for "9.8 MiB", can differ.
-	available := max(limit-tokens.Count(family, omitted(len(text), profile.Total())), 0)
+	available := max(limit-tokens.Count(family, omitted(len(text), profile.Total(), dropped)), 0)
 	for {
-		excerpt := cut(text, profile, available)
+		excerpt := cut(text, profile, available, dropped)
 		// Counting the parts separately can miss a token or two where they join, so the joined excerpt is counted again and cut once more with the excess taken off the budget.
 		over := tokens.Count(family, excerpt) - limit
 		if over <= 0 || available == 0 {
@@ -154,7 +195,7 @@ func Truncate(text string, limit int, family tokens.Family) string {
 }
 
 // cut keeps about a quarter of available tokens from the start of text and the rest from its end, joined by the marker.
-func cut(text string, profile tokens.Profile, available int) string {
+func cut(text string, profile tokens.Profile, available int, dropped int64) string {
 	head := profile.Prefix(available / 4)
 	tail := max(profile.Suffix(available-available/4), head)
 	// Stored output is valid UTF-8, but an o200k token can end inside a character. Stepping at most one rune keeps both cuts whole without scanning far through bytes that are not.
@@ -171,7 +212,10 @@ func cut(text string, profile tokens.Profile, available int) string {
 	if newline := strings.IndexByte(text[tail:], '\n'); newline >= 0 && newline+1 <= (len(text)-tail)/2 && tail > 0 && text[tail-1] != '\n' {
 		tail += newline + 1
 	}
-	marker := omitted(tail-head, profile.Between(head, tail))
+	if dropped > 0 && !strings.Contains(text[head:tail], droppedNote(dropped)) {
+		dropped = 0
+	}
+	marker := omitted(tail-head, profile.Between(head, tail), dropped)
 	if head > 0 && text[head-1] == '\n' {
 		// The head already ends its line, so the marker needs no newline of its own.
 		marker = marker[1:]
@@ -179,9 +223,12 @@ func cut(text string, profile tokens.Profile, available int) string {
 	return text[:head] + marker + text[tail:]
 }
 
-// omitted is the marker that replaces the part Truncate leaves out.
-func omitted(bytes, count int) string {
-	return fmt.Sprintf("\n[%s omitted, about %d tokens]\n", textutil.Size(int64(bytes)), count)
+// omitted is the marker that replaces the part Truncate leaves out, of the given bytes and tokens. The tokens of bytes that the capture dropped earlier are estimated from the rate of that part.
+func omitted(bytes, count int, dropped int64) string {
+	if dropped > 0 && bytes > 0 {
+		count += int(float64(dropped) * float64(count) / float64(bytes))
+	}
+	return fmt.Sprintf("\n[%s omitted, about %d tokens]\n", textutil.Size(int64(bytes)+dropped), count)
 }
 
 // bound enforces a byte ceiling on already cleaned text. Sanitizing invalid bytes can expand UTF-8, so the ceiling must be applied again after cleaning.
