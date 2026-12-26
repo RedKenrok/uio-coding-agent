@@ -18,11 +18,11 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/usecase"
 )
 
-// handleAgent runs the hidden primary-agent inspection subcommands: checks, usage and diff. It requires a verified primary agent run, never an ambient shell key or a caller-supplied run ID.
+// handleAgent runs the hidden live inspection subcommands: checks, usage and diff. It requires a verified agent run, never an ambient shell key or a caller-supplied run ID.
 func handleAgent(invocation *invocation) error {
 	ctx, options, parent := invocation.ctx, invocation.options, invocation.parent
 	if parent == nil {
-		return exitcode.With(core.ExitUsage, errors.New("uio agent is only available inside a primary agent run"))
+		return exitcode.With(core.ExitUsage, errors.New("uio agent is only available inside an agent run"))
 	}
 	switch options.AgentCommand {
 	case "usage":
@@ -41,7 +41,11 @@ func handleAgent(invocation *invocation) error {
 			if budget.Billed != nil {
 				billed = fmt.Sprint(*budget.Billed)
 			}
-			return invocation.presentation.Print(fmt.Sprintf("Run %s: %d of %d steps used, %s remaining\nBilled tokens: %s, remaining: %s, pending requests: %d\nChildren: %d/%d slots available, %d/%d tokens available after reservations\n", budget.Run, budget.Steps, budget.StepLimit, textutil.Duration(time.Duration(budget.TimeLeft)*time.Millisecond), billed, remaining, budget.Pending, budget.Slots, budget.ChildLimit, budget.ChildLeft, budget.ChildTokens))
+			text := fmt.Sprintf("Run %s: %d of %d steps used, %s remaining\nBilled tokens: %s, remaining: %s, pending requests: %d\n", budget.Run, budget.Steps, budget.StepLimit, textutil.Duration(time.Duration(budget.TimeLeft)*time.Millisecond), billed, remaining, budget.Pending)
+			if budget.ChildBudget != nil {
+				text += fmt.Sprintf("Children: %d/%d slots available, %d/%d tokens available after reservations\n", budget.Slots, budget.ChildLimit, budget.ChildLeft, budget.ChildTokens)
+			}
+			return invocation.presentation.Print(text)
 		})
 	case "diff":
 		conversation, err := fileConversation(invocation, "")

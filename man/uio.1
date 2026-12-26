@@ -691,8 +691,8 @@ Without tools the model answers in text and cannot run commands:
   uio settings set tools.enabled false     for every run
 
 Inside an agent run, uio only starts subagents and inspects; it cannot change
-settings, trust or the shell's conversation. A subagent cannot run uio at
-all. Use Git to review and undo what the model changed.
+settings, trust or the shell's conversation. A subagent can only inspect its
+own conversation. Use Git to review and undo what the model changed.
 .fi
 .SH PROVIDERS
 .nf

@@ -34,6 +34,29 @@ func TestInspectionScope(t *testing.T) {
 	}
 }
 
+// TestSubagentInspectionParent protects the scope of a subagent's inspection: its own run and conversation with its own limits, without a child budget, and nothing once the run finished.
+func TestSubagentInspectionParent(t *testing.T) {
+	store, _, parent := budgetRoot(t, 100, 2)
+	ctx := context.Background()
+	child := budgetChild(t, store, parent, "one")
+	var steps int
+	var tokens int64
+	if err := store.DB.QueryRow(`SELECT max_steps,token_limit FROM runs WHERE id=?`, child.ID).Scan(&steps, &tokens); err != nil {
+		t.Fatal(err)
+	}
+	own, err := store.InspectionParent(ctx, &Parent{Run: child.ID, Role: core.RoleSubagent, Conversation: child.Conversation, Scope: parent.Conversation})
+	if err != nil || own.Run != child.ID || own.Scope != child.Conversation || own.MaxSteps != steps || own.Budget != 0 || own.MaxSubagents != 0 {
+		t.Fatal(own, err)
+	}
+	budget, err := store.CurrentBudget(ctx, *own)
+	if err != nil || budget.StepsLeft != steps || budget.TokenLimit == nil || *budget.TokenLimit != tokens || budget.ChildBudget != nil {
+		t.Fatal(budget, err)
+	}
+	if _, err = store.Scoped(ctx, parent.Conversation, own.Scope); !errors.Is(err, ErrNotFound) {
+		t.Fatal("a subagent reached its parent's conversation", err)
+	}
+}
+
 // TestCurrentBudget distinguishes unsettled billing from a free request and counts child reservations only against the child pool.
 func TestCurrentBudget(t *testing.T) {
 	store, root, parent := budgetRoot(t, 100, 2)

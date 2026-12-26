@@ -120,21 +120,14 @@ func (store *Store) HistoricalChoice(ctx context.Context, run string) (*Subagent
 	return &choice, nil
 }
 
-// InspectionParent lets a subagent inspect its live root with the root's policy, without gaining permission to delegate itself. A parent that is not a subagent is returned unchanged.
+// InspectionParent gives a subagent the identity it inspects with: its own run, with the limits that run was admitted under, and its own conversation as the scope. So it reaches neither its primary agent nor its siblings, and it gains no permission to delegate. A parent that is not a subagent is returned unchanged.
 func (store *Store) InspectionParent(ctx context.Context, parent *Parent) (*Parent, error) {
 	if parent == nil || parent.Role != core.RoleSubagent {
 		return parent, nil
 	}
-	var root string
-	if err := store.DB.QueryRowContext(ctx, `SELECT root_run_id FROM runs WHERE id=?`, parent.Run).Scan(&root); err != nil {
-		return nil, err
-	}
-	policy, err := store.rootPolicy(ctx, store.DB, root)
-	if err != nil {
-		return nil, err
-	}
-	policy.Conversation, policy.Scope, policy.Role = parent.Conversation, parent.Scope, parent.Role
-	return &policy, nil
+	own := Parent{Run: parent.Run, Call: parent.Call, Role: parent.Role, Conversation: parent.Conversation, Scope: parent.Conversation}
+	err := store.DB.QueryRowContext(ctx, `SELECT coalesce(deadline_ms,0),max_steps,tools FROM runs WHERE id=? AND finished_at_ms IS NULL`, parent.Run).Scan(&own.Deadline, &own.MaxSteps, &own.Tools)
+	return &own, err
 }
 
 // Initialized reports whether the database carries the supported schema version, or a newer one that this uio may read. An interrupted or concurrent first open may expose the empty database before initialization commits.

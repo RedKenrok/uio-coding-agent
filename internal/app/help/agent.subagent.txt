@@ -1,0 +1,3 @@
+uio agent usage [--json]
+
+Show the steps, tokens and time that remain for this subagent run.
