@@ -38,6 +38,7 @@ A call whose arguments do not match the schema runs nothing. The run continues w
 - an unknown field
 - an empty list
 - an empty command
+- a command that holds a NUL character (the character with code zero)
 - a `timeout_seconds` that is not positive
 - a call to a tool other than `bash`, or `apply_patch` when `tools.apply_patch` is `true`
 
@@ -76,7 +77,7 @@ A command that cannot run at all stops the others and ends the run, as a single 
 
 Two events stop only the command that caused them:
 
-- The command reaches its timeout.
+- The command reaches its timeout. While a subagent works in the command, uio waits. The command then gets its full timeout again for the work that follows.
 - The command prints more than the total output limit.
 
 The result of such a command has the status `timed_out` or `output_limit`. Its exit code is 124, which is what the `timeout` command reports for a command that it stopped. The result holds the output that the command printed until then. The run continues. The label says what happened, such as `(stopped at its timeout after 60.0s, output so far)`.
@@ -219,7 +220,7 @@ Output stays unchanged, whatever its content, in three cases:
 
 A line that redraws itself with carriage returns keeps only its final frame, as a terminal shows it. This holds for every output.
 
-Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[SIZE omitted, about T tokens]` sits between the two parts, with a size such as `12 KiB`. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
+Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[SIZE omitted, about T tokens]` sits between the two parts, with a size such as `12 KiB`. The size includes what uio did not store of an output of more than 256 KiB. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
 
 #### Token counting
 
