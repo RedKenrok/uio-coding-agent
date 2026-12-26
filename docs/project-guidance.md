@@ -23,6 +23,16 @@ uio sends very little built-in guidance of its own, so models follow your own ru
 - Keep answers concise and plain so they read well in a terminal or piped to another command.
 ```
 
+### Work with large output
+
+The model sees only the start and end of long output, and each command starts in a fresh shell. In the [sandbox](permissions.md), files in `$TMPDIR` last until the run ends, so a later command can read what an earlier one saved. Add rules such as these when your project has slow commands or long logs:
+
+```markdown
+- Save the output of slow or verbose commands to a file in $TMPDIR. Search that file instead of running the command again.
+- Print only what you need: filter with rg, jq or awk before output reaches you.
+- Combine steps that do not need a decision in between into one script.
+```
+
 ## Add a skill
 
 A skill is a folder containing `SKILL.md` with YAML metadata and instructions:
