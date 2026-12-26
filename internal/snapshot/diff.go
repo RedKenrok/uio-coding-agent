@@ -106,13 +106,13 @@ func sideCoverage(gitMode string, metadata *SnapshotMetadata) string {
 	return CoverageAbsent
 }
 
-// permissionChangeCandidates returns sorted paths whose recorded non-default POSIX permission differs between snapshots and were not already seen in diff-tree.
+// permissionChangeCandidates returns sorted paths whose recorded non-default POSIX permission differs between snapshots and were not already seen in diff-tree. A path that only one side records counts as different.
 func permissionChangeCandidates(beforeMetadata, afterMetadata *SnapshotMetadata, seen map[string]bool) []string {
 	var candidates []string
 	visited := map[string]bool{}
 	for _, modes := range []map[string]uint32{beforeMetadata.Modes, afterMetadata.Modes} {
 		for relativePath := range modes {
-			if seen[relativePath] || visited[relativePath] {
+			if seen[relativePath] || visited[relativePath] || beforeMetadata.Modes[relativePath] == afterMetadata.Modes[relativePath] {
 				continue
 			}
 			visited[relativePath] = true
@@ -126,13 +126,23 @@ func permissionChangeCandidates(beforeMetadata, afterMetadata *SnapshotMetadata,
 	return candidates
 }
 
+// maximumPathArguments bounds the bytes of file names given to one Git command. macOS limits the arguments and the environment of a program together to 1 MiB.
+const maximumPathArguments = 256 << 10
+
 // permissionOnlyChanges inspects paths that did not change in Git's tree to detect POSIX permission changes such as 0600 to 0644.
 func (store *Store) permissionOnlyChanges(ctx context.Context, tree string, candidates []string, beforeMetadata, afterMetadata *SnapshotMetadata) ([]Change, error) {
-	arguments := append([]string{"--literal-pathspecs", "ls-tree", "-r", "-z", tree, "--"}, candidates...)
-	output, err := store.run(ctx, nil, arguments...)
-	if err != nil {
-		return nil, err
+	var listing strings.Builder
+	for start, end := 0, 0; start < len(candidates); start = end {
+		for size := 0; end < len(candidates) && (end == start || size+len(candidates[end]) < maximumPathArguments); end++ {
+			size += len(candidates[end]) + 1
+		}
+		output, err := store.run(ctx, nil, append([]string{"--literal-pathspecs", "ls-tree", "-r", "-z", tree, "--"}, candidates[start:end]...)...)
+		if err != nil {
+			return nil, err
+		}
+		listing.WriteString(output)
 	}
+	output := listing.String()
 	var changes []Change
 	for entry := range strings.SplitSeq(output, "\x00") {
 		if entry == "" {

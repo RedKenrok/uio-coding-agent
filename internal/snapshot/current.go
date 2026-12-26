@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
@@ -25,7 +24,7 @@ func (store *Store) Current(ctx context.Context, before, format string, keep fun
 		return nil, "", err
 	}
 	left := map[string]bool{}
-	for _, name := range slices.Concat(metadata.Large, metadata.credentials) {
+	for _, name := range metadata.omitted {
 		left[name] = true
 	}
 	if _, err = temporary.run(ctx, nil, "read-tree", before); err != nil {

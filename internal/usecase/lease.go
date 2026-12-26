@@ -120,9 +120,9 @@ func withConversationLease(ctx context.Context, dependencies Dependencies, conve
 	}()
 	if live {
 		if err := recoverFiles(ctx, conversationStore, dependencies.DataDirectory, dependencies.Catalog.Sandbox.Hidden(), conversation); err != nil {
-			// Never fall back to an older run just because the latest snapshot could not be read.
-			if restore != nil {
-				return fmt.Errorf("cannot recover file changes: %w", err)
+			// Never fall back to an older run just because the latest snapshot could not be read. A run that the user names is no fallback, and its files are still compared with its own snapshot.
+			if restore != nil && restore.Run == "" {
+				return fmt.Errorf("cannot recover file changes: %w; to restore an earlier run, name it with --run RUN_ID from uio history --runs", err)
 			}
 			_ = dependencies.Presentation.Line(output.Warning, "uio: an earlier run cannot be undone: "+err.Error())
 		}

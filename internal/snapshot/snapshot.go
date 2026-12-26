@@ -11,7 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/sandbox"
 )
@@ -63,6 +66,10 @@ type Store struct {
 	exclude string
 	// hidden are the secret files of the sandbox settings. A folder without Git has no ignore rules that keep them out, and copying them into the data folder would spread the secrets.
 	hidden sandbox.Hidden
+	// head is the project's HEAD file, which names the branch that is checked out.
+	head string
+	// inspecting marks a disposable store that only compares files, so it takes in none that its caller has not filtered.
+	inspecting bool
 }
 
 // Coverage constants describe how well a snapshot observed a path on one side of a run.
@@ -85,8 +92,12 @@ type SnapshotMetadata struct {
 	Modes    map[string]uint32 `json:"modes,omitempty"`
 	// Directories holds the permission bits of folders that hold captured files, for the folders whose bits are not 0755. Git trees keep no folder permissions, and a restore that recreates a private folder must not make it readable to others.
 	Directories map[string]uint32 `json:"directories,omitempty"`
-	// credentials are the files that were left out because they hold credentials that Git does not track. Excluded names them too, so they are not stored apart.
-	credentials []string
+	// Branch is the branch that was checked out, "HEAD" when none was, or empty when it is not known.
+	Branch string `json:"branch,omitempty"`
+	// omitted are the files that were left out for their size, because they hold credentials that Git does not track, or because the user may not read them. Excluded names them too, so they are not stored apart.
+	omitted []string
+	// nested are the folders of repositories inside the project, each with a slash at the end. A snapshot records none of their files, and Excluded names them too.
+	nested []string
 }
 
 // defaultDirectoryPermission is the folder permission that Directories leaves out, because most folders have it.
@@ -140,7 +151,7 @@ type Snapshot struct {
 	Tree string
 	// Head is the commit the project's HEAD named, or empty outside Git or before the first commit.
 	Head string
-	// Uncovered lists the files left out for their size, relative to the project root.
+	// Uncovered lists the files left out for their size and, with a slash at the end, the repositories inside the project, relative to the project root.
 	Uncovered []string
 	// Metadata holds the versioned coverage and permission record captured alongside Tree.
 	Metadata SnapshotMetadata
@@ -182,22 +193,27 @@ func Open(ctx context.Context, dataDirectory, workingDirectory string, hidden sa
 		return nil, err
 	}
 	store := &Store{directory: filepath.Join(sandbox.ProjectFolder(dataDirectory, root), "snapshots"), root: root, hidden: hidden}
-	output, err := store.project(ctx, "rev-parse", "--path-format=absolute", "--git-common-dir", "--git-path", "index", "--show-object-format")
+	store.locate(ctx)
+	return store, nil
+}
+
+// locate finds the Git files of the project that the store reads. A folder without .git, or one Git cannot read, is snapshotted as a plain folder.
+func (store *Store) locate(ctx context.Context) {
+	output, err := store.project(ctx, "rev-parse", "--path-format=absolute", "--git-common-dir", "--git-path", "index", "--git-path", "HEAD", "--show-object-format")
 	if err != nil {
-		// A folder without .git, or one Git cannot read, is snapshotted as a plain folder.
-		return store, nil //nolint:nilerr // see above
+		return
 	}
 	fields := strings.Split(strings.TrimSpace(output), "\n")
-	if len(fields) != 3 {
-		return store, nil
+	if len(fields) != 4 {
+		return
 	}
 	store.git = true
 	store.exclude = filepath.Join(fields[0], "info", "exclude")
+	store.head = fields[2]
 	// The private store uses SHA-1, so it can only read a project's objects when the project uses SHA-1 too.
-	if fields[2] == "sha1" {
+	if fields[3] == "sha1" {
 		store.objects, store.index = filepath.Join(fields[0], "objects"), fields[1]
 	}
-	return store, nil
 }
 
 // Directory is the private Git directory of the store.
@@ -221,29 +237,22 @@ func (store *Store) Take(ctx context.Context, run, side string) (Snapshot, error
 			return err
 		}
 		seeded := created && store.seed(ctx)
-		metadata, err := store.prepareSnapshot(ctx)
+		// Without the trees of older snapshots, only a repack is blocked, which uio cleanup reports.
+		_ = store.completeTrees(ctx)
+		metadata, err := store.capture(ctx)
+		if err != nil && store.resetIndex(ctx, seeded, err) {
+			metadata, err = store.capture(ctx)
+		}
 		if err != nil {
 			return err
 		}
 		snapshot.Metadata = metadata
-		snapshot.Uncovered = metadata.Large
-		if _, err = store.run(ctx, nil, "-c", "advice.addEmbeddedRepo=false", "add", "-A", "--", "."); err != nil && seeded {
-			// A copied index that Git cannot use here, such as a split index whose shared part stays in the project, is replaced by a full first snapshot.
-			if removeErr := os.Remove(store.privateIndex()); removeErr != nil {
-				return removeErr
-			}
-			if metadata, err = store.prepareSnapshot(ctx); err != nil {
-				return err
-			}
-			snapshot.Metadata = metadata
-			snapshot.Uncovered = metadata.Large
-			_, err = store.run(ctx, nil, "-c", "advice.addEmbeddedRepo=false", "add", "-A", "--", ".")
-		}
-		if err != nil {
-			return err
-		}
+		snapshot.Uncovered = slices.Concat(metadata.Large, metadata.nested)
 		// Index entries copied from the project can name content that the project's own gc has since pruned; such a file did not change, so the tree may name it without holding it.
 		if snapshot.Tree, err = store.run(ctx, nil, "write-tree", "--missing-ok"); err != nil {
+			return err
+		}
+		if err = store.copyTrees(ctx, snapshot.Tree); err != nil {
 			return err
 		}
 		metadataBlob, err := store.writeMetadata(ctx, metadata)
@@ -266,6 +275,50 @@ func (store *Store) Take(ctx context.Context, run, side string) (Snapshot, error
 	return snapshot, nil
 }
 
+// capture brings the private index up to date with the project's files.
+func (store *Store) capture(ctx context.Context) (SnapshotMetadata, error) {
+	metadata, err := store.prepareSnapshot(ctx)
+	if err != nil {
+		return metadata, err
+	}
+	_, err = store.run(ctx, nil, "-c", "advice.addEmbeddedRepo=false", "add", "-A", "--", ".")
+	return metadata, err
+}
+
+// resetIndex removes a private index that Git cannot use, such as the copy of a split index whose shared part stays in the project, and reports whether a full snapshot should be tried instead. A copy that was just made is never trusted after a failure; an older index only goes when Git cannot read it.
+func (store *Store) resetIndex(ctx context.Context, seeded bool, failure error) bool {
+	var tooLarge *TooLargeError
+	if errors.As(failure, &tooLarge) || ctx.Err() != nil {
+		return false
+	}
+	if !seeded {
+		if _, err := store.run(ctx, nil, "ls-files", "-z", "--cached"); err == nil {
+			return false
+		}
+	}
+	return os.Remove(store.privateIndex()) == nil
+}
+
+// Branch returns the branch that the project has checked out, "HEAD" when a commit is checked out instead, or empty when it is not known.
+func (store *Store) Branch() string {
+	if store.head == "" {
+		return ""
+	}
+	content, err := os.ReadFile(store.head)
+	if err != nil {
+		return ""
+	}
+	reference, symbolic := strings.CutPrefix(strings.TrimSpace(string(content)), "ref: ")
+	if !symbolic {
+		return "HEAD"
+	}
+	// A repository that keeps its references in a table writes a placeholder here.
+	if reference == "refs/heads/.invalid" {
+		return ""
+	}
+	return strings.TrimPrefix(reference, "refs/heads/")
+}
+
 // Head returns the commit the project's HEAD names, or empty outside Git and before the first commit.
 func (store *Store) Head(ctx context.Context) string {
 	if !store.git {
@@ -286,10 +339,9 @@ func (store *Store) Keep(ctx context.Context, run, before, after string, changes
 			return err
 		}
 		// Every snapshot adds a pack and loose trees. uio cleanup packs them together, so the end of a prompt does not wait for a repack; only a store far past crowded, of a user who never cleans up, is repacked here so reading it does not keep slowing down.
+		// A repack only saves space, so its failure does not cost the run its undo; uio cleanup tries again and reports it.
 		if store.overcrowded() {
-			if err := store.repack(ctx); err != nil {
-				return err
-			}
+			_ = store.repack(ctx)
 		}
 		if store.objects == "" {
 			return nil
@@ -302,17 +354,49 @@ func (store *Store) Keep(ctx context.Context, run, before, after string, changes
 				}
 			}
 		}
-		return store.copyBlobs(ctx, blobs)
+		return store.copyObjects(ctx, blobs)
 	})
 }
 
-// copyBlobs copies the blobs that only the project holds into the store's own objects, as one pack.
-func (store *Store) copyBlobs(ctx context.Context, blobs []string) error {
-	if len(blobs) == 0 {
+// copyTrees copies the trees below a snapshot that only the project holds into the store. The snapshot then stays readable when the project loses them, and the store can be repacked without the project. The trees of the latest snapshot are in the store already, so only those that differ from it are looked at.
+func (store *Store) copyTrees(ctx context.Context, tree string) error {
+	if store.objects == "" {
 		return nil
 	}
-	// Without the project's objects, the check names exactly the blobs the store lacks.
-	output, err := store.command(ctx, false, strings.NewReader(strings.Join(blobs, "\n")+"\n"), "cat-file", "--batch-check=%(objectname)").CombinedOutput()
+	arguments := []string{"ls-tree", "-r", "-t", "-z", tree}
+	latest := store.latestTrees(ctx)
+	if latest {
+		arguments = []string{"diff-tree", "-r", "-t", "-z", "--no-renames", "refs/uio/latest", tree}
+	}
+	output, err := store.run(ctx, nil, arguments...)
+	if err != nil {
+		return err
+	}
+	trees := []string{tree}
+	for entry := range strings.SplitSeq(output, "\x00") {
+		fields := strings.Fields(entry)
+		if latest && len(fields) == 5 && strings.HasPrefix(entry, ":") && fields[1] == "040000" {
+			trees = append(trees, fields[3])
+		}
+		if !latest && len(fields) > 2 && fields[0] == "040000" {
+			trees = append(trees, fields[2])
+		}
+	}
+	return store.copyObjects(ctx, trees)
+}
+
+// latestTrees reports whether the store holds every tree of the latest snapshot itself.
+func (store *Store) latestTrees(ctx context.Context) bool {
+	return store.complete() && store.hasReference(ctx, "refs/uio/latest")
+}
+
+// copyObjects copies the objects that only the project holds into the store's own objects, as one pack.
+func (store *Store) copyObjects(ctx context.Context, objects []string) error {
+	if len(objects) == 0 {
+		return nil
+	}
+	// Without the project's objects, the check names exactly the objects the store lacks.
+	output, err := store.command(ctx, false, strings.NewReader(strings.Join(objects, "\n")+"\n"), "cat-file", "--batch-check=%(objectname)").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git cat-file: %w: %s", err, output)
 	}
@@ -353,6 +437,17 @@ func (store *Store) LoadMetadata(ctx context.Context, run, side string) (*Snapsh
 	return &metadata, nil
 }
 
+// RunBranches returns the branches that were checked out before and after a run, as Branch does; each is empty when its snapshot did not record one.
+func (store *Store) RunBranches(ctx context.Context, run string) (before, after string) {
+	branches := [2]string{}
+	for index, side := range []string{"before", "after"} {
+		if metadata, err := store.LoadMetadata(ctx, run, side); err == nil && metadata != nil {
+			branches[index] = metadata.Branch
+		}
+	}
+	return branches[0], branches[1]
+}
+
 // writeMetadata stores metadata as a Git blob in the private snapshot store and returns its object ID.
 func (store *Store) writeMetadata(ctx context.Context, metadata SnapshotMetadata) (string, error) {
 	encoded, err := json.Marshal(metadata)
@@ -362,8 +457,8 @@ func (store *Store) writeMetadata(ctx context.Context, metadata SnapshotMetadata
 	return store.run(ctx, bytes.NewReader(encoded), "hash-object", "-w", "--stdin")
 }
 
-// Commits lists the commits the project gained between two HEADs, newest first, as "abc1234 subject" lines.
-func (store *Store) Commits(ctx context.Context, before, after string) ([]string, error) {
+// Commits lists the commits the project gained between two HEADs, newest first, as "abc1234 subject" lines. Commits made before since are left out, because a run that switched to another branch did not make its older commits; a zero time keeps them all.
+func (store *Store) Commits(ctx context.Context, before, after string, since time.Time) ([]string, error) {
 	if !store.git || before == after || after == "" {
 		return nil, nil
 	}
@@ -371,11 +466,21 @@ func (store *Store) Commits(ctx context.Context, before, after string) ([]string
 	if before != "" {
 		revisions = before + ".." + after
 	}
-	output, err := store.project(ctx, "log", "--format=%h %s", revisions, "--")
+	output, err := store.project(ctx, "log", "--format=%ct %h %s", revisions, "--")
 	if err != nil {
 		return nil, fmt.Errorf("git log %s: %w", revisions, err)
 	}
-	return strings.Split(strings.TrimSpace(output), "\n"), nil
+	var commits []string
+	for line := range strings.Lines(output) {
+		committed, commit, found := strings.Cut(strings.TrimSpace(line), " ")
+		seconds, err := strconv.ParseInt(committed, 10, 64)
+		// Git records whole seconds.
+		if !found || err != nil || !since.IsZero() && seconds < since.Unix() {
+			continue
+		}
+		commits = append(commits, commit)
+	}
+	return commits, nil
 }
 
 // Stores returns the snapshot stores below dataDirectory, one per project. They are opened without a project, which only Prune and Size need.
@@ -388,7 +493,35 @@ func Stores(dataDirectory string) []*Store {
 	return stores
 }
 
-// StoreOf returns the snapshot store of the project at root for maintenance, as Stores does, also when the project folder no longer exists.
-func StoreOf(dataDirectory, root string) *Store {
-	return &Store{directory: filepath.Join(sandbox.ProjectFolder(dataDirectory, root), "snapshots")}
+// ProjectStores returns the stores below dataDirectory like Stores, and lets a store that lacks trees of its older snapshots read them from its project, which roots names, so that it can be repacked.
+func ProjectStores(ctx context.Context, dataDirectory string, roots []string) []*Store {
+	stores := Stores(dataDirectory)
+	for _, store := range stores {
+		if store.complete() {
+			continue
+		}
+		for _, root := range roots {
+			if filepath.Join(sandbox.ProjectFolder(dataDirectory, root), "snapshots") == store.directory {
+				store.readProjectObjects(ctx, root)
+				break
+			}
+		}
+	}
+	return stores
+}
+
+// readProjectObjects lets a store opened for maintenance read the objects of the project at root, when the project still exists.
+func (store *Store) readProjectObjects(ctx context.Context, root string) {
+	project := Store{root: root}
+	project.locate(ctx)
+	store.objects = project.objects
+}
+
+// StoreOf returns the snapshot store of the project at root for maintenance, as ProjectStores does, also when the project folder no longer exists.
+func StoreOf(ctx context.Context, dataDirectory, root string) *Store {
+	store := &Store{directory: filepath.Join(sandbox.ProjectFolder(dataDirectory, root), "snapshots")}
+	if !store.complete() {
+		store.readProjectObjects(ctx, root)
+	}
+	return store
 }

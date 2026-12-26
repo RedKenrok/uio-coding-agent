@@ -11,6 +11,7 @@ import (
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/exitcode"
+	"github.com/RedKenrok/uio-coding-agent/internal/output"
 	"github.com/RedKenrok/uio-coding-agent/internal/snapshot"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
@@ -64,7 +65,36 @@ func restoreIndex(runs []store.FileRun, request UndoRequest) (int, error) {
 	if request.Redo {
 		return -1, exitcode.With(core.ExitUsage, errors.New("nothing to redo: no run of this conversation is undone"))
 	}
-	return -1, exitcode.With(core.ExitUsage, errors.New("nothing to undo: no run of this conversation changed files that undo can restore"))
+	message := "nothing to undo: no run of this conversation changed files that undo can restore"
+	if len(runs) > 0 {
+		if _, nested := splitUncovered(runs[len(runs)-1].Uncovered); len(nested) > 0 {
+			message += "; it does not cover the repositories inside the project: " + shortList(nested)
+		}
+	}
+	return -1, exitcode.With(core.ExitUsage, errors.New(message))
+}
+
+// splitUncovered tells the oversized files that a run's snapshots left out from the repositories inside the project, which end with a slash.
+func splitUncovered(uncovered []string) (large, nested []string) {
+	for _, name := range uncovered {
+		if strings.HasSuffix(name, "/") {
+			nested = append(nested, name)
+		} else {
+			large = append(large, name)
+		}
+	}
+	return large, nested
+}
+
+// noteUncovered tells on stderr which files and repositories a diff cannot show.
+func noteUncovered(presentation *output.Presentation, uncovered []string) {
+	large, nested := splitUncovered(uncovered)
+	if len(large) > 0 {
+		_ = presentation.Line(output.Metadata, "uio: not shown, because they are larger than 10 MiB: "+strings.Join(large, ", "))
+	}
+	if len(nested) > 0 {
+		_ = presentation.Line(output.Metadata, "uio: not shown, because they are repositories of their own: "+strings.Join(nested, ", "))
+	}
 }
 
 // pathSelector matches the literal files and folders given after -- against stored names, the same way for undo, redo and every view of diff.

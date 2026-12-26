@@ -34,7 +34,7 @@ type rewindReport struct {
 	Fork *rewindConversationRef `json:"conversation"`
 }
 
-// MarshalJSON flattens undoReport with its nullable reset_command, fork_event_id and conversation fields.
+// MarshalJSON flattens undoReport with its nullable reset_command, left_branch, fork_event_id and conversation fields.
 func (result rewindReport) MarshalJSON() ([]byte, error) {
 	type plain undoReport
 	nullable := func(value string) *string {
@@ -46,9 +46,10 @@ func (result rewindReport) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		plain
 		ResetCommand *string                `json:"reset_command"`
+		LeftBranch   *string                `json:"left_branch"`
 		ForkEventID  *string                `json:"fork_event_id"`
 		Conversation *rewindConversationRef `json:"conversation"`
-	}{plain(result.undoReport), nullable(result.ResetCommand), nullable(result.ForkEventID), result.Fork})
+	}{plain(result.undoReport), nullable(result.ResetCommand), nullable(result.LeftBranch), nullable(result.ForkEventID), result.Fork})
 }
 
 // Rewind restores the files of a run (with the same conflict checks as Undo), then forks the conversation at the boundary before that run and attaches the shell to the fork. On conflict or --dry-run, neither files nor conversation change.

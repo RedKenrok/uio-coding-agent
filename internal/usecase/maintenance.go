@@ -72,7 +72,7 @@ func Delete(ctx context.Context, dependencies Dependencies, conversation store.C
 		seenRemaining := map[string]bool{}
 		var remaining []store.Conversation
 		for _, root := range roots {
-			_, state, pruneErr := snapshot.StoreOf(dependencies.DataDirectory, root).PruneProject(ctx, dependencies.Store.FileRunIDs, func(checkCtx context.Context) (bool, error) {
+			_, state, pruneErr := snapshot.StoreOf(ctx, dependencies.DataDirectory, root).PruneProject(ctx, dependencies.Store.FileRunIDs, func(checkCtx context.Context) (bool, error) {
 				return dependencies.Store.ProjectSnapshotIdle(checkCtx, root)
 			}, true)
 			if pruneErr != nil {
@@ -267,16 +267,19 @@ func Cleanup(ctx context.Context, dependencies Dependencies, dryRun bool, olderT
 	if err != nil {
 		return exitcode.With(exitcode.For(ctx, err, core.ExitFailure), err)
 	}
-	snapshotBytes, err := pruneSnapshots(ctx, dependencies, dryRun)
-	if err != nil {
-		return exitcode.With(exitcode.For(ctx, err, core.ExitFailure), err)
-	}
+	snapshotBytes, pruneErr := pruneSnapshots(ctx, dependencies, dryRun)
 	upgradeCopy := conversationStore.ExpireUpgradeCopies(time.Now(), dryRun)
 	prompts := conversationStore.ExpireSavedPrompts(time.Now(), time.Duration(policy.InactiveHours)*time.Hour, dryRun)
-	if err = reportCleanup(dependencies, result, folders, snapshotBytes, upgradeCopy, prompts, dryRun, usage); err == nil && blocked != nil {
+	if err = reportCleanup(dependencies, result, folders, snapshotBytes, upgradeCopy, prompts, dryRun, usage); err != nil {
+		return err
+	}
+	if blocked != nil {
 		return exitcode.With(core.ExitFailure, blocked)
 	}
-	return err
+	if pruneErr != nil {
+		return exitcode.With(exitcode.For(ctx, pruneErr, core.ExitFailure), pruneErr)
+	}
+	return nil
 }
 
 // sandboxLeftovers removes the sandbox folders that nothing uses any more, after the retention pass so the private homes of purged conversations go too, and returns them. A dry run only lists them.
@@ -303,23 +306,30 @@ func sandboxLeftovers(ctx context.Context, dependencies Dependencies, dryRun boo
 	return removed, nil
 }
 
-// pruneSnapshots lets each project's snapshot store drop the snapshots of runs whose conversations are gone, after the retention pass and the removal of unused project folders, and returns the size of the stores that are left. A dry run only measures them.
+// pruneSnapshots lets each project's snapshot store drop the snapshots of runs whose conversations are gone, after the retention pass and the removal of unused project folders, and returns the size of the stores that are left. A store that cannot be pruned does not stop the others, and the error names it. A dry run only measures them.
 func pruneSnapshots(ctx context.Context, dependencies Dependencies, dryRun bool) (int64, error) {
 	if dependencies.DataDirectory == "" {
 		return 0, nil
 	}
 	stores := snapshot.Stores(dependencies.DataDirectory)
+	var failures []error
 	if !dryRun && len(stores) > 0 && snapshot.Available() {
+		roots, err := dependencies.Store.SnapshotRoots(ctx)
+		if err != nil {
+			return 0, err
+		}
+		stores = snapshot.ProjectStores(ctx, dependencies.DataDirectory, roots)
 		for _, snapshots := range stores {
-			// A store that cannot be pruned now is tried again by the next cleanup, so it does not fail this one.
-			_, _ = snapshots.Prune(ctx, dependencies.Store.FileRunIDs, true)
+			if _, err := snapshots.Prune(ctx, dependencies.Store.FileRunIDs, true); err != nil {
+				failures = append(failures, fmt.Errorf("the file snapshots in %s could not be cleaned up: %w", snapshots.Directory(), err))
+			}
 		}
 	}
 	var total int64
 	for _, snapshots := range stores {
 		total += snapshots.Size()
 	}
-	return total, nil
+	return total, errors.Join(failures...)
 }
 
 // keptReasons words each reason a conversation was kept for the text report. The JSON report uses the keys themselves.

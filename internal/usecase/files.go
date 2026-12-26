@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -84,7 +85,11 @@ func (tracker *fileTracker) finish(presentation *output.Presentation) {
 	tracker.warnGitOperations(presentation)
 	err := tracker.err
 	if err == nil {
-		err = completeFiles(context.Background(), tracker.conversationStore, tracker.snapshots, tracker.run.ID, tracker.before.Tree, tracker.before.Uncovered, false)
+		var unavailable []string
+		unavailable, err = completeFiles(context.Background(), tracker.conversationStore, tracker.snapshots, tracker.run.ID, tracker.before.Tree, tracker.before.Uncovered, false)
+		if len(unavailable) > 0 {
+			_ = presentation.Line(output.Warning, "uio: undo cannot restore "+shortList(unavailable)+", because a snapshot of this run left it out")
+		}
 	}
 	if err == nil || errors.Is(err, snapshot.ErrNoGit) {
 		return
@@ -132,18 +137,27 @@ func claimNotice(dataDirectory, root, marker string) bool {
 	return true
 }
 
-// completeFiles takes the second snapshot of a run, keeps both snapshots in the store and records the changed files.
-func completeFiles(ctx context.Context, conversationStore *store.Store, snapshots *snapshot.Store, run, before string, uncovered []string, recovered bool) error {
+// shortList joins names for a message and only counts those after the fifth.
+func shortList(names []string) string {
+	const shown = 5
+	if len(names) <= shown {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:shown], ", "), len(names)-shown)
+}
+
+// completeFiles takes the second snapshot of a run, keeps both snapshots in the store and records the changed files. It returns the changed files that undo cannot restore, because one of the snapshots left them out.
+func completeFiles(ctx context.Context, conversationStore *store.Store, snapshots *snapshot.Store, run, before string, uncovered []string, recovered bool) ([]string, error) {
 	after, err := snapshots.Take(ctx, run, "after")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	changes, _, err := snapshots.PlanChanges(ctx, run, before, after.Tree)
+	changes, unavailable, err := snapshots.PlanChanges(ctx, run, before, after.Tree)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err = snapshots.Keep(ctx, run, before, after.Tree, changes); err != nil {
-		return err
+		return nil, err
 	}
 	recorded := make([]store.FileChange, len(changes))
 	for index, change := range changes {
@@ -171,7 +185,7 @@ func completeFiles(ctx context.Context, conversationStore *store.Store, snapshot
 			uncovered = append(uncovered, path)
 		}
 	}
-	return conversationStore.FinishFiles(ctx, run, time.Now(), after.Tree, after.Head, recorded, uncovered)
+	return unavailable, conversationStore.FinishFiles(ctx, run, time.Now(), after.Tree, after.Head, recorded, uncovered)
 }
 
 // recoverFiles marks late snapshots because they may include work saved after a crash. Matching the late snapshot cannot prove that the run made those changes.
@@ -197,7 +211,7 @@ func recoverFiles(ctx context.Context, conversationStore *store.Store, dataDirec
 		if err != nil {
 			return err
 		}
-		if err = completeFiles(ctx, conversationStore, snapshots, record.RunID, record.BeforeTree, record.Uncovered, true); err != nil {
+		if _, err = completeFiles(ctx, conversationStore, snapshots, record.RunID, record.BeforeTree, record.Uncovered, true); err != nil {
 			return err
 		}
 	}

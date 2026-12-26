@@ -472,7 +472,7 @@ The fields mean the following:
 - `undone` is true only for a fully undone run.
 - Each entry of `files` has a `state` (`applied` or `undone`) and a `status` (`added`, `modified` or `deleted`). A file can also have `"recovered":true` when the final snapshot was taken during recovery.
 - The default lists only applied paths. `--run` includes all original paths and the full patch.
-- `uncovered` lists files over 10 MiB that the snapshots left out. The patch cannot show their changes.
+- `uncovered` lists files over 10 MiB and repositories inside the project that the snapshots left out. The name of a repository ends with `/`. The patch cannot show their changes.
 - An entry of `files` whose permission bits changed has `permissions`: `{"before","after","in_patch"}`, with the bits in octal, such as `"0600"`. A Git patch only records whether a file is executable. So `in_patch` is true only when the patch holds the whole change, as for `0644` to `0755`.
 - `uncertainty` lists why the snapshots may hold work that the run did not do: `overlapping_run` (another conversation ran in the project at the same time), `overlap_expired` (the same, but that conversation's record has been deleted) and `recovered_snapshot` (recovery took the final snapshot). Undo then needs `--run` and `--force`.
 - `patch` is the text that `uio diff` prints. It is `""` when the run changed no files. `--name-only` prints the paths of `files`, one per line.
@@ -489,19 +489,19 @@ The fields mean the following:
 - `runs` lists the selected runs, oldest first, with the `state` of each: `applied`, `partial` or `undone`.
 - `files` lists the net changes with the `status` `added`, `modified` or `deleted`. A change of permission bits counts as a change, and the entry has `permissions` as for a single run.
 - `totals` counts those files and their added and removed lines. Binary files count no lines.
-- `uncovered` lists files over 10 MiB that the snapshots of any selected run left out.
+- `uncovered` lists files over 10 MiB and repositories inside the project that the snapshots of any selected run left out.
 - `omitted` lists `{"path","run_id","reason"}` for selected changes that the patch leaves out. The `reason` is `undone` for an undone path of that run, or `no_net_change` when the runs together left the path as it was.
 - `conflicts` lists `{"path","run_id","previous_run_id"}` for each path that changed between `previous_run_id` and `run_id` outside the runs. With any conflict, `files` is `[]` and `patch` is `""`. The command prints the object and then exits 11.
 - `warnings` holds the notes that text output writes to stderr.
 - `uncertainty` lists `{"run_id","reasons"}` for each selected run whose snapshots may hold other work, with the reasons of a single run.
 - `patch` is `""` when the runs change nothing in total.
 
-For primary agents, restore reports are previews only. `dry_run` is true. The same conflict checks apply. But `overlapping` and `commits` are empty arrays, and `reset_command` and `fork_event_id` are null.
+For primary agents, restore reports are previews only. `dry_run` is true. The same conflict checks apply. But `overlapping` and `commits` are empty arrays, and `reset_command`, `left_branch` and `fork_event_id` are null.
 
 `undo --json` and `redo --json` emit an object like this:
 
 ```json
-{"schema_version":1,"action":"undo","state":"undone","run_id":"...","dry_run":false,"files":[{"path":"a.go","action":"restored"}],"kept_count":0,"path_count":1,"remove_count":0,"uncovered":[],"coverage_exclusions":[],"recovered_final_snapshot":false,"overlapping":[],"uncertainty":[],"can_apply_without_force":true,"commits":[],"reset_command":"git reset --soft abc1234","fork_event_id":"3k7q0d9w2hx5bmr8tq4yc1nzfa"}
+{"schema_version":1,"action":"undo","state":"undone","run_id":"...","dry_run":false,"files":[{"path":"a.go","action":"restored"}],"kept_count":0,"path_count":1,"remove_count":0,"uncovered":[],"coverage_exclusions":[],"recovered_final_snapshot":false,"overlapping":[],"uncertainty":[],"can_apply_without_force":true,"commits":[],"reset_command":"git reset --soft abc1234","left_branch":null,"fork_event_id":"3k7q0d9w2hx5bmr8tq4yc1nzfa"}
 ```
 
 The fields mean the following:
@@ -512,17 +512,18 @@ The fields mean the following:
 - `kept_count` counts the kept files. Above zero, the command prints the object and then exits 11. A preview exits 0.
 - `path_count` is the number of selected paths.
 - `remove_count` is the number of new files that this restore will remove.
-- `uncovered` lists files over 10 MiB that the snapshots left out.
+- `uncovered` lists files over 10 MiB and repositories inside the project that the snapshots left out. The name of a repository ends with `/`.
 - `coverage_exclusions` lists every path or folder excluded from the run's snapshots (ignored files, skipped dependency folders, hidden files, unreadable paths and oversized files).
 - `recovered_final_snapshot` is `true` when crash recovery supplied the run's final snapshot.
 - `overlapping` lists `{"conversation_id","run_id","files"}` for runs of other conversations in the same project whose snapshots overlapped in time. `files` holds the files that both runs changed. A run whose record has been deleted is not listed. `uncertainty` still names it.
 - `uncertainty` holds the reasons of `diff --json`. Agents see it too.
 - `can_apply_without_force` says whether the same command without `--dry-run` would change files without `--force`. It is false when a file changed after the run or `uncertainty` is not empty.
 - `commits` lists the commits the run made as `"abc1234 subject"`, newest first.
-- `reset_command` is the command that moves the branch back. It is `null` when the run did not move `HEAD`.
+- `reset_command` is the command that moves the branch back. It is `null` when the run did not move `HEAD`, when the run switched branches, and when another branch is checked out now.
+- `left_branch` is the branch that the run switched away from, or the commit when no branch was checked out. It is `null` when the run stayed on its branch.
 - `fork_event_id` is `null` for the conversation's first run.
 
-`commits`, `reset_command` and `fork_event_id` are for undo only. For redo, `commits` is `[]` and the other two are `null`.
+`commits`, `reset_command`, `left_branch` and `fork_event_id` are for undo only. For redo, `commits` is `[]` and the other three are `null`.
 
 `compact --json` emits the [prompt object](#prompt) of its run. `response` is empty, `steps` is 0, and `compactions` has one entry whose cause is `manual`.
 

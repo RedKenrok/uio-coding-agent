@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -135,8 +136,55 @@ func (store *Store) objectFiles() (packs, loose int) {
 	return len(packFiles), len(looseFolders)
 }
 
-// repack writes everything the store's references reach into one new pack and removes every other pack and loose object. git gc cannot do this: it walks every file the trees name, and the files read from the project's objects are not in the store, so it would fail on them or copy them all. Leaving those out is safe, because Keep copied every file a run changed.
+// completeMarker is the file that says that the store holds the trees of all its snapshots itself.
+const completeMarker = "uio-trees"
+
+// complete reports whether the store holds the trees of all its snapshots itself.
+func (store *Store) complete() bool {
+	_, err := os.Stat(filepath.Join(store.directory, completeMarker))
+	return err == nil
+}
+
+// markComplete records that the store holds the trees of all its snapshots itself.
+func (store *Store) markComplete() error {
+	return os.WriteFile(filepath.Join(store.directory, completeMarker), nil, 0o600)
+}
+
+// completeTrees copies the trees that older snapshots read from the project into the store, once, without the content of the files. A repack needs every tree, while it can leave out content.
+func (store *Store) completeTrees(ctx context.Context) error {
+	if store.complete() {
+		return nil
+	}
+	output, err := store.run(ctx, nil, "for-each-ref", "--format=%(objecttype) %(objectname)", "refs/uio/")
+	if err != nil {
+		return err
+	}
+	var trees strings.Builder
+	for line := range strings.Lines(output) {
+		if tree, found := strings.CutPrefix(strings.TrimSpace(line), "tree "); found {
+			trees.WriteString(tree + "\n")
+		}
+	}
+	if trees.Len() > 0 {
+		var errorOutput bytes.Buffer
+		pack := store.command(ctx, true, strings.NewReader(trees.String()), "pack-objects", "--revs", "--filter=blob:none", "--missing=allow-any", "--stdout", "-q")
+		pack.Stderr = &errorOutput
+		content, err := pack.Output()
+		if err != nil {
+			return fmt.Errorf("the project no longer holds the folders that older snapshots name: git pack-objects: %w: %s", err, strings.TrimSpace(errorOutput.String()))
+		}
+		if output, err := store.command(ctx, false, bytes.NewReader(content), "index-pack", "--stdin").CombinedOutput(); err != nil {
+			return fmt.Errorf("git index-pack: %w: %s", err, output)
+		}
+	}
+	return store.markComplete()
+}
+
+// repack writes everything the store's references reach into one new pack and removes every other pack and loose object. git gc cannot do this: it walks every file the trees name, and the files read from the project's objects are not in the store, so it would fail on them or copy them all. Leaving those out is safe, because Keep copied every file a run changed. Every tree has to be there, which completeTrees and copyTrees see to.
 func (store *Store) repack(ctx context.Context) error {
+	if err := store.completeTrees(ctx); err != nil {
+		return err
+	}
 	objects := filepath.Join(store.directory, "objects")
 	output, err := store.command(ctx, false, strings.NewReader(""), "pack-objects", "--all", "--revs", "--missing=allow-any", "--delta-base-offset", filepath.Join(objects, "pack", "pack")).Output()
 	if err != nil {
