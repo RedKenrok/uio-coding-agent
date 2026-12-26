@@ -194,13 +194,18 @@ func (provider *Provider) Stream(body io.Reader, delta func(string)) (core.Turn,
 		case "response.incomplete":
 			var details struct {
 				Incomplete struct{ Reason string } `json:"incomplete_details"`
+				Usage      reportedUsage
 			}
 			// Malformed optional details still produce the same output-limit error below.
 			_ = json.Unmarshal(event.Response, &details)
 			if details.Incomplete.Reason != "" && details.Incomplete.Reason != "max_output_tokens" {
 				return errors.New("provider returned an incomplete response")
 			}
-			return transport.OutputLimit()
+			usage, err := details.Usage.counts()
+			if err != nil {
+				usage = core.ReportedUsage(nil, nil)
+			}
+			return transport.OutputLimit(usage)
 		case "response.failed", "error":
 			message, code := failureMessage(event.Message, event.Code, event.Error, event.Response)
 			if code == "memory_pressure" {
@@ -225,23 +230,33 @@ func (provider *Provider) Stream(body io.Reader, delta func(string)) (core.Turn,
 	return turn, nil
 }
 
+// reportedUsage is the usage object of a Responses response.
+type reportedUsage struct {
+	Input   *int64 `json:"input_tokens"`
+	Output  *int64 `json:"output_tokens"`
+	Details struct {
+		Cached  *int64 `json:"cached_tokens"`
+		Written *int64 `json:"cache_write_tokens"`
+	} `json:"input_tokens_details"`
+	OutputDetails struct {
+		Reasoning *int64 `json:"reasoning_tokens"`
+	} `json:"output_tokens_details"`
+}
+
+// counts converts the reported counters, or refuses counters that contradict each other.
+func (reported reportedUsage) counts() (core.Usage, error) {
+	usage, err := transport.Usage(reported.Input, reported.Output, reported.Details.Cached, reported.Details.Written)
+	usage.Reasoning = reported.OutputDetails.Reasoning
+	return usage, err
+}
+
 // completed builds the turn from a completed response. Its output must hold at least one item; when the envelope left it empty, the items the stream finished take its place, in index order.
 func (provider *Provider) completed(response json.RawMessage, finishedItems map[int]json.RawMessage) (core.Turn, error) {
 	var completedResponse struct {
 		ID     string
 		Status string
 		Output json.RawMessage
-		Usage  struct {
-			Input   *int64 `json:"input_tokens"`
-			Output  *int64 `json:"output_tokens"`
-			Details struct {
-				Cached  *int64 `json:"cached_tokens"`
-				Written *int64 `json:"cache_write_tokens"`
-			} `json:"input_tokens_details"`
-			OutputDetails struct {
-				Reasoning *int64 `json:"reasoning_tokens"`
-			} `json:"output_tokens_details"`
-		}
+		Usage  reportedUsage
 	}
 	if err := json.Unmarshal(response, &completedResponse); err != nil {
 		return core.Turn{}, err
@@ -287,11 +302,10 @@ func (provider *Provider) completed(response json.RawMessage, finishedItems map[
 	if err != nil {
 		return core.Turn{}, err
 	}
-	usage, err := transport.Usage(completedResponse.Usage.Input, completedResponse.Usage.Output, completedResponse.Usage.Details.Cached, completedResponse.Usage.Details.Written)
+	usage, err := completedResponse.Usage.counts()
 	if err != nil {
 		return core.Turn{}, err
 	}
-	usage.Reasoning = completedResponse.Usage.OutputDetails.Reasoning
 	return provider.Turn(core.ProtocolResponses, transport.Response{ID: completedResponse.ID, Replay: replay, Raw: raw, Usage: usage}, nil)
 }
 

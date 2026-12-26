@@ -306,7 +306,7 @@ func (stream *chatStream) finishTurn() (core.Turn, error) {
 	}
 	switch stream.finish {
 	case "length":
-		return core.Turn{}, transport.OutputLimit()
+		return core.Turn{}, transport.OutputLimit(stream.usage)
 	case "stop", "tool_calls", "content_filter":
 	default:
 		return core.Turn{}, errors.New("unsupported chat finish reason")
