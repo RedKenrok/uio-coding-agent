@@ -359,13 +359,13 @@ func TestMinifyModeLosslessAndOff(t *testing.T) {
 	pretty := "[\n" + strings.Join(items, ",\n") + "\n]\n"
 
 	// Auto mode applies lossy transforms when over budget.
-	autoOut, autoInfo := MinifyMode("gh api issues", pretty, MinifyAuto, within(500))
+	autoOut, autoInfo, _ := MinifyMode("gh api issues", pretty, MinifyAuto, within(500))
 	if autoInfo == nil || !omittedSize.MatchString(autoOut) || strings.Contains(autoOut, `"html_url"`) {
 		t.Fatalf("expected auto mode to shorten strings and drop url fields: info=%v out=%.300s", autoInfo, autoOut)
 	}
 
 	// Lossless mode compacts JSON whitespace but keeps every string and URL field intact.
-	losslessOut, losslessInfo := MinifyMode("gh api issues", pretty, MinifyLossless, within(500))
+	losslessOut, losslessInfo, _ := MinifyMode("gh api issues", pretty, MinifyLossless, within(500))
 	if losslessInfo == nil || len(losslessInfo.Transforms) != 1 || losslessInfo.Transforms[0].Name != "json" {
 		t.Fatalf("expected only lossless json transform, got %+v", losslessInfo)
 	}
@@ -377,7 +377,7 @@ func TestMinifyModeLosslessAndOff(t *testing.T) {
 	}
 
 	// Off mode returns text unchanged.
-	offOut, offInfo := MinifyMode("gh api issues", pretty, MinifyOff, within(500))
+	offOut, offInfo, _ := MinifyMode("gh api issues", pretty, MinifyOff, within(500))
 	if offOut != pretty || offInfo != nil {
 		t.Fatalf("off mode changed text: info=%v", offInfo)
 	}

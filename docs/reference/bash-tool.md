@@ -187,6 +187,7 @@ A JPEG with an EXIF orientation tag, such as a portrait photo from a phone, is f
 curl -s api/items (exit 0, 0.3s, minified: json, strings, urls; 223 KiB to 53 KiB; verbatim: true for the exact output)
 ```
 
+When a transform that loses information ran, the label names a file with the [whole output](#whole-output) instead of the advice about `verbatim`.
 
 #### Transforms that keep all information
 
@@ -222,6 +223,30 @@ A line that redraws itself with carriage returns keeps only its final frame, as 
 
 Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[SIZE omitted, about T tokens]` sits between the two parts, with a size such as `12 KiB`. The size includes what uio did not store of an output of more than 256 KiB. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
 
+### Whole output
+
+When the model does not see all of a text output, uio keeps the whole output in a file until the run ends. The result names the file once. In a cut excerpt, the marker names it:
+
+```text
+[212 KiB omitted, about 60000 tokens; whole output until this run ends: $UIO_OUTPUT/3.txt]
+```
+
+Otherwise, the label names it, for example when shortened strings made the output fit:
+
+```text
+curl -s api/items (exit 0, 0.3s, minified: json, strings; 223 KiB to 21 KiB; whole output until this run ends: $UIO_OUTPUT/4.txt)
+```
+
+The label also names the file when `tools.output_tokens` is below 256, because the marker then has no room for it.
+
+- **Reading a file.** Every command of the run gets the folder as `UIO_OUTPUT`. The path has no space. The model can use `rg`, `sed -n` or `jq` on a file. Commands in the [sandbox](../permissions.md#shell-sandbox) can read the files but not change them.
+- **Content.** A file holds the bytes as the command printed them, with secrets, escape sequences and redrawn lines. When a command prints a secret from a file, uio removes it from that output as from any other output.
+- **Stopped commands.** The file of a command that uio stopped holds the output until the stop.
+- **Checks and hooks.** The output of a failed check or `after_edit` hook has the same marker. The output of an `after_run` hook gets no file, because no model reads it.
+- **Limits.** One run keeps at most 256 MiB of files. This limit is fixed.
+- **No file.** uio keeps no file for output that the model sees in full, for output that only lossless transforms changed, and for binary output. When uio cannot write a file, or the limit is reached, the result keeps its text without the name of a file.
+- **Lifetime.** uio removes the files at the end of the run. A subagent is a run of its own, with its own folder. `uio cleanup` removes the files of a run that crashed.
+
 #### Token counting
 
 uio counts tokens with the `tokenizer` of the model record:
@@ -247,6 +272,7 @@ The same limit therefore shows an OpenAI model more bytes than a Claude model. O
     - `"signal"` (such as `"SIGKILL"`) when a signal killed the command
     - a `status` of `timed_out` or `output_limit` when uio stopped the command, or `deadline` with an `exit_code` of `null` when the run reached its deadline
     - `"minified":{"transforms":[{"name","version"}],"bytes","minified_bytes"}` when the excerpt of the command was minified
+    - `"saved_output"` (such as `"$UIO_OUTPUT/4.txt"`) when the label names a file with the whole output. A file that the marker names appears only in the text.
   - After the delivered commands, `commands` lists `{"index","label","running":true}` for each command that is still running.
 - `notice` with `reason` `late_results` (no `call_id`) has these fields:
   - `text`: the note that the model read

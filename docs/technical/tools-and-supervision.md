@@ -162,7 +162,7 @@ Actual usage can exceed the estimate, for example after a prompt cache miss. So 
 
 **Size estimates.** A model's capability record supplies its context window, its maximum output and, when available, a better estimator. Without a better estimator, `uio` estimates 1 token per 4 bytes plus a 20% margin. It uses a configured window, or one assumed for the service. So local and OpenRouter models work without extra configuration.
 
-Each command's result records the exit code, the merged output, byte counts, truncation, duration and whether the command was killed. The model sees at most `tools.output_tokens` tokens of each command's output (default 8192). A label line comes first. It holds the command's position, the first line of the command cut to about 60 characters, the exit status and the duration. The labelled excerpts of a delivery are stored as its `model_output`. Longer output keeps a quarter of the token budget from the start and three quarters from the end. The two parts are joined by `[SIZE omitted, about T tokens]`.
+Each command's result records the exit code, the merged output, byte counts, truncation, duration and whether the command was killed. The model sees at most `tools.output_tokens` tokens of each command's output (default 8192). A label line comes first. It holds the command's position, the first line of the command cut to about 60 characters, the exit status and the duration. The labelled excerpts of a delivery are stored as its `model_output`. Longer output keeps a quarter of the token budget from the start and three quarters from the end. The two parts are joined by `[SIZE omitted, about T tokens]`, which also names the file with the [whole output](#whole-output).
 
 Tokens are counted by `internal/tokens` with the family named in the model record's `tokenizer`. There are three families:
 - `o200k` encodes with OpenAI's published `o200k_base` vocabulary, so its count is exact. The vocabulary is built on first use. Output that is no longer in bytes than the limit is never encoded, because every token holds at least one byte.
@@ -218,9 +218,25 @@ The JSON fit steps share `rewriteJSON`. It compacts the laid-out text again, rew
 
 Lossy steps wait for the limit. Under the limit, the model would have to rerun the command with `verbatim` to recover what they removed, and that costs a whole request. Over the limit, the cut drops data anyway.
 
-A transform that changes nothing is not recorded. The applied ones are stored in the command's result as `minified`, with their versions and the sizes before and after. They are copied into the delivery's `commands[]`. The call-level result that the model reads never carries them. `core.Delivery.Event` writes them into the model's label only, as `minified: json, urls; 49.3 KB to 15.9 KB; verbatim: true for the exact output`. So `result.output` keeps the plain label. The minified excerpt is stored like any other. So replay resends it byte for byte, and a changed transform never alters an earlier request.
+A transform that changes nothing is not recorded. The applied ones are stored in the command's result as `minified`, with their versions and the sizes before and after. They are copied into the delivery's `commands[]`. The call-level result that the model reads never carries them. `core.Delivery.Event` writes them into the model's label only, as `minified: json, urls; 49.3 KB to 15.9 KB; verbatim: true for the exact output`. When `Result.SavedOutput` names a file, the label names that file instead of the advice about `verbatim`. So `result.output` keeps the plain label. The minified excerpt is stored like any other. So replay resends it byte for byte, and a changed transform never alters an earlier request.
 
 The declared tool schema is version 3, because of the `verbatim` argument. `prompt.CheckTools` accepts only the current declaration. So a conversation that was frozen with version 2 is refused, with the request to start a new one.
+
+### Whole output
+
+`bash.OutputFiles` (`outputfiles.go`) keeps the whole output of commands whose excerpt leaves something out. The files belong to one run, and its parallel commands share them.
+
+**The folder.** `usecase.outputFiles` makes `<data>/output/<run ID>` with mode 0700 and removes it when the run ends. It is not below `sandbox/<hash>`, because it also works with the sandbox off. Commands get the path as `UIO_OUTPUT`. The default data folder has a space in its path, so the variable then holds a link in `~/Library/Caches/uio/o` (`sandbox.linkWithoutSpace`). Without such a link, the run keeps no files. `sandbox.Leftovers` finds the folders and links that a crashed run left behind.
+
+**Why commands cannot write there.** uio writes the files outside the sandbox. In a folder that commands can change, such as `$TMPDIR`, a command could place a link and make uio write somewhere else. So the folder is only a read root of the sandbox policy. With the sandbox off, `os.Root` and `O_EXCL` still keep uio from following a link. A subagent cannot read the folder of its parent.
+
+**Writing.** `Capture.keepRaw` holds text in memory up to 256 KiB. When more text arrives, it moves the text to a file, and every later byte goes to the file too. So the memory use has the same bound with and without a file. A NUL byte after that point discards the file, because the model then gets a summary of binary output.
+
+**Keeping.** `Tool.finish` keeps the file when the capture dropped bytes, the excerpt does not fit the token limit, or one of the `FitTransforms` ran. For shorter output, `Capture.save` writes the file at that moment. `Launch` discards every other file, also when it returns an error. It first waits until `drain` has ended.
+
+**Naming.** `Truncate` counts the name in the marker, so the excerpt stays within the token limit. Below `markerReferenceTokens` (256), the label names the file instead. The text is stored with the event, so a replay sends the same bytes although the file is gone. That is why the text says how long the file exists.
+
+**Failures.** A file that cannot be written, or that does not fit the limit of the run (`Limits.OutputFiles`, 256 MiB), is removed whole. The result then names no file. A failure never changes the outcome of the command.
 
 ### Command lists
 

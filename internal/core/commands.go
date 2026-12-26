@@ -72,6 +72,8 @@ type CommandStatus struct {
 	DurationMS int64         `json:"duration_ms,omitempty"`
 	Running    bool          `json:"running,omitempty"`
 	Minified   *Minification `json:"minified,omitempty"`
+	// SavedOutput is the file that the label names; see Result.SavedOutput.
+	SavedOutput string `json:"saved_output,omitempty"`
 }
 
 // MarshalJSON writes a null exit code for a command stopped at the run deadline, as Result does.
@@ -119,14 +121,15 @@ func (delivery Delivery) Event(providerID string) ToolResultEvent {
 		result.DurationMS = max(result.DurationMS, commandResult.DurationMS)
 		result.Media = append(result.Media, commandResult.Media...)
 		commands = append(commands, CommandStatus{
-			Index:      finished.Command.Index,
-			Label:      finished.Command.Label(),
-			Status:     commandResult.Status,
-			ExitCode:   commandResult.ExitCode,
-			Signal:     commandResult.Signal,
-			Bytes:      commandResult.Bytes,
-			DurationMS: commandResult.DurationMS,
-			Minified:   commandResult.Minified,
+			Index:       finished.Command.Index,
+			Label:       finished.Command.Label(),
+			Status:      commandResult.Status,
+			ExitCode:    commandResult.ExitCode,
+			Signal:      commandResult.Signal,
+			Bytes:       commandResult.Bytes,
+			DurationMS:  commandResult.DurationMS,
+			Minified:    commandResult.Minified,
+			SavedOutput: commandResult.SavedOutput,
 		})
 	}
 	if notRun {
@@ -167,19 +170,29 @@ func commandOutcome(result Result) string {
 	return fmt.Sprintf("(exit %d, %s)", result.ExitCode, seconds)
 }
 
-// modelCommandOutcome is the outcome the model reads. A minified excerpt names its transforms and sizes, and how to get the exact output, so the model never mistakes the rewritten text for the bytes a later patch or sed must match.
+// modelCommandOutcome is the outcome the model reads. A minified excerpt names its transforms and sizes, and the file with the whole output or else how to get the exact output, so the model never mistakes the rewritten text for the bytes a later patch or sed must match.
 func modelCommandOutcome(result Result) string {
 	outcome := commandOutcome(result)
 	minified := result.Minified
+	saved := ""
+	if result.SavedOutput != "" {
+		saved = "; " + SavedOutputNote + result.SavedOutput
+	}
 	if minified == nil || len(minified.Transforms) == 0 {
-		return outcome
+		return strings.TrimSuffix(outcome, ")") + saved + ")"
+	}
+	if saved == "" {
+		saved = "; verbatim: true for the exact output"
 	}
 	names := make([]string, len(minified.Transforms))
 	for index, transform := range minified.Transforms {
 		names[index] = transform.Name
 	}
-	return fmt.Sprintf("%s, minified: %s; %s to %s; verbatim: true for the exact output)", strings.TrimSuffix(outcome, ")"), strings.Join(names, ", "), textutil.Size(int64(minified.Bytes)), textutil.Size(int64(minified.MinifiedBytes)))
+	return fmt.Sprintf("%s, minified: %s; %s to %s%s)", strings.TrimSuffix(outcome, ")"), strings.Join(names, ", "), textutil.Size(int64(minified.Bytes)), textutil.Size(int64(minified.MinifiedBytes)), saved)
 }
+
+// SavedOutputNote introduces the file with the whole output, in a label or in the marker of a cut excerpt. It says how long the file exists, because the text stays in the conversation after the file is gone.
+const SavedOutputNote = "whole output until this run ends: "
 
 // block ends output with a newline, so the next label starts on its own line.
 func block(text string) string {

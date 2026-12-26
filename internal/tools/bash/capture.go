@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/mediafile"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 	"github.com/RedKenrok/uio-coding-agent/internal/tokens"
@@ -28,9 +29,13 @@ type Capture struct {
 	// tail is a ring buffer of the last bytes; tailStart is the position of its oldest byte once it is full.
 	tail      []byte
 	tailStart int
+	// files takes the whole text once it is too long for raw; nil keeps none.
+	files *OutputFiles
+	// file holds every byte so far, from the moment raw was dropped for text.
+	file *outputFile
 }
 
-// Write keeps the first half of Limit bytes in head and the most recent other half in the tail ring, and counts the rest. It never fails, because it only writes to bounded memory.
+// Write keeps the first half of Limit bytes in head and the most recent other half in the tail ring, and counts the rest. Text past Limit also goes to a file when the capture has files. It never fails, because a file that cannot be written is only left out.
 func (capture *Capture) Write(data []byte) (int, error) {
 	written := len(data)
 	capture.Total += int64(written)
@@ -54,9 +59,14 @@ func (capture *Capture) Write(data []byte) (int, error) {
 	return written, nil
 }
 
-// keepRaw adds data to raw while the output may still hold an image or PDF that has to reach the model whole.
+// keepRaw adds data to raw while the output may still hold an image or PDF that has to reach the model whole. Text that outgrows raw moves to a file, so the model can still read all of it while memory stays bounded.
 func (capture *Capture) keepRaw(data []byte) {
 	if capture.overflow {
+		if capture.late {
+			// The model gets a summary of binary output, which names no file.
+			capture.file.discard()
+		}
+		capture.file.write(data)
 		return
 	}
 	capture.raw = append(capture.raw, data...)
@@ -66,8 +76,24 @@ func (capture *Capture) keepRaw(data []byte) {
 		capture.media = capture.binary || bytes.Contains(window, pdfSignature)
 	}
 	if len(capture.raw) > imageOutputLimit || !capture.media && len(capture.raw) > capture.Limit {
+		if !capture.media {
+			capture.file = capture.files.create()
+			capture.file.write(capture.raw)
+		}
 		capture.overflow, capture.raw = true, nil
 	}
+}
+
+// save keeps the whole output in a file and returns the text that names it for the model, or an empty string when the output is not only text or no file could be made.
+func (capture *Capture) save() string {
+	if capture.binary || len(capture.Found()) > 0 {
+		return ""
+	}
+	if !capture.overflow {
+		capture.file = capture.files.create()
+		capture.file.write(capture.raw)
+	}
+	return capture.file.keep()
 }
 
 // pdfSignature starts every PDF. A PDF written without compressed streams holds no NUL byte, so this is the only sign of it in the output.
@@ -175,16 +201,16 @@ func finalFrames(text string) string {
 	}
 }
 
-// Truncate cuts output for the model to at most limit tokens of the tokenizer family, which is exact for o200k and an estimate for the others. Build and test failures usually report their cause at the end, so a quarter of the budget keeps the start, where the command echo and early errors appear, and the rest keeps the end. The marker states the size and about how many tokens were left out, so the model can tell the excerpt from the whole output and judge whether rerunning a narrower command is worth it. The cut is deterministic, so replaying a stored result always produces the same bytes. dropped is how many bytes the capture already left out of text; the marker counts them too when it replaces the note about them.
-func Truncate(text string, limit int, family tokens.Family, dropped int64) string {
+// Truncate cuts output for the model to at most limit tokens of the tokenizer family, which is exact for o200k and an estimate for the others. Build and test failures usually report their cause at the end, so a quarter of the budget keeps the start, where the command echo and early errors appear, and the rest keeps the end. The marker states the size and about how many tokens were left out, so the model can tell the excerpt from the whole output and judge whether rerunning a narrower command is worth it. The cut is deterministic, so replaying a stored result always produces the same bytes. dropped is how many bytes the capture already left out of text; the marker counts them too when it replaces the note about them. saved names the file with the whole output for the marker, or is empty.
+func Truncate(text string, limit int, family tokens.Family, dropped int64, saved string) string {
 	if tokens.Within(family, text, limit) {
 		return text
 	}
 	profile := tokens.Measure(family, text)
 	// The marker for the whole output costs about as many tokens as the one the cut produces. The loop corrects the few tokens by which a shorter number, such as "10 MiB" for "9.8 MiB", can differ.
-	available := max(limit-tokens.Count(family, omitted(len(text), profile.Total(), dropped)), 0)
+	available := max(limit-tokens.Count(family, omitted(len(text), profile.Total(), dropped, saved)), 0)
 	for {
-		excerpt := cut(text, profile, available, dropped)
+		excerpt := cut(text, profile, available, dropped, saved)
 		// Counting the parts separately can miss a token or two where they join, so the joined excerpt is counted again and cut once more with the excess taken off the budget.
 		over := tokens.Count(family, excerpt) - limit
 		if over <= 0 || available == 0 {
@@ -195,7 +221,7 @@ func Truncate(text string, limit int, family tokens.Family, dropped int64) strin
 }
 
 // cut keeps about a quarter of available tokens from the start of text and the rest from its end, joined by the marker.
-func cut(text string, profile tokens.Profile, available int, dropped int64) string {
+func cut(text string, profile tokens.Profile, available int, dropped int64, saved string) string {
 	head := profile.Prefix(available / 4)
 	tail := max(profile.Suffix(available-available/4), head)
 	// Stored output is valid UTF-8, but an o200k token can end inside a character. Stepping at most one rune keeps both cuts whole without scanning far through bytes that are not.
@@ -215,7 +241,7 @@ func cut(text string, profile tokens.Profile, available int, dropped int64) stri
 	if dropped > 0 && !strings.Contains(text[head:tail], droppedNote(dropped)) {
 		dropped = 0
 	}
-	marker := omitted(tail-head, profile.Between(head, tail), dropped)
+	marker := omitted(tail-head, profile.Between(head, tail), dropped, saved)
 	if head > 0 && text[head-1] == '\n' {
 		// The head already ends its line, so the marker needs no newline of its own.
 		marker = marker[1:]
@@ -223,12 +249,16 @@ func cut(text string, profile tokens.Profile, available int, dropped int64) stri
 	return text[:head] + marker + text[tail:]
 }
 
-// omitted is the marker that replaces the part Truncate leaves out, of the given bytes and tokens. The tokens of bytes that the capture dropped earlier are estimated from the rate of that part.
-func omitted(bytes, count int, dropped int64) string {
+// omitted is the marker that replaces the part Truncate leaves out, of the given bytes and tokens. The tokens of bytes that the capture dropped earlier are estimated from the rate of that part. saved names the file with the whole output, unless it is empty.
+func omitted(bytes, count int, dropped int64, saved string) string {
 	if dropped > 0 && bytes > 0 {
 		count += int(float64(dropped) * float64(count) / float64(bytes))
 	}
-	return fmt.Sprintf("\n[%s omitted, about %d tokens]\n", textutil.Size(int64(bytes)+dropped), count)
+	reference := ""
+	if saved != "" {
+		reference = "; " + core.SavedOutputNote + saved
+	}
+	return fmt.Sprintf("\n[%s omitted, about %d tokens%s]\n", textutil.Size(int64(bytes)+dropped), count, reference)
 }
 
 // bound enforces a byte ceiling on already cleaned text. Sanitizing invalid bytes can expand UTF-8, so the ceiling must be applied again after cleaning.

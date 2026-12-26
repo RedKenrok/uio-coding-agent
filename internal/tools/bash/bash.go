@@ -285,6 +285,20 @@ func (tool Tool) Launch(ctx context.Context, run core.Run, command core.Command,
 		return core.Result{}, err
 	}
 	refusedFrom := tool.Sandbox.refusedPosition()
+	capture := Capture{Limit: tool.StoreBytes, files: tool.Files}
+	if capture.Limit <= 0 {
+		capture.Limit = 262144
+	}
+	var drained <-chan error
+	defer func() {
+		// This runs after the cleanup below has closed the output pipe, so the reader is about to end and close drained. Only then does nothing write to the file any more. A file that the result names is closed already and stays.
+		if drained != nil {
+			for range drained {
+				continue
+			}
+		}
+		capture.file.discard()
+	}()
 	supervisor, delegationPayload, err := tool.supervisor(run, command, executable)
 	if err != nil {
 		return core.Result{}, err
@@ -361,16 +375,12 @@ func (tool Tool) Launch(ctx context.Context, run core.Run, command core.Command,
 	case <-deadline.C:
 		return core.Result{}, errors.New("supervisor did not start Bash before the command timeout")
 	}
-	capture := Capture{Limit: tool.StoreBytes}
-	if capture.Limit <= 0 {
-		capture.Limit = 262144
-	}
 	totalLimit := tool.TotalBytes
 	if totalLimit <= 0 {
 		totalLimit = 16 << 20
 	}
 	flood := make(chan struct{}, 1)
-	drained := drain(outputRead, &capture, totalLimit, flood)
+	drained = drain(outputRead, &capture, totalLimit, flood)
 	if err = pause("mid_tool"); err != nil {
 		return core.Result{}, err
 	}
@@ -488,15 +498,16 @@ func (tool Tool) supervisor(run core.Run, command core.Command, executable strin
 	return supervisor, encoded, nil
 }
 
-// drain reads the command's output into capture until the pipe ends, and sends the read error, or nil at the end of the output, on the returned channel. It signals flood once the output passes totalLimit, so the caller can stop a command that prints without end while the capture itself stays bounded.
+// drain reads the command's output into capture until the pipe ends, and sends the read error, or nil at the end of the output, on the returned channel, which it then closes. It signals flood once the output passes totalLimit, so the caller can stop a command that prints without end while the capture itself stays bounded.
 func drain(output io.Reader, capture *Capture, totalLimit int64, flood chan<- struct{}) <-chan error {
 	drained := make(chan error, 1)
 	go func() {
+		defer close(drained)
 		buffer := make([]byte, 8192)
 		for {
 			count, err := output.Read(buffer)
 			if count > 0 {
-				// Capture writes only to bounded memory and always returns a nil error.
+				// Capture always returns a nil error.
 				_, _ = capture.Write(buffer[:count])
 				if capture.Total > totalLimit {
 					select {
@@ -517,7 +528,7 @@ func drain(output io.Reader, capture *Capture, totalLimit int64, flood chan<- st
 	return drained
 }
 
-// finish fills in the output of a result from the capture: the text, or a summary of binary output, with secrets redacted, the files in it, and the excerpt the model reads, minified and cut to the model's token limit. Notes about sandbox refusals and restored paths follow the excerpt, because the model has to know about them to make sense of the output.
+// finish fills in the output of a result from the capture: the text, or a summary of binary output, with secrets redacted, the files in it, and the excerpt the model reads, minified and cut to the model's token limit. When the excerpt leaves information out, the whole output is kept in a file that the result names once: in the marker where the excerpt is cut, or else in the label. Notes about sandbox refusals and restored paths follow the excerpt, because the model has to know about them to make sense of the output.
 func (tool Tool) finish(result core.Result, command core.Command, parsed arguments, capture *Capture, refusedFrom int) core.Result {
 	text, summary, pictures := tool.binaryOutput(capture)
 	if tool.Secrets != nil {
@@ -534,17 +545,28 @@ func (tool Tool) finish(result core.Result, command core.Command, parsed argumen
 		result.Output, result.ModelOutput = summary, summary
 	} else {
 		result.Media = pictures
-		excerpt := text
+		excerpt, lossy := text, false
 		if tool.Minify != "" && tool.Minify != MinifyOff && (parsed.Verbatim == nil || !*parsed.Verbatim) {
-			excerpt, result.Minified = MinifyMode(command.Text, text, tool.Minify, fits)
+			excerpt, result.Minified, lossy = MinifyMode(command.Text, text, tool.Minify, fits)
 		}
-		result.ModelOutput = Truncate(excerpt, modelTokens, tool.Tokenizer, capture.dropped())
+		cut, inMarker := !fits(excerpt), ""
+		if cut || lossy || capture.dropped() > 0 {
+			if saved := capture.save(); cut && modelTokens >= markerReferenceTokens {
+				inMarker = saved
+			} else {
+				result.SavedOutput = saved
+			}
+		}
+		result.ModelOutput = Truncate(excerpt, modelTokens, tool.Tokenizer, capture.dropped(), inMarker)
 	}
 	if note := tool.Sandbox.denialNote(text, refusedFrom); note != "" {
 		result.ModelOutput += "\n" + note
 	}
 	return result
 }
+
+// markerReferenceTokens is the smallest token limit at which the marker names the file. The name takes about 20 tokens of the excerpt, so below this the label names it instead, which does not count toward the limit.
+const markerReferenceTokens = 256
 
 // delegationRecheck is how often a command that outlived its timeout because of a subagent checks again whether that subagent still works.
 const delegationRecheck = time.Second
