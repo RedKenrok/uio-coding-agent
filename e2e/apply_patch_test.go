@@ -107,7 +107,7 @@ func TestApplyPatchFromBash(t *testing.T) {
 	}
 	output := toolOutput(fixture)
 	for _, name := range []string{"apply_patch", "uio"} {
-		if !regexp.MustCompile(regexp.QuoteMeta(filepath.Join(fixture.dataDirectory, "bin")) + `/[0-9a-f]+/` + name + `\\n`).MatchString(output) {
+		if !regexp.MustCompile(regexp.QuoteMeta(filepath.Join(fixture.dataDirectory, "bin")) + `/[0-9a-f]+-session/` + name + `\\n`).MatchString(output) {
 			t.Fatal(name+" must come from the run's links:", output)
 		}
 	}
@@ -147,7 +147,7 @@ func TestApplyPatchOffByDefault(t *testing.T) {
 		t.Fatal(string(content), err)
 	}
 	output := toolOutput(fixture)
-	if !regexp.MustCompile(regexp.QuoteMeta(filepath.Join(fixture.dataDirectory, "bin")) + `/[0-9a-f]+-uio/uio\\n`).MatchString(output) {
+	if !regexp.MustCompile(regexp.QuoteMeta(filepath.Join(fixture.dataDirectory, "bin")) + `/[0-9a-f]+-uio-session/uio\\n`).MatchString(output) {
 		t.Fatal("uio must come from the run's links:", output)
 	}
 	for _, want := range []string{"parent-without", "child-without"} {

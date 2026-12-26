@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
+	"github.com/RedKenrok/uio-coding-agent/internal/bashsession"
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/models"
@@ -191,6 +193,22 @@ func delegating(conversationStore *store.Store) func(context.Context, string, in
 	}
 }
 
+// withSession gives a tool the folder of the run's bash_session, and returns it with the cleanup for after the last command. Only the commands of the model get one: the state is a script that a sandboxed command can write, and a user's hook would run it outside the sandbox. In the sandbox, the folder lies in the private temporary folder and goes with it.
+func withSession(dependencies Dependencies, catalog models.Catalog, run core.Run, shell *bash.Sandbox, tool core.Tool) (core.Tool, func()) {
+	real, ok := tool.(bash.Tool)
+	if !ok || !catalog.Tools.Enabled || !catalog.Tools.BashSession || dependencies.DataDirectory == "" {
+		return tool, func() {}
+	}
+	if shell != nil {
+		if shell.Problem == "" {
+			real.Session = filepath.Join(shell.Policy.Temporary, bashsession.Name)
+		}
+		return real, func() {}
+	}
+	real.Session = sandbox.SessionFolder(dependencies.DataDirectory, run.ID)
+	return real, func() { _ = sandbox.Remove(real.Session) }
+}
+
 // keyVariables names the variables that hold the keys of every configured provider, not only the run's, because a command could send any of them elsewhere.
 func keyVariables(settings config.Settings) []string {
 	var names []string
@@ -308,14 +326,14 @@ func runEditFormat(settings config.Settings, plan models.RunPlan) string {
 	return editFormat(plan)
 }
 
-// linkApplyPatch makes the uio link, and the apply_patch links unless tools.apply_patch is false, for a run that can use Bash. A failure only costs the short name, since uio apply_patch keeps working, so it is a warning rather than an error.
-func linkApplyPatch(dependencies Dependencies, catalog models.Catalog) string {
+// linkCommands makes the links to this binary for a run that can use Bash: uio, and apply_patch and bash_session unless their settings are false. A failure only costs the short names, so it is a warning rather than an error.
+func linkCommands(dependencies Dependencies, catalog models.Catalog) string {
 	if !catalog.Tools.Enabled || dependencies.DataDirectory == "" {
 		return ""
 	}
-	directory, err := applypatch.Link(dependencies.DataDirectory, catalog.Tools.ApplyPatch)
+	directory, err := makeLinks(dependencies.DataDirectory, catalog.Tools.ApplyPatch, catalog.Tools.BashSession)
 	if err != nil {
-		_ = dependencies.Presentation.Line(output.Warning, "uio: uio and apply_patch could not be linked for this run ("+err.Error()+"); commands find them only where PATH has uio.")
+		_ = dependencies.Presentation.Line(output.Warning, "uio: uio and its commands could not be linked for this run ("+err.Error()+"); commands find uio only where PATH has it, and bash_session not at all.")
 		return ""
 	}
 	return directory

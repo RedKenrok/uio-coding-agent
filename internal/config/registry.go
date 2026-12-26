@@ -350,6 +350,14 @@ var scalars = []Entry{
 		Details: "When false, the prompt explains git apply and sed instead, commands do not find apply_patch on PATH, and a call to a tool with that name is refused. uio apply_patch still works.",
 		value:   func(settings *Settings) any { return settings.Tools.ApplyPatch },
 	},
+	{
+		Key:     "tools.bash_session",
+		Summary: "Gives the model the bash_session command, whose scripts keep their variables, functions and directory until the run ends.",
+		Type:    "boolean",
+		Scope:   "run",
+		Details: "When false, commands do not find bash_session on PATH, and the first message of a new conversation does not name it.",
+		value:   func(settings *Settings) any { return settings.Tools.BashSession },
+	},
 	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --no-tools.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},
 	{
 		Key:         "tools.executable_hints",

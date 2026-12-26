@@ -447,6 +447,7 @@ func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.D
 	base := filepath.Join(dataDirectory, "sandbox")
 	projects, _ := os.ReadDir(base)
 	leftovers := append(unusedLinks(dataDirectory), expiredRuns(outputFolders(dataDirectory), runTimeout, now)...)
+	leftovers = append(leftovers, expiredRuns(filepath.Dir(SessionFolder(dataDirectory, "run")), runTimeout, now)...)
 	for _, project := range projects {
 		folder := filepath.Join(base, project.Name())
 		if !used[folder] {
@@ -492,6 +493,11 @@ func RemoveOutput(folder, path string) error {
 		_ = os.Remove(path)
 	}
 	return Remove(folder)
+}
+
+// SessionFolder is the folder of a run's bash_session when the sandbox is off. In the sandbox, the session is in the private temporary folder instead. The caller removes it with Remove.
+func SessionFolder(dataDirectory, run string) string {
+	return filepath.Join(dataDirectory, "session", run)
 }
 
 // Remove deletes a sandbox folder. Tools sometimes leave read-only folders in a private home, which a plain removal cannot empty, so a failed removal makes every folder writable and tries again.

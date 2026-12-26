@@ -257,6 +257,35 @@ uio counts tokens with the `tokenizer` of the model record:
 
 The same limit therefore shows an OpenAI model more bytes than a Claude model. On build and test logs, 8192 tokens are about 26 to 28 KiB for `o200k` and about 15 to 17 KiB for `claude`.
 
+## bash_session
+
+Every command starts in a fresh shell. `bash_session` runs a Bash script that keeps its variables, functions and working directory for later scripts of the same run. The first message of a conversation explains it to the model. `tools.bash_session = false` turns it off.
+
+```sh
+bash_session <<'EOF'
+files=$(rg -l 'retryPolicy' internal)
+wc -l <<<"$files"
+EOF
+```
+
+| Call | Effect |
+| --- | --- |
+| `bash_session <<'EOF'` | Runs the script from standard input. |
+| `bash_session -c 'SCRIPT'` | Runs a short script, which can read standard input. |
+| `bash_session --list` | Prints the directory, the names and sizes of the variables and the names of the functions, without values. |
+| `bash_session --reset` | Starts again with an empty state. |
+
+The exit code is that of the script. A call that runs no script has exit code 2 and says why.
+
+- **Kept:** variables and arrays with their attributes, functions, and the working directory.
+- **Not kept:** shell options such as `set -e` and `extglob`, traps, aliases, open files and background jobs. A variable of the environment that a script unsets is back in the next script.
+- **One at a time.** A second script that starts while one runs is refused and runs nothing.
+- **Lifetime.** The state goes when the run ends. The first script of a run prints `bash_session: started with an empty state`.
+- **Not saved.** The state stays as it was before the script when a signal or a timeout stops the script, when the script sets its own `EXIT` trap or uses `exec`, and when the state is over 1 MiB. `bash_session` says so, after a timeout at the next call.
+- **Not readable.** When Bash cannot read the saved state to its end, the script does not run and the state stays. `bash_session --reset` starts again.
+- **Errors.** A script that fails or calls `exit` saves its state. Bash reads a script step by step, so a script with a syntax error keeps what ran before that line.
+- **Who has it.** Checks, hooks and subagents cannot use the session of the model. A subagent has one of its own.
+
 ## History events
 
 `uio history --events --json` shows the start of each command and the deliveries.

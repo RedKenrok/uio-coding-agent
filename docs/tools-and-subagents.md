@@ -45,6 +45,14 @@ When the model does not see all of a command's text output, uio keeps the whole 
 [212 KiB omitted, about 60000 tokens; whole output until this run ends: $UIO_OUTPUT/3.txt]
 ```
 
+### Keep state between commands
+
+Every command starts in a fresh shell. With `bash_session`, the model can keep variables, functions and the working directory until the run ends. So it can load data once and look at it in steps ([details](reference/bash-tool.md#bash_session)). It is on by default. To turn it off:
+
+```sh
+uio settings set tools.bash_session false
+```
+
 ### Images
 
 When a command prints whole PNG, JPEG, GIF, WebP or PDF files (for example `cat screenshot.png` or `cat report.pdf`) and the model supports them (`image_input` or `pdf_input` = `"supported"`), uio attaches them to the tool result just like [attached images](input-output.md#images) and [PDFs](input-output.md#pdfs). Large images are shrunk to the model's `image_resize` rule ([details](reference/bash-tool.md#images)).
