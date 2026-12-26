@@ -25,6 +25,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/provider/transport"
 	"github.com/RedKenrok/uio-coding-agent/internal/sandbox"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 	"github.com/RedKenrok/uio-coding-agent/internal/tokens"
 	"github.com/RedKenrok/uio-coding-agent/internal/tools/bash"
 )
@@ -63,6 +64,7 @@ func newProvider(dependencies Dependencies, catalog models.Catalog, run core.Run
 		options.KeyFunc = func(resolveCtx context.Context) (string, error) {
 			once.Do(func() {
 				resolved, resolveErr = config.ResolveAPIKey(resolveCtx, providerName, endpoint)
+				prepared.keys.add(providerName+" API key", resolved)
 			})
 			return resolved, resolveErr
 		}
@@ -112,7 +114,10 @@ func newProvider(dependencies Dependencies, catalog models.Catalog, run core.Run
 	}
 	responses := &openairesponses.Provider{Options: options, Subscription: endpoint.Auth == config.AuthChatGPT, ReasoningSummary: catalog.Output.ReasoningSummary}
 	if responses.Subscription {
-		manager := openaiauth.Manager{Dir: dataDirectory, Store: conversationStore}
+		manager := openaiauth.Manager{Dir: dataDirectory, Store: conversationStore, Obtained: func(access, refresh string) {
+			prepared.keys.add("ChatGPT access token", access)
+			prepared.keys.add("ChatGPT refresh token", refresh)
+		}}
 		responses.Token = manager.Access
 	}
 	return responses
@@ -144,7 +149,7 @@ func newTool(dependencies Dependencies, prepared preparedRun, linkDirectory, wor
 		EditFormat:    runEditFormat(catalog.Settings, prepared.plan),
 		Sandbox:       shell,
 		KeyVariables:  keyVariables(catalog.Settings),
-		Secrets:       secrets,
+		Secrets:       func() []textutil.Secret { return prepared.keys.with(secrets()) },
 	}
 }
 
@@ -198,9 +203,7 @@ func shellSandbox(dependencies Dependencies, catalog models.Catalog, run core.Ru
 			options := settings.Options(run.WorkDir, dependencies.DataDirectory)
 			options.Run, options.Executable, options.LinkDirectory, options.ProxyPort = run.ID, executable, linkDirectory, proxyPort
 			options.ProviderKeyEnvs = keyVariables(catalog.Settings)
-			if origin := catalog.EffectiveOrigin([]string{"sandbox", "pass_env"}).Kind; origin == "user_config" || origin == "flag" {
-				options.UserPassEnvExact = settings.PassEnv
-			}
+			options.UserPassEnvExact = catalog.UserPassEnv()
 			policy, err = sandbox.Build(options)
 		}
 		var refusedRoot *sandbox.RootError

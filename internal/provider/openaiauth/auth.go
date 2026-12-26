@@ -47,8 +47,10 @@ type Profile struct {
 
 // Credentials is the content of the credentials file: every profile and which one is active. Version is the file's format; a file without it was written before formats were numbered and reads as version 1.
 type Credentials struct {
-	Version  int                `json:"version"`
-	Active   string             `json:"active"`
+	Version int    `json:"version"`
+	Active  string `json:"active"`
+	// SavedAt is when this copy was stored, in Unix nanoseconds, so the newer of two copies can be used.
+	SavedAt  int64              `json:"saved_at,omitempty"`
 	Profiles map[string]Profile `json:"profiles"`
 }
 
@@ -67,6 +69,9 @@ var ErrNotSignedIn = errors.New("not signed in")
 // defaultLoginTimeout bounds how long Login waits for the OAuth callback before giving up.
 const defaultLoginTimeout = 10 * time.Minute
 
+// refreshTimeout bounds a token refresh that an interruption can no longer stop.
+const refreshTimeout = 10 * time.Second
+
 // Manager runs the sign-in, token refresh and logout flows. Dir holds the credentials file, Store the shared state, and the remaining fields exist so tests can point it at a fake issuer or control time.
 type Manager struct {
 	Dir          string
@@ -80,7 +85,9 @@ type Manager struct {
 	// Timeout bounds how long Login waits for the callback; zero defaults to 10 minutes.
 	Timeout time.Duration
 	// Paste reads a callback URL pasted by the user (for SSH or --no-browser sign-in) concurrently with the local callback server.
-	Paste    func(context.Context) (string, error)
+	Paste func(context.Context) (string, error)
+	// Obtained receives the tokens of each Access call, so a run can remove them from command output. It may be nil.
+	Obtained func(access, refresh string)
 	keychain keychainBackend
 }
 
@@ -157,21 +164,34 @@ func (manager Manager) get(ctx context.Context, address string) ([]byte, error) 
 	return body, nil
 }
 
-// read loads stored credentials from the OS Keychain when available, falling back to credentials.json. A missing file means nobody is signed in, but a file that other users can access, or that is not a regular file, is refused because it holds secrets.
+// read loads the newest stored credentials from the OS Keychain and credentials.json. The file is normally only used without a Keychain, but a sign-in made while the Keychain was locked leaves a newer file beside an older Keychain item.
 func (manager Manager) read() (Credentials, error) {
 	if manager.Dir != "" {
-		content, err := manager.storeBackend().Read(keychainAccount(manager.Dir))
+		stored, err := manager.readKeychain()
 		if err == nil {
-			var credentials Credentials
-			if json.Unmarshal(content, &credentials) != nil || credentials.Profiles == nil || credentials.Version > credentialsVersion {
-				return Credentials{Profiles: map[string]Profile{}}, errUnreadableCredentials
+			if file, fileErr := manager.readFile(); fileErr == nil && file.SavedAt > stored.SavedAt {
+				return file, nil
 			}
-			return credentials, nil
+			return stored, nil
 		}
 		if !errors.Is(err, errKeychainNotFound) && !errors.Is(err, errKeychainUnavailable) {
-			return Credentials{}, err
+			return stored, err
 		}
 	}
+	return manager.readFile()
+}
+
+// readKeychain loads the credentials that the OS Keychain holds.
+func (manager Manager) readKeychain() (Credentials, error) {
+	content, err := manager.storeBackend().Read(keychainAccount(manager.Dir))
+	if err != nil {
+		return Credentials{}, err
+	}
+	return decodeCredentials(content)
+}
+
+// readFile loads credentials.json. A missing file means nobody is signed in, but a file that other users can access, or that is not a regular file, is refused because it holds secrets.
+func (manager Manager) readFile() (Credentials, error) {
 	path := filepath.Join(manager.Dir, "credentials.json")
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
@@ -187,6 +207,11 @@ func (manager Manager) read() (Credentials, error) {
 	if err != nil {
 		return Credentials{}, err
 	}
+	return decodeCredentials(content)
+}
+
+// decodeCredentials reads the stored form of credentials and refuses one that this uio cannot read.
+func decodeCredentials(content []byte) (Credentials, error) {
 	var credentials Credentials
 	if json.Unmarshal(content, &credentials) != nil || credentials.Profiles == nil || credentials.Version > credentialsVersion {
 		return Credentials{Profiles: map[string]Profile{}}, errUnreadableCredentials
@@ -203,6 +228,7 @@ var errUnreadableCredentials = fmt.Errorf("the stored ChatGPT sign-in has a form
 // save stores credentials in the OS Keychain when available (removing any legacy credentials.json file after migrating), or falls back to replacing credentials.json atomically with mode 0600.
 func (manager Manager) save(credentials Credentials) error {
 	credentials.Version = credentialsVersion
+	credentials.SavedAt = manager.currentTime().UnixNano()
 	encoded, err := textutil.EncodeJSON(credentials)
 	if err != nil {
 		return err
@@ -268,8 +294,8 @@ func hasScope(scopes string) bool {
 	return false
 }
 
-// exchange posts a token request (a code exchange or a refresh) and returns the profile updated with the new tokens. A response that does not grant direct inference is refused, an ID token is validated when present, and the account must not change between sign-ins.
-func (manager Manager) exchange(ctx context.Context, endpoints Discovery, form url.Values, profile Profile, nonce string) (Profile, error) {
+// exchange posts a token request (a code exchange or a refresh) and returns the profile updated with the new tokens. A response that does not grant direct inference is refused, an ID token is validated when present, and the account must not change between sign-ins. received, when set, gets the new refresh token before those checks: the issuer has already replaced the old one, so a check that fails must not lose it.
+func (manager Manager) exchange(ctx context.Context, endpoints Discovery, form url.Values, profile Profile, nonce string, received func(refresh string) error) (Profile, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoints.Token, strings.NewReader(form.Encode()))
 	if err != nil {
 		return profile, err
@@ -294,7 +320,13 @@ func (manager Manager) exchange(ctx context.Context, endpoints Discovery, form u
 		Expires  int64  `json:"expires_in"`
 		Earliest int64  `json:"earliest_refresh_at"`
 	}
-	if json.Unmarshal(body, &token) != nil || token.Access == "" || token.Refresh == "" || !strings.EqualFold(token.Type, "Bearer") || token.Expires <= 0 {
+	decodeErr := json.Unmarshal(body, &token)
+	if decodeErr == nil && token.Refresh != "" && received != nil {
+		if err = received(token.Refresh); err != nil {
+			return profile, err
+		}
+	}
+	if decodeErr != nil || token.Access == "" || token.Refresh == "" || !strings.EqualFold(token.Type, "Bearer") || token.Expires <= 0 {
 		return profile, errors.New("invalid OAuth token response")
 	}
 	if !hasScope(token.Scope) {
@@ -519,7 +551,7 @@ func (manager Manager) Login(ctx context.Context, choose func([]Profile) (string
 		return errors.New("authorization code missing")
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {profile.ClientID}, "code": {query.Get("code")}, "code_verifier": {verifier}, "redirect_uri": {redirect}, "resource": {Resource}}
-	profile, err = manager.exchange(ctx, endpoints, form, profile, nonce)
+	profile, err = manager.exchange(ctx, endpoints, form, profile, nonce, nil)
 	if err != nil {
 		return err
 	}
@@ -583,6 +615,9 @@ func (manager Manager) Access(ctx context.Context) (string, error) {
 			if profile.Earliest > now {
 				if profile.Expiry > now {
 					key = profile.Access
+					if manager.Obtained != nil {
+						manager.Obtained(profile.Access, profile.Refresh)
+					}
 					return nil
 				}
 				return errors.New("access token refresh is not yet allowed")
@@ -591,7 +626,17 @@ func (manager Manager) Access(ctx context.Context) (string, error) {
 			if err != nil {
 				return err
 			}
-			profile, err = manager.exchange(ctx, endpoints, url.Values{"grant_type": {"refresh_token"}, "client_id": {profile.ClientID}, "refresh_token": {profile.Refresh}, "resource": {Resource}}, profile, "")
+			// The old access token and its expiry stay until the new ones are checked, so the next call refreshes again.
+			keepRefresh := func(refresh string) error {
+				kept := profile
+				kept.Refresh = refresh
+				credentials.Profiles[kept.ClientID] = kept
+				return manager.save(credentials)
+			}
+			// An interruption between the exchange and the save would lose the only valid refresh token, so both run to their end within their own limit.
+			exchangeContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshTimeout)
+			defer cancel()
+			profile, err = manager.exchange(exchangeContext, endpoints, url.Values{"grant_type": {"refresh_token"}, "client_id": {profile.ClientID}, "refresh_token": {profile.Refresh}, "resource": {Resource}}, profile, "", keepRefresh)
 			if err != nil {
 				return err
 			}
@@ -601,9 +646,51 @@ func (manager Manager) Access(ctx context.Context) (string, error) {
 			}
 		}
 		key = profile.Access
+		if manager.Obtained != nil {
+			manager.Obtained(profile.Access, profile.Refresh)
+		}
 		return nil
 	})
 	return key, err
+}
+
+// storedProfiles returns every sign-in to revoke: those of credentials, and those of the other stored copy when a sign-in without the Keychain left two.
+func (manager Manager) storedProfiles(credentials Credentials) []Profile {
+	copies := []Credentials{credentials}
+	if manager.Dir != "" {
+		if stored, err := manager.readKeychain(); err == nil {
+			copies = append(copies, stored)
+		}
+		if file, err := manager.readFile(); err == nil {
+			copies = append(copies, file)
+		}
+	}
+	var profiles []Profile
+	seen := map[string]bool{}
+	for _, stored := range copies {
+		for id, profile := range stored.Profiles {
+			if !seen[profile.Refresh] {
+				seen[profile.Refresh] = true
+				if profile.ClientID == "" {
+					profile.ClientID = id
+				}
+				profiles = append(profiles, profile)
+			}
+		}
+	}
+	return profiles
+}
+
+// keychainRemainder reports a sign-in that Logout could not remove, because the Keychain is locked or cannot be used in this session. It would count again once the Keychain is back. When the Keychain cannot even tell whether it holds one, a sign-in found in credentials.json shows that this system keeps its sign-in there.
+func (manager Manager) keychainRemainder(foundInFile bool) error {
+	exists, err := manager.storeBackend().Exists(keychainAccount(manager.Dir))
+	if exists {
+		return errors.New("the login Keychain is locked or unavailable and still holds a ChatGPT sign-in, which was not revoked; unlock it with \"security unlock-keychain\" and run uio logout chatgpt again")
+	}
+	if err != nil && !foundInFile {
+		return errors.New("the login Keychain could not be read, so uio cannot tell whether it holds a ChatGPT sign-in; run uio logout chatgpt again in a session that can use it")
+	}
+	return nil
 }
 
 // Logout revokes every refresh token at the issuer, retrying server errors a few times, and then removes the local credentials whatever the outcome. It reports when revocation could not be confirmed, so the user knows a token may still be valid remotely.
@@ -616,12 +703,13 @@ func (manager Manager) Logout(ctx context.Context) error {
 		} else if err != nil {
 			return err
 		}
-		if len(credentials.Profiles) > 0 {
+		profiles := manager.storedProfiles(credentials)
+		if len(profiles) > 0 {
 			endpoints, err := manager.discovery(ctx)
 			if err != nil {
 				remote = err
 			} else {
-				for _, profile := range credentials.Profiles {
+				for _, profile := range profiles {
 					form := url.Values{"token": {profile.Refresh}, "token_type_hint": {"refresh_token"}, "client_id": {profile.ClientID}}
 					revoked := false
 					for attempt := 0; attempt < 3; attempt++ {
@@ -661,20 +749,26 @@ func (manager Manager) Logout(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		for id, profile := range credentials.Profiles {
-			identity.Registrations[id] = map[string]string{"sub": profile.Subject, "email": profile.Email}
+		for _, profile := range profiles {
+			identity.Registrations[profile.ClientID] = map[string]string{"sub": profile.Subject, "email": profile.Email}
 		}
 		identity.LoggedOutAt = manager.currentTime().UnixNano()
 		if err = manager.saveHost(identity); err != nil {
 			return err
 		}
+		var remaining error
 		if manager.Dir != "" {
 			if delErr := manager.storeBackend().Delete(keychainAccount(manager.Dir)); delErr != nil && !errors.Is(delErr, errKeychainNotFound) && !errors.Is(delErr, errKeychainUnavailable) {
 				return delErr
+			} else if errors.Is(delErr, errKeychainUnavailable) {
+				remaining = manager.keychainRemainder(len(profiles) > 0)
 			}
 		}
 		if err = os.Remove(filepath.Join(manager.Dir, "credentials.json")); err != nil && !os.IsNotExist(err) {
 			return err
+		}
+		if remaining != nil {
+			return remaining
 		}
 		if remote != nil {
 			return fmt.Errorf("local credentials removed; %w", remote)

@@ -450,7 +450,7 @@ Because the regex rules match names, they also cover files that a command create
 - Snapshots use the same function and leave these files out, also from the comparison behind `uio agent diff`. So undo cannot restore a tracked key that a run changed.
 - `delegate.Limits.HiddenFiles` carries the paths, so a delegated `uio --file` is refused. Redaction does not read values from these files.
 
-The redaction in `bash.Tool` is a second layer, with or without the sandbox. `usecase.runSecrets` collects three kinds of values once per run:
+The redaction in `bash.Tool` is a second layer, with or without the sandbox. `usecase.runSecrets` collects three kinds of values once per run, and `resolvedKeys` adds the keys and ChatGPT tokens that the providers of the run resolve:
 - the values of the provider key variables;
 - the values of environment variables whose names `textutil.CredentialName` accepts;
 - the values of the `KEY=value` lines in the hidden files (at most 64 KiB each, read by uio outside the sandbox).

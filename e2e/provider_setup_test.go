@@ -91,6 +91,42 @@ max_output_tokens = 4096
 	}
 }
 
+// TestCommandOutputHidesTheResolvedKey protects a key that uio got from api_key_command: a command that prints its source must not store it or send it to the model, although the key has no known prefix and no variable holds it.
+func TestCommandOutputHidesTheResolvedKey(t *testing.T) {
+	fixture := setup(t)
+	keyFile := filepath.Join(filepath.Dir(fixture.workingDirectory), "key")
+	if err := os.WriteFile(keyFile, []byte("plain-demo-credential\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan string, 8)
+	server := newChatServer(t, func(count int, _, last string) chatReply {
+		if count == 1 {
+			return chatReply{commands: []string{fmt.Sprintf("cat %q", keyFile)}}
+		}
+		results <- last
+		return chatReply{text: "done"}
+	})
+	writeConfig(fixture, fmt.Sprintf(`model = "local/demo-model"
+[providers.local]
+protocol = "openai-chat"
+base_url = %q
+api_key_command = "cat '%s'"
+[models."local/demo-model"]
+context_window = 32768
+max_output_tokens = 4096
+[sandbox]
+enabled = false
+`, server.server.URL, keyFile))
+	fixture.runReal(0, "--trust", "show the file")
+	if result := <-results; strings.Contains(result, "plain-demo-credential") || !strings.Contains(result, "[redacted local API key]") {
+		t.Fatal(result)
+	}
+	var stored int
+	if err := fixture.database().QueryRow(`SELECT count(*) FROM events WHERE payload_json LIKE '%plain-demo-credential%'`).Scan(&stored); err != nil || stored != 0 {
+		t.Fatal("the key was stored:", stored, err)
+	}
+}
+
 // TestOIUDiscoveryEndToEnd verifies automatic oiu discovery end to end: with ~/Library/Application Support/oiu/endpoint.json and no other credentials, uio "hello" reaches the test server on the named socket, uio models lists its models, uio doctor reports the discovery file and endpoint, cloud credentials take precedence, a missing file gives no error, and an unknown version is refused.
 func TestOIUDiscoveryEndToEnd(t *testing.T) {
 	// Keep the socket path short so macOS accepts it within the 103-byte sun_path limit.

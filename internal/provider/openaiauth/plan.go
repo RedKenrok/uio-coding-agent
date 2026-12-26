@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // UsageURL is the ChatGPT settings page where a user sees how much of their plan apps have used and sets each app's limit. OpenAI asks apps to send users there when a plan limit stops a request.
@@ -67,8 +68,8 @@ var errSignInInvalid = fmt.Errorf("ChatGPT sign-in is no longer valid: %w", ErrN
 // requestIDPattern accepts the short request identifiers OpenAI returns. Anything else is left out of messages, because only an identifier is safe to repeat.
 var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
-// PlanFailure maps an error code of ChatGPT plan usage to the error a run stops with, or returns nil for codes that are not plan usage errors or that a later retry can fix, such as a temporarily unavailable plan. OpenAI's errors and recovery guide names the action for each code: a usage limit must pause requests and point to the usage page instead of retrying, and an ineligible account must not be retried or sent through sign-in again. Status is zero for a failure that arrived inside an event stream.
-func PlanFailure(status int, code, requestID, message string) error {
+// PlanFailure maps an error code of ChatGPT plan usage to the error a run stops with, or returns nil for codes that are not plan usage errors or that a later retry can fix, such as a temporarily unavailable plan. OpenAI's errors and recovery guide names the action for each code: a usage limit must pause requests and point to the usage page instead of retrying, and an ineligible account must not be retried or sent through sign-in again. Status is zero for a failure that arrived inside an event stream. The message is redacted, also of the given secrets, because the provider can repeat a credential in it.
+func PlanFailure(status int, code, requestID, message string, secrets ...string) error {
 	planError := &PlanError{Status: status, Code: code}
 	if requestIDPattern.MatchString(requestID) {
 		planError.RequestID = requestID
@@ -83,8 +84,8 @@ func PlanFailure(status int, code, requestID, message string) error {
 		planError.Cause = errSignInInvalid
 	case "subscription_sharing_unsupported_capability":
 		planError.Cause, cause = errUnsupportedRequest, core.CauseProviderRejected
-		// OpenAI's message lists the input kinds plan usage accepts, which is the only way to learn what to remove. It is cut and kept on one line like other provider messages.
-		planError.Detail = strings.Join(strings.Fields(message), " ")
+		// OpenAI's message lists the input kinds plan usage accepts, which is the only way to learn what to remove. It is redacted, cut and kept on one line like other provider messages, in that order, so a cut cannot leave a part of a secret.
+		planError.Detail = strings.Join(strings.Fields(textutil.Redact(message, secrets...)), " ")
 		if len(planError.Detail) > 300 {
 			planError.Detail = strings.ToValidUTF8(planError.Detail[:300], "") + "..."
 		}

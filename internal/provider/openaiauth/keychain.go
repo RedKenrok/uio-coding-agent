@@ -23,7 +23,8 @@ type keychainBackend interface {
 	Read(account string) ([]byte, error)
 	Write(account string, data []byte) error
 	Delete(account string) error
-	Exists(account string) bool
+	// Exists reports whether an item is stored, without reading its secret. An error means that the Keychain could not tell.
+	Exists(account string) (bool, error)
 }
 
 // unavailableKeychain always reports the Keychain as unavailable so callers fall back to credentials.json.
@@ -39,7 +40,7 @@ func (unavailableKeychain) Write(string, []byte) error { return errKeychainUnava
 func (unavailableKeychain) Delete(string) error { return errKeychainUnavailable }
 
 // Exists reports no Keychain entry.
-func (unavailableKeychain) Exists(string) bool { return false }
+func (unavailableKeychain) Exists(string) (bool, error) { return false, nil }
 
 // keychainAccount derives a stable, collision-free Keychain account key from dir so distinct data directories do not overwrite one another.
 func keychainAccount(dir string) string {
@@ -59,5 +60,6 @@ func HasCredentials(dataDirectory string) bool {
 	if info, err := os.Lstat(filepath.Join(dataDirectory, "credentials.json")); err == nil && info.Mode().IsRegular() && info.Mode().Perm() == 0600 {
 		return true
 	}
-	return defaultKeychain().Exists(keychainAccount(dataDirectory))
+	exists, err := defaultKeychain().Exists(keychainAccount(dataDirectory))
+	return err == nil && exists
 }
