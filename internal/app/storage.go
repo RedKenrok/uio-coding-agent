@@ -235,12 +235,16 @@ func invocationConfig(ctx context.Context, options cli.Options, route procinfo.R
 			if err == nil && snapshot.ProjectPath == "" && parent == nil && conversation != nil {
 				err = adoptCommands(&loaded, conversation.WorkDir)
 			}
+			// A follow-up to a subagent runs under the present root run, which can be stricter than the run that started the subagent.
+			if err == nil && parent != nil {
+				err = holdToRootSandbox(ctx, conversationStore, &loaded, *parent)
+			}
 			// Keep the first message's sandbox settings so commands follow the sandbox summary already written into the request bytes.
-			if err == nil && conversation != nil {
+			if err == nil && parent == nil && conversation != nil {
 				if firstSnapshot, firstErr := conversationStore.FirstSettingsSnapshot(ctx, conversation.ID); firstErr != nil {
 					err = firstErr
 				} else if firstSnapshot != nil {
-					loaded.ApplyPinnedSandbox(firstSnapshot.Effective)
+					loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
 				}
 			}
 			catalog, err := withCatalog(loaded, err)
@@ -256,7 +260,11 @@ func invocationConfig(ctx context.Context, options cli.Options, route procinfo.R
 			if root != nil {
 				project = root.ProjectPath
 			}
-			catalog, err := withCatalog(config.LoadDirectoryWithProject(workingDirectory, project))
+			loaded, err := config.LoadDirectoryWithProject(workingDirectory, project)
+			if err == nil {
+				err = holdToRootSandbox(ctx, conversationStore, &loaded, *parent)
+			}
+			catalog, err := withCatalog(loaded, err)
 			return catalog, nil, err
 		}
 		// A fork moved with --here pins the new folder before its first local message, so discover settings from that folder even when invoked via -c from elsewhere.
@@ -267,6 +275,19 @@ func invocationConfig(ctx context.Context, options cli.Options, route procinfo.R
 	}
 	catalog, err := withCatalog(config.LoadDirectory(workingDirectory))
 	return catalog, nil, err
+}
+
+// holdToRootSandbox gives a subagent the sandbox its root run has, including the flags of that run and the values its conversation pinned. A root run without stored settings cannot say what it allows, so its subagents are refused.
+func holdToRootSandbox(ctx context.Context, conversationStore *store.Store, loaded *config.Loaded, parent store.Parent) error {
+	root, err := conversationStore.SettingsSnapshot(ctx, parent.Conversation)
+	if err != nil {
+		return err
+	}
+	if root == nil || root.RunID != parent.Run || len(root.Effective) == 0 {
+		return errors.New("cannot verify the sandbox settings of the root run")
+	}
+	loaded.HoldToRootSandbox(root.Effective, parent.Run)
+	return nil
 }
 
 // settingsWarnings shows each warning about a settings file once per process, because one command can load its settings more than once. runPresented sets the presentation before a command loads settings.
@@ -392,7 +413,7 @@ func openStatus(invocation *invocation) error {
 				if firstSnapshot, firstErr := invocation.store.FirstSettingsSnapshot(invocation.ctx, invocation.parent.Conversation); firstErr != nil {
 					loadErr = firstErr
 				} else if firstSnapshot != nil {
-					loaded.ApplyPinnedSandbox(firstSnapshot.Effective)
+					loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
 				}
 			}
 			invocation.catalog, err = withCatalog(loaded, loadErr)
@@ -436,7 +457,7 @@ func openReports(invocation *invocation) error {
 		if firstSnapshot, firstErr := invocation.store.FirstSettingsSnapshot(invocation.ctx, invocation.parent.Conversation); firstErr != nil {
 			err = firstErr
 		} else if firstSnapshot != nil {
-			loaded.ApplyPinnedSandbox(firstSnapshot.Effective)
+			loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
 		}
 	}
 	invocation.catalog, err = withCatalog(loaded, err)

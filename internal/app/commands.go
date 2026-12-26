@@ -171,7 +171,7 @@ func (invocation *invocation) conversationSandbox(conversation store.Conversatio
 			if loadErr == nil {
 				var diffs []string
 				if firstSnapshot, firstErr := invocation.store.FirstSettingsSnapshot(invocation.ctx, conversation.ID); firstErr == nil && firstSnapshot != nil {
-					diffs = loaded.ApplyPinnedSandbox(firstSnapshot.Effective)
+					diffs = loaded.ApplyPinnedSandbox(firstSnapshot.PinnedSandbox())
 				}
 				return sandbox.Describe(loaded.Sandbox.Enabled && loaded.Tools.Enabled, loaded.Sandbox.Options(conversation.WorkDir, invocation.dataDirectory)), diffs
 			}

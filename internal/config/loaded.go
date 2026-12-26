@@ -30,6 +30,11 @@ type Loaded struct {
 	Warnings []string
 	// files keeps each settings file as decoded, so the model assertions it makes can be read by name instead of parsing every flattened key again.
 	files map[string]map[string]any
+	// sandboxBeforeFlags holds the sandbox.* values that Override found, when a flag may have changed them (see SandboxBeforeFlags).
+	sandboxBeforeFlags map[string]any
+	// rootSandbox and rootRun are the sandbox.* values and the ID of the root run that limits a subagent (see HoldToRootSandbox).
+	rootSandbox map[string]any
+	rootRun     string
 }
 
 // AdoptCommands takes the checks and hooks of current, the project file that the conversation's folder holds now, into settings whose conversation pinned no project file. Only these keys are taken: they are not part of the request bytes, while every other setting of a later file waits for a new conversation. CommandsPath and CommandsHash name the file, so its trust is asked like a pinned file's.
@@ -191,6 +196,31 @@ func (loaded *Loaded) ApplyPinnedSandbox(effective map[string]any) []string {
 	}
 	slices.Sort(differing)
 	return differing
+}
+
+// SandboxValues returns the sandbox.* values as a settings snapshot stores them.
+func (loaded Loaded) SandboxValues() map[string]any {
+	effective, _ := loaded.Effective(loaded.EffectiveOrigin)
+	values := map[string]any{}
+	for key, value := range effective {
+		if strings.HasPrefix(key, "sandbox.") {
+			values[key] = value
+		}
+	}
+	return values
+}
+
+// HoldToRootSandbox gives a subagent the sandbox.* values its root run has, taken from the settings snapshot of that run. Override applies them again after the flags, so a subagent can only choose less network. A root run without the sandbox sets no limit, because its commands already have the user's permissions.
+func (loaded *Loaded) HoldToRootSandbox(effective map[string]any, run string) {
+	loaded.rootSandbox, loaded.rootRun = effective, run
+	loaded.applyRootSandbox()
+}
+
+// applyRootSandbox restores the root run's sandbox.* values that HoldToRootSandbox recorded.
+func (loaded *Loaded) applyRootSandbox() {
+	for _, key := range loaded.ApplyPinnedSandbox(loaded.rootSandbox) {
+		loaded.Mark(key, "root_run", loaded.rootRun)
+	}
 }
 
 // pinnedStringList decodes a string list from a hydrated JSON settings snapshot (either []string or []any of strings).

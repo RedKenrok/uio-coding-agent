@@ -46,6 +46,9 @@ func delegationCheck(request *delegate.Request, limits delegate.Limits) (checkEr
 	if options.Overrides.Network != "" && networkRank(options.Overrides.Network) > networkRank(limits.Network) {
 		return fmt.Errorf("--network=%s is not available from the shell sandbox, because this run's commands only have sandbox.network = %q", options.Overrides.Network, limits.Network)
 	}
+	if err := delegatedSettings(options.Overrides.Set); err != nil {
+		return err
+	}
 	references, err := promptReferences(&options, directory)
 	if err != nil {
 		return exitcode.With(core.ExitUsage, err)
@@ -92,6 +95,24 @@ func delegationCheck(request *delegate.Request, limits delegate.Limits) (checkEr
 			return fmt.Errorf("cannot read schema %s: %w", rawPath, err)
 		}
 		request.BoundSchema = boundSchema
+	}
+	return nil
+}
+
+// delegatedSettingKeys are the settings that a command in the shell sandbox may change with --set for a uio it starts. Every other key is refused, because it can widen the sandbox, run a command outside it, or send the conversation or a key to another server. The list names what is allowed, so a new setting stays closed until it is added here.
+var delegatedSettingKeys = []string{"model", "effort", "limits.max_steps", "limits.timeout_seconds", "limits.max_tokens", "limits.max_output_tokens", "limits.max_context_tokens", "output.reasoning_summary", "output.theme", "output.verbosity", "input.references", "tools.minify_output", "tools.output_tokens"}
+
+// delegatedSettings refuses --set entries of a sandboxed command for keys outside delegatedSettingKeys. An entry without a valid key passes, because loading the settings reports it.
+func delegatedSettings(entries []string) error {
+	for _, entry := range entries {
+		name, _, _ := strings.Cut(entry, "=")
+		parts, err := config.ParseKey(strings.TrimSpace(name))
+		if err != nil {
+			continue
+		}
+		if key := config.Key(parts); !slices.Contains(delegatedSettingKeys, key) {
+			return fmt.Errorf("--set %s is not available from the shell sandbox", key)
+		}
 	}
 	return nil
 }

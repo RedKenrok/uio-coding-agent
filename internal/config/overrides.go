@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	toml "github.com/pelletier/go-toml/v2"
@@ -54,6 +55,10 @@ func (loaded *Loaded) Override(overrides Overrides) error {
 	if loaded.Providers[loaded.DefaultProvider].Protocol == "" {
 		loaded.DefaultProvider = "openai"
 	}
+	loaded.sandboxBeforeFlags = nil
+	if overrides.Network != "" || len(overrides.Set) > 0 {
+		loaded.sandboxBeforeFlags = loaded.SandboxValues()
+	}
 	if err := loaded.applySetOverrides(overrides.Set); err != nil {
 		return err
 	}
@@ -66,6 +71,7 @@ func (loaded *Loaded) Override(overrides Overrides) error {
 	if err := loaded.overrideLimits(overrides); err != nil {
 		return err
 	}
+	loaded.limitToRootSandbox()
 	if overrides.Verbosity != "" {
 		loaded.Output.Verbosity = overrides.Verbosity
 		loaded.Mark("output.verbosity", "flag", "--"+overrides.Verbosity)
@@ -75,6 +81,22 @@ func (loaded *Loaded) Override(overrides Overrides) error {
 	}
 	return loaded.ValidateLimits()
 }
+
+// limitToRootSandbox undoes what the flags of a subagent widened in the sandbox of its root run. Only a stricter network than the root's stays.
+func (loaded *Loaded) limitToRootSandbox() {
+	if enabled, known := loaded.rootSandbox["sandbox.enabled"].(bool); !known || !enabled {
+		return
+	}
+	network, origin := loaded.Sandbox.Network, loaded.Origins["sandbox.network"]
+	loaded.applyRootSandbox()
+	if chosen := slices.Index(NetworkModes, network); chosen >= 0 && chosen < slices.Index(NetworkModes, loaded.Sandbox.Network) {
+		loaded.Sandbox.Network = network
+		loaded.Origins["sandbox.network"] = origin
+	}
+}
+
+// SandboxBeforeFlags returns the sandbox.* values from before the command-line flags when a flag may have changed them, and nil otherwise. A conversation pins these, because a flag counts for one run only.
+func (loaded Loaded) SandboxBeforeFlags() map[string]any { return loaded.sandboxBeforeFlags }
 
 // applySetOverrides parses and applies --set KEY=VALUE overrides for this invocation only. Unknown keys and invalid literals are refused.
 func (loaded *Loaded) applySetOverrides(entries []string) error {

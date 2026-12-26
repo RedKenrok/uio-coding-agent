@@ -90,6 +90,7 @@ func prepareTurn(ctx context.Context, dependencies Dependencies, request PromptR
 		local.Captured = request.Snapshot.Captured
 	}
 	local.Effective, local.Origins = catalog.RuntimeSnapshot(catalog.Model)
+	local.SandboxBeforeFlags = catalog.SandboxBeforeFlags()
 	local.RootRunID = prepared.admission.RootRunID
 	currentTurn := turn{prepared: prepared, catalog: catalog, message: store.Message{LocalSettings: local, Instruction: request.Text, Text: request.Text, Attachments: request.Attachments, Cwd: currentDirectory}}
 	if len(request.Attachments) > 0 {

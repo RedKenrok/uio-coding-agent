@@ -179,6 +179,44 @@ func TestExplicitShellKeyKeepsConversation(t *testing.T) {
 	}
 }
 
+// TestFirstMessageFlagsAreNotPinned protects one-run flags: --network and --set sandbox.* on the first message count for that run only. The next prompt, a retry and uio settings use the values from before the flags, and the model hears that its network changed.
+func TestFirstMessageFlagsAreNotPinned(t *testing.T) {
+	for _, flags := range [][]string{{"--network"}, {"--network=on"}, {"--set", "sandbox.network=proxy"}, {"--set", "sandbox.enabled=false"}} {
+		t.Run(strings.Join(flags, " "), func(t *testing.T) {
+			fixture := setup(t)
+			projectConfig(t, fixture.workingDirectory, "[sandbox]\nenabled = true\n")
+			server := newChatServer(t, func(_ int, _, _ string) chatReply { return chatReply{text: "ok"} })
+			server.configure(fixture, "")
+			fixture.runReal(0, append([]string{"--trust"}, append(flags, "first")...)...)
+			effective := func() (enabled bool, network string) {
+				var settings string
+				if err := fixture.database().QueryRow(`SELECT s.payload_json FROM events e JOIN settings_snapshots s ON s.digest=json_extract(e.payload_json,'$.local_settings.settings_digest') WHERE e.kind='user_message' ORDER BY e.id DESC LIMIT 1`).Scan(&settings); err != nil {
+					t.Fatal(err)
+				}
+				var stored struct {
+					Effective map[string]any `json:"effective"`
+				}
+				if err := json.Unmarshal([]byte(settings), &stored); err != nil {
+					t.Fatal(err)
+				}
+				return stored.Effective["sandbox.enabled"].(bool), stored.Effective["sandbox.network"].(string)
+			}
+			if enabled, network := effective(); enabled && network == "off" {
+				t.Fatal("the flag had no effect on its own run")
+			}
+			for _, arguments := range [][]string{{"second"}, {"retry", "--repeat"}} {
+				fixture.runReal(0, arguments...)
+				if enabled, network := effective(); !enabled || network != "off" {
+					t.Fatalf("%v kept the flag of the first message: enabled %v, network %s", arguments, enabled, network)
+				}
+			}
+			if status, _ := fixture.runReal(0, "status"); strings.Contains(status, "Sandbox pinned") {
+				t.Fatal(status)
+			}
+		})
+	}
+}
+
 // TestPinnedSandboxWritePathsIgnoredAfterFirstMessage verifies that a continued conversation keeps the sandbox.* settings of its first message even when .agents/uio.toml changes later, reports the pinned difference in settings and status, and blocks writes to newly added write_paths.
 func TestPinnedSandboxWritePathsIgnoredAfterFirstMessage(t *testing.T) {
 	fixture := setup(t)

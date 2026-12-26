@@ -86,7 +86,7 @@ The pool counts finished children as follows:
 
 This simple rule has a price. A cap is fixed when the child starts. A child cannot borrow tokens that a running sibling leaves unused. Tokens that a finished child did not bill only reach children that are admitted after it.
 
-Children inherit the root deadline and the tool permission. They take their cap from the pool. They may lower these limits, but never raise them.
+Children inherit the root deadline and the tool permission. They take their cap from the pool. They may lower these limits, but never raise them. A child also takes the `sandbox.*` values from the settings snapshot of the root run (`holdToRootSandbox` in `internal/app/storage.go`). `Loaded.Override` applies them again after the child's flags, so only a stricter `sandbox.network` remains. A follow-up uses the present root run, not the values that the child pinned.
 
 A full pool, or a pool with nothing left, refuses the child immediately with exit 4. This avoids a deadlock in which parent and child wait for each other. The refusal happens at admission, inside the transaction that would record the child. So a refused child leaves no run and no prompt message behind.
 
@@ -474,7 +474,7 @@ When a command's output holds a file refusal and names a hidden path, `denialNot
 2. It refuses arguments that do not parse, with the usage code 2.
 3. The working directory must be inside a writable root.
 4. Every `--file` and `--schema` file must be inside a readable or writable root.
-5. `--network` needs the network.
+5. `--network` needs the network. `--set` accepts only the keys in `delegatedSettingKeys`, because other keys can widen the sandbox, run a command outside it or name another server.
 
 **Delegation run.** The supervisor then starts uio with the arguments in that directory, as its own child and in its own process group. It streams standard output, standard error and the exit status back. The exit frame holds the code, followed by the signal's name. The code is 128 plus the signal number for a uio that a signal killed (`procinfo.ExitStatus`). The caller prints the name as `uio: killed by SIGNAL`.
 
