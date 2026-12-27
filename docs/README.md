@@ -25,5 +25,4 @@ For your first session, read [getting started](getting-started.md), [conversatio
 
 - [Reference contracts](reference/README.md): exact command syntax, settings and JSON.
 - [Technical documentation](technical/README.md): architecture, storage, providers and development.
-- [Implementation plans](plans/README.md): unfinished work and acceptance criteria.
 - [Feature requests](feature_request.md): proposed features and open questions.

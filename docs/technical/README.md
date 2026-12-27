@@ -7,4 +7,4 @@ Start with [architecture](architecture.md) to trace a prompt and interrupted run
 - Execution path: [tools and supervision](tools-and-supervision.md), [permissions](../permissions.md), then [terminal output](terminal-output.md).
 - Contribution path: [development and releases](development.md), [correctness invariants](correctness.md), [PDF parser audit](pdf-parser-audit.md), then [performance evidence and reproduction](performance/README.md).
 
-[Plans](../plans/README.md) track unfinished work separately from available behaviour.
+[Feature requests](../feature_request.md) describe proposed work separately from available behaviour.

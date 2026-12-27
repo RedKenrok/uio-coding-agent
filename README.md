@@ -43,7 +43,7 @@ uio also works with other [compatible servers](docs/custom-endpoints.md), such a
 - [User guides](docs/README.md) cover conversations, attachments, settings, skills and subagents.
 - [Command and JSON reference](docs/reference/README.md) covers scripting and automation.
 - [Technical documentation](docs/technical/README.md) covers architecture, builds and tests, including [building from source](docs/technical/development.md#build-targets).
-- [Plans](docs/plans/README.md) and [feature requests](docs/feature_request.md) describe future work.
+- [Feature requests](docs/feature_request.md) describe possible future work.
 - [Security policy](SECURITY.md) explains how to report a vulnerability privately.
 
 ## Licence

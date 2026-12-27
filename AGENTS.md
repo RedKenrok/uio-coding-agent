@@ -4,9 +4,8 @@ These living documentation indexes describe the application:
 - `docs/README.md`: user guides for available behaviour and workflows.
 - `docs/reference/README.md`: exact commands, settings and JSON contracts.
 - `docs/technical/README.md`: implementation, builds and measurement evidence.
-- `docs/plans/README.md`: unfinished work in recommended implementation order.
 - `docs/feature_request.md`: ideas and open questions that still need a design.
-Update user guides for visible behaviour, reference pages for public contracts, and technical pages for internals. Remove finished parts from a plan. Remove the plan file and its references when all of it is done.
+Update user guides for visible behaviour, reference pages for public contracts, and technical pages for internals.
 
 Rules:
 - Never write raw prompt text, tool output or credentials to logs or error messages outside the local store; always pass diagnostic text through `textutil.Redact` or `textutil.RedactSecrets`.

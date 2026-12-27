@@ -1,6 +1,6 @@
 # Feature requests and open ideas
 
-The requests describe proposed behaviour, not implemented features. The [documentation index](README.md) describes the current app. The [plan index](plans/README.md) lists the recommended implementation order of processed feature requests; individual plans contain implementation steps, open decisions and acceptance criteria.
+The requests describe proposed behaviour, not implemented features. The [documentation index](README.md) describes the current app.
 
 ## Open ideas
 
