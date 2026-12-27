@@ -151,6 +151,32 @@ func TestSessionScriptsRunInOrder(t *testing.T) {
 	}
 }
 
+// TestSessionOptionsThroughTheTool protects a model that sends an option of the command to the tool: the option works with and without the name of the command, and the lines after it still run in the session.
+func TestSessionOptionsThroughTheTool(t *testing.T) {
+	fixture := setup(t)
+	scripts := []string{"first=1", "--list", "--reset", "bash_session --list", "second=2", "bash_session --reset\nthird=3", "--list", "-c 'echo \"third=$third\"'"}
+	var results []string
+	server := newChatServer(t, func(count int, _, last string) chatReply {
+		if count > 1 {
+			results = append(results, last)
+		}
+		if count <= len(scripts) {
+			return chatReply{calls: []chatCall{sessionCall(scripts[count-1])}}
+		}
+		return chatReply{text: "done"}
+	})
+	server.configure(fixture, fmt.Sprintf(localModels, 100000))
+	fixture.runReal(0, "--trust", "start")
+	for index, want := range map[int]string{1: "variable: first (", 2: "bash_session: the state is now empty\n", 3: "The session is empty.\n", 5: "bash_session: the state is now empty\n", 6: "variable: third (", 7: "\nthird=3\n"} {
+		if !strings.Contains(results[index], want) {
+			t.Errorf("%q: want %q in:\n%s", scripts[index], want, results[index])
+		}
+	}
+	if strings.Contains(results[6], "second") {
+		t.Error("the reset kept a variable:", results[6])
+	}
+}
+
 // TestSessionBelongsToTheModel protects the border of the session. Its state is a script that sandboxed commands can write, so a check, a hook of the user, which runs outside the sandbox, and a subagent must not get it. A subagent has one of its own, also when a script of the session starts it.
 func TestSessionBelongsToTheModel(t *testing.T) {
 	fixture := setup(t)

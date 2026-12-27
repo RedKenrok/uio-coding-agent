@@ -225,8 +225,24 @@ func withInput(program, delimiter, text string) string {
 // startsSession matches a script whose first line calls the bash_session command itself, also after another command on that line. Quotes before the name are not followed, because the name can then be part of a text.
 var startsSession = regexp.MustCompile("^\\s*(?:[^\\n'\"]*(?:&&|;)[ \\t]*)?" + SessionTool + "(?:\\s|$)")
 
-// SessionCommand is the Bash command that runs a script of the tool bash_session, given the same way as a patch. A script that already calls the command stays as it is, because a script inside a script would find the session taken.
+// sessionOption matches a script that starts with an option of the bash_session command that runs no script, with or without the name of the command. It ends after the separator, so the rest is a script of its own.
+var sessionOption = regexp.MustCompile("^\\s*(?:" + SessionTool + "[ \\t]+)?(--reset|--list|--help|-h)[ \\t]*(?:&&|;|\\n|$)")
+
+// bareOption matches a script that starts with an option of the bash_session command without its name. No program has such a name, so the script cannot mean anything else.
+var bareOption = regexp.MustCompile(`^\s*(?:--reset|--list|--help|-h|-c)(?:\s|$)`)
+
+// SessionCommand is the Bash command that runs a script of the tool bash_session, given the same way as a patch. A script that already calls the command stays as it is, because a script inside a script would find the session taken. A model can also send an option of the command as the script, such as --reset. What follows the option goes to the session by itself, because its variables would be lost outside it.
 func SessionCommand(script string) string {
+	if match := sessionOption.FindStringSubmatchIndex(script); match != nil {
+		command, rest := SessionTool+" "+script[match[2]:match[3]], script[match[1]:]
+		if strings.TrimSpace(rest) == "" {
+			return command
+		}
+		return command + " && " + SessionCommand(rest)
+	}
+	if bareOption.MatchString(script) {
+		return SessionTool + " " + strings.TrimSpace(script)
+	}
 	if startsSession.MatchString(script) {
 		return script
 	}

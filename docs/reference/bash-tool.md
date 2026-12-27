@@ -276,6 +276,7 @@ The exit code is that of the script. Results, labels and the history show the sc
 
 - **Order.** The scripts of a run run one after another, in the order of the calls. A script also waits for one of an earlier call that still runs, and it runs after one that failed or reached its timeout. Commands of `bash` do not wait.
 - **Other forms.** uio also accepts the script as a JSON string, as the one string field of an object under another name, or as a `commands` list, which becomes one script per entry. `timeout_seconds` and `verbatim` may be missing, or sent as text. An empty script, or one with a NUL character, runs nothing.
+- **Options.** A script can start with an option of [the command](#the-command), with or without the name of the command, such as `--reset` or `bash_session --list`. What follows the option runs in the session as usual.
 - **A changed setting.** The declaration of a conversation stays as it is. When the tool is turned off later, a call gets `bash_session is turned off. Nothing ran.` with status `not_run`. When it is turned on later, start a new conversation with `uio clear`, so the model learns about the tool.
 
 ### The command

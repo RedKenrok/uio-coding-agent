@@ -217,18 +217,31 @@ func TestUnknownToolNamesTheDeclaredOnes(t *testing.T) {
 	}
 }
 
-// TestSessionCommand protects how a script reaches the session: in a heredoc that no line of it can end, unless it calls the command itself, because a script inside a script would find the session taken.
+// TestSessionCommand protects how a script reaches the session: in a heredoc that no line of it can end, unless it calls the command itself, because a script inside a script would find the session taken. An option of the command works without its name, and the script after an option still reaches the session.
 func TestSessionCommand(t *testing.T) {
 	command := func(name, text string) core.Command { return core.Command{Call: core.Call{Name: name}, Text: text} }
 	if got, want := commandText(command("bash_session", "cat <<'SCRIPT'\nx\nSCRIPT")), "bash_session <<'SCRIPT_END'\ncat <<'SCRIPT'\nx\nSCRIPT\nSCRIPT_END"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	for _, own := range []string{"bash_session <<'EOF'\nls\nEOF", " bash_session --list", "cd sub && bash_session -c 'ls'"} {
+	for _, own := range []string{"bash_session <<'EOF'\nls\nEOF", "bash_session --list", "cd sub && bash_session -c 'ls'"} {
 		if got := commandText(command("bash_session", own)); got != own {
 			t.Errorf("%q became %q", own, got)
 		}
 	}
-	for _, mention := range []string{"echo '; bash_session x'", "rg bash_session", "ls\nbash_session_test"} {
+	for script, want := range map[string]string{
+		"--reset":                              "bash_session --reset",
+		" bash_session --list\n":               "bash_session --list",
+		"-c 'ls'":                              "bash_session -c 'ls'",
+		"--list 2>&1":                          "bash_session --list 2>&1",
+		"bash_session --reset\ncount=1":        "bash_session --reset && bash_session <<'SCRIPT'\ncount=1\nSCRIPT",
+		"--reset; count=1":                     "bash_session --reset && bash_session <<'SCRIPT'\n count=1\nSCRIPT",
+		"--reset && bash_session -c 'count=1'": "bash_session --reset &&  bash_session -c 'count=1'",
+	} {
+		if got := commandText(command("bash_session", script)); got != want {
+			t.Errorf("%q became %q, want %q", script, got, want)
+		}
+	}
+	for _, mention := range []string{"echo --reset", "echo '; bash_session x'", "rg bash_session", "ls\nbash_session_test"} {
 		if got := commandText(command("bash_session", mention)); got == mention {
 			t.Errorf("%q does not run in the session", mention)
 		}
