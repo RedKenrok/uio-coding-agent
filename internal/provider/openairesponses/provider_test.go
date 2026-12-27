@@ -308,3 +308,29 @@ func TestStructuredOutputField(t *testing.T) {
 		t.Fatal(string(content), err)
 	}
 }
+
+// TestLoopDetail protects how a full output is told apart: only the known value of oiu next to the finish reason for a full output is a token loop, and both kinds keep the usage. A missing value or one this build does not know, of any type, is a normal output limit.
+func TestLoopDetail(t *testing.T) {
+	for detail, want := range map[string]core.LimitKind{
+		"":                            core.LimitOutput,
+		`,"oiu_stop_detail":"loop"`:   core.LimitLoop,
+		`,"oiu_stop_detail":"later"`:  core.LimitOutput,
+		`,"oiu_stop_detail":null`:     core.LimitOutput,
+		`,"oiu_stop_detail":{"a":[]}`: core.LimitOutput,
+	} {
+		provider := Provider{}
+		stream := "data: {\"type\":\"response.incomplete\",\"response\":{\"incomplete_details\":{\"reason\":\"max_output_tokens\"" + detail + "},\"usage\":{\"input_tokens\":10,\"output_tokens\":50}}}\n\n"
+		_, err := provider.Stream(strings.NewReader(stream), func(string) {})
+		var limit *core.LimitError
+		if !errors.As(err, &limit) || limit.Kind != want || limit.Usage == nil || limit.Usage.Input != 10 || limit.Usage.Output != 50 {
+			t.Errorf("%q: %v", detail, err)
+		}
+	}
+	// Next to another reason, the field says nothing about a full output.
+	provider := Provider{}
+	_, err := provider.Stream(strings.NewReader("data: {\"type\":\"response.incomplete\",\"response\":{\"incomplete_details\":{\"reason\":\"content_filter\",\"oiu_stop_detail\":\"loop\"}}}\n\n"), func(string) {})
+	var limit *core.LimitError
+	if err == nil || errors.As(err, &limit) {
+		t.Error(err)
+	}
+}

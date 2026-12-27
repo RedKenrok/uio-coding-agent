@@ -235,6 +235,8 @@ func (printer *historyPrinter) noticeText(notice core.Notice) string {
 		return ""
 	case core.NoticeSchemaCorrection:
 		return "[schema: the answer did not match; asked again]"
+	case core.NoticeResponseLoop:
+		return "[loop: the response repeated itself and was discarded]"
 	case core.NoticeCheckFailed:
 		if notice.Hook != "" {
 			return fmt.Sprintf("[hook %s: %s %s; the model continued]", notice.Hook, notice.Command, notice.Outcome)

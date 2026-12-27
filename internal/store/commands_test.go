@@ -153,6 +153,59 @@ func TestLateResultsReplayAndFinish(t *testing.T) {
 	}
 }
 
+// TestResponseLoopKeepsEarlierSegments protects the prompt cache around the notice about a repeating response: earlier segments keep their stored bytes, the notice is a tool note after tool results and after a late note, and a rebuilt epoch holds the same segments.
+func TestResponseLoopKeepsEarlierSegments(t *testing.T) {
+	store, _, run := setup(t)
+	ctx := context.Background()
+	commands := listRun(t, store, run)
+	for index, pid := range []int{1000, 1001, 1002} {
+		if err := store.StartTool(ctx, run, commands[index], process(pid)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := core.Finished{Command: commands[0], Result: core.Result{Status: core.ToolCompleted, Output: "a", DurationMS: 10}}
+	if err := store.FinishCommands(ctx, run, []core.Finished{first}, &core.Delivery{Call: commands[0].Call, Finished: []core.Finished{first}, Outstanding: commands[1:]}); err != nil {
+		t.Fatal(err)
+	}
+	loop := func() {
+		t.Helper()
+		before, err := store.Projection(ctx, run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = store.ResponseLoop(ctx, run); err != nil {
+			t.Fatal(err)
+		}
+		after, err := store.Projection(ctx, run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(after) != len(before)+1 || !reflect.DeepEqual(after[:len(before)], before) || after[len(before)].Role != core.SegmentToolNote {
+			t.Fatal("the notice changed earlier segments or its place", after[len(after)-1].Role)
+		}
+	}
+	loop()
+	third := core.Finished{Command: commands[2], Result: core.Result{Status: core.ToolCompleted, DurationMS: 31000}}
+	if err := store.FinishCommands(ctx, run, []core.Finished{third}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.LateResults(ctx, run, []core.Delivery{{Call: commands[0].Call, Finished: []core.Finished{third}}}); err != nil {
+		t.Fatal(err)
+	}
+	loop()
+	original, err := store.Projection(ctx, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reset, err := store.ResetProjection(ctx, run, core.RebuildRejectedReasoning)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rebuilt, err := store.Projection(ctx, reset); err != nil || !reflect.DeepEqual(original, rebuilt) {
+		t.Fatal("the rebuilt epoch differs from the sent requests", err)
+	}
+}
+
 // TestConcurrentCommandCommits checks that the commands of a list can record their starts and results from their own goroutines. The store's single connection serializes those transactions, so none fails as busy and none is lost.
 func TestConcurrentCommandCommits(t *testing.T) {
 	store, _, run := setup(t)

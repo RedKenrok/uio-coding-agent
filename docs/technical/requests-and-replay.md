@@ -16,6 +16,7 @@ The event log is the source of truth for the conversation. A versioned projectio
   - When the note directly follows the turn's tool results, the projection stores it as a `tool_note` segment. At request time, each adapter folds the note text into the last tool result before it (`projection.Renderer.FoldNotes`). That result is the Chat `tool` message, the Responses `function_call_output` or the Anthropic `tool_result`.
   - Many local chat templates treat a user message as the start of a new task. They render the assistant turns since the previous user message differently. So a note sent as a user message would make a server that caches by rendered tokens read the whole current task again.
   - Two kinds of note cannot fold: a note after an assistant answer, whose tool results an earlier request already sent, and a note with files on Chat Completions. `projection.Renderer.Event` renders each of them as an assistant turn with one `bash` call that uio adds, followed by that call's result. The call ID is `uio_late_` and the first 6 bytes of the SHA-256 of the stored notice, in hexadecimal, so a replay renders the same bytes. Command output then never takes the user role. When the conversation declares no tools, a note after an answer stays a user message, because a call to an undeclared tool would be refused.
+  - A `response_loop` notice uses the same `tool_note` segment, for the same reason. A note that follows another `tool_note` folds too, so late results and this notice can end the same tool result. Without tool results before it, a `response_loop` notice stays a normal user message. It never gets an added `bash` call, because it holds no command output.
   - The fold happens in the adapters, not in the stored segments. Segments are immutable, and the request journal, the context estimate and compaction count and cut segments by position.
   - The `tool_note` segment keeps the bytes of the user message. So an adapter that finds no tool result before it, or an older uio, sends it as that message.
   - The live append and a rebuild decide from the role of the segment before the note, so a rebuilt epoch folds the same notes.
@@ -52,6 +53,7 @@ Prefix stability is a contract within an epoch, not across every operation. Adap
 - **Explicit resets.** A switch of provider, model, endpoint or renderer version starts an append-only `projection_reset` event and a new epoch. A reasoning or compaction replay retry does the same. The new epoch drops incompatible reasoning permanently, and later requests in it must not restore rejected blocks. The event records a reason and a cause. `history events` shows both. The cause explains the cache miss of the new epoch's first request.
 - **Interrupted responses.**
   - `Store.Partial` appends the streamed text of an interrupted response to the live epoch as a neutral notice ("Incomplete earlier response (no calls executed)"). It drops the reasoning and the unfinished calls.
+  - A response that repeated itself records no partial either ([repeating responses](#repeating-responses)).
   - A tool interrupted while it runs records no partial. `Finish` gives the call an `unknown` result.
   - On every protocol, the next prompt appends the new user message after the notice, as after any turn (`admissionEpoch` in `internal/store/run.go`). So the request repeats the interrupted one byte for byte. This includes earlier Chat `reasoning_details`, Responses reasoning items and signed Anthropic thinking blocks. No `projection_reset` is recorded.
   - Live runs found this accepted at every interrupt point on Chat Completions through OpenRouter, on Responses with an API key and on the ChatGPT subscription, and on Anthropic Messages ([fact review](provider-fact-review.md#appending-after-an-interrupt)).
@@ -159,6 +161,18 @@ Each turn request stores a hash of the schema it sent in the field as `provider_
 
 A local oMLX server accepts the field on Chat Completions and Responses. It enforces the field by copying the schema into the prompt (a 20 token request grew to 142 tokens). Its Anthropic endpoint ignores `output_config.format`, so prompt mode suits it.
 
+### Repeating responses
+
+An adapter reports a response that the server stopped for repeating itself as a `LimitError` of kind `loop_limit` ([the field of oiu](providers-and-accounting.md#token-loops-reported-by-oiu)). `Loop.responseLooped` handles it in this order:
+
+1. `Store.ResponseLoop` records a `response_loop` notice. The same request at temperature 0 would probably repeat itself again, so the notice changes the request. It is also recorded when the run ends here, so the next prompt continues from a complete history.
+2. Visible text goes to `Observer.Turn` with `final` false. It is not stored, because it would show the model the same pattern again.
+3. The request is sent again, unless the response before it also repeated itself or the run already sent `core.MaxLoopRetries` (3) such retries. Then the run ends with cause `limit.loop` and exit 4. A completed turn resets the first bound but not the second.
+
+The retry does not compact, also when the window had lowered the output ceiling, because the window is not what stopped the response. It is not a completed step, so it does not count toward the step limit. The failed attempt keeps the reported usage, so the token limit counts it.
+
+A summary request that repeats itself is a failed summary ([compaction](compaction.md#summary-request)) and gets no notice.
+
 ### Caching across invocations
 
 Caching options are adapter and model capabilities. uio verifies them against official documentation and captured fixtures when it implements them. Providers may use explicit breakpoints and TTLs (cache lifetimes), automatic caching, or endpoint-specific local caches. Do not infer support from a provider name alone, and do not make correctness depend on a cache hit.
@@ -237,7 +251,7 @@ Each check runs through the run's own `core.Tool`, which is the Bash tool behind
 
 A failure is a `core.CheckFailure`. While `Loop.CheckAttempts` is not used up, `Store.FailedCheck` records it as a `check_failed` notice. Every protocol replays the notice's `text` as a user message, as for a `schema_correction`. The notice also holds the `command` and `outcome` for `uio history`. After the last attempt, the run ends with `core.CheckError`, status `stopped`, cause `check.failed` and exit 7.
 
-`core.Loop.CheckAfterLimit` runs in `Run`'s deferred finish, after late commands are stopped and before `conclude`. It runs when a `LimitError` of kind `step_limit`, `token_limit` or `context_limit` ended the loop, and the run's context is not done. `checkRunner.checkAfterLimit` uses the same `check`, with the same rule for changed files. It returns a `core.CheckReport`, or nil when no command ran or a check could not run. `Outcome.Check` carries the report to `Store.Finish`. `Store.Finish` adds it as `check` to the `run_finished` payload, where `uio history` reads it. The usecase keeps the same report for `limit_check` in the JSON envelope. It writes the held-back progress lines after `Run` returns. A time limit is left out, because the checks would run past the time the user allowed.
+`core.Loop.CheckAfterLimit` runs in `Run`'s deferred finish, after late commands are stopped and before `conclude`. It runs when a `LimitError` of kind `step_limit`, `token_limit`, `context_limit` or `loop_limit` ended the loop, and the run's context is not done. `checkRunner.checkAfterLimit` uses the same `check`, with the same rule for changed files. It returns a `core.CheckReport`, or nil when no command ran or a check could not run. `Outcome.Check` carries the report to `Store.Finish`. `Store.Finish` adds it as `check` to the `run_finished` payload, where `uio history` reads it. The usecase keeps the same report for `limit_check` in the JSON envelope. It writes the held-back progress lines after `Run` returns. A time limit is left out, because the checks would run past the time the user allowed.
 
 The loop tells the observer whether a turn is final only after the checks. So `output.Answer` shows an answer that a failing check sent back as progress, and only the last answer reaches stdout. The runner holds its progress lines back, and `answerObserver.Turn` writes them after the answer they checked. The checks reach the model as `ContextSettings.Checks`. The system prompt of a primary agent names them in its last line. `contextNotice` announces a changed list, including the empty list that `--set checks.commands=` sets for one prompt.
 

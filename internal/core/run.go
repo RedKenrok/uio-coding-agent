@@ -55,7 +55,7 @@ type Loop struct {
 	// CheckResults reads the final per-command counters after any last checks at a limit.
 	CheckResults  func() []CheckResult
 	CheckAttempts int
-	// CheckAfterLimit runs the project checks once when a step, token or context limit stops the run; nil runs none.
+	// CheckAfterLimit runs the project checks once when a step, token or context limit or a repeating response stops the run; nil runs none.
 	CheckAfterLimit LimitChecker
 	// AfterRun runs the after_run hooks once the run's ending is known and before it is finalized, so their results are stored with the run; nil runs none. It is not called for a canceled run or one whose time ran out.
 	AfterRun func(ctx context.Context, run Run, ending Ending)
@@ -242,6 +242,9 @@ type runState struct {
 	// calledTools is set once the run made a tool call, and checkAttempts counts the failed checks sent back to the model.
 	calledTools   bool
 	checkAttempts int
+	// loopRetried is set from the retry of a response that repeated itself until the next turn completes, and loopRetries counts those retries over the whole run.
+	loopRetried bool
+	loopRetries int
 	// density is the active byte-to-token density for this run, updated after completed requests when LearnDensity is enabled.
 	density Density
 	// outputFitted is set while the latest request carries an output ceiling that the window lowered, so an answer that stops there is a full window, not a ceiling the user chose.
@@ -367,7 +370,7 @@ func (loop Loop) conclude(ctx context.Context, run Run, err error, check *CheckR
 	return ending, err
 }
 
-// request sends one model request and records its turn. retry reports that the provider rejected replayed reasoning or the window overflowed and the projection was replaced, so the same step runs again.
+// request sends one model request and records its turn. retry reports that the same step runs again: the provider rejected replayed reasoning or the window overflowed and the projection was replaced, or the response repeated itself and was discarded.
 func (loop Loop) request(ctx context.Context, state *runState) (turn Turn, retry bool, err error) {
 	segments, size, estimate, err := loop.projection(ctx, state)
 	if err != nil {
@@ -416,6 +419,7 @@ func (loop Loop) request(ctx context.Context, state *runState) (turn Turn, retry
 	}
 	state.previousBytes = size
 	state.compactedSinceStep = false
+	state.loopRetried = false
 	if !turn.Usage.InputUnknown {
 		state.base = ContextBase{Input: turn.Usage.Input, Segments: len(segments)}
 		if loop.LearnDensity && size > 0 {
@@ -446,13 +450,13 @@ func (loop Loop) request(ctx context.Context, state *runState) (turn Turn, retry
 	return turn, false, nil
 }
 
-// checkAfterLimit runs the project checks once after a step, token or context limit stopped the run, so the user learns whether the unfinished work still passes. The model gets no attempt to fix a failure, because the limit has ended the run. A time limit or an interruption runs no checks: the user wanted the run to stop now, and a check can take minutes. The step limit ends the loop without an error, so it is recognized by its status.
+// checkAfterLimit runs the project checks once after a step, token or context limit or a repeating response stopped the run, so the user learns whether the unfinished work still passes. The model gets no attempt to fix a failure, because the limit has ended the run. A time limit or an interruption runs no checks: the user wanted the run to stop now, and a check can take minutes. The step limit ends the loop without an error, so it is recognized by its status.
 func (loop Loop) checkAfterLimit(ctx context.Context, state *runState, err error) *CheckReport {
 	if loop.CheckAfterLimit == nil || ctx.Err() != nil {
 		return nil
 	}
 	var limit *LimitError
-	if !errors.As(err, &limit) || limit.Kind != LimitSteps && limit.Kind != LimitTokens && limit.Kind != LimitContext {
+	if !errors.As(err, &limit) || limit.Kind != LimitSteps && limit.Kind != LimitTokens && limit.Kind != LimitContext && limit.Kind != LimitLoop {
 		return nil
 	}
 	return loop.CheckAfterLimit(ctx, state.run, state.calledTools)
@@ -466,7 +470,7 @@ func (loop Loop) check(ctx context.Context, state *runState) (*CheckFailure, err
 	return loop.Check(ctx, state.run, state.calledTools)
 }
 
-// failed handles a request that produced no turn, after send recorded it as failed. A reasoning rejection before any visible text is retried once on a fresh projection epoch, and a request the window could not hold is retried once on a compacted one, as is a response that stopped at a ceiling the window had lowered; visible text is kept as a partial response so the next request knows what the user already saw.
+// failed handles a request that produced no turn, after send recorded it as failed. A reasoning rejection before any visible text is retried once on a fresh projection epoch, and a request the window could not hold is retried once on a compacted one, as is a response that stopped at a ceiling the window had lowered; visible text is kept as a partial response so the next request knows what the user already saw. A response that repeated itself has its own rule (see responseLooped).
 func (loop Loop) failed(ctx context.Context, state *runState, segments []Segment, estimate int64, visible string, cause error) (retry bool, err error) {
 	var rejected *ReasoningError
 	if visible == "" && errors.As(cause, &rejected) && !state.checkpointDropped {
@@ -475,7 +479,10 @@ func (loop Loop) failed(ctx context.Context, state *runState, segments []Segment
 		}
 	}
 	var limit *LimitError
-	if visible == "" && loop.Compactor != nil && loop.Window > 0 && !state.compactedSinceStep && errors.As(cause, &limit) && (limit.Kind == LimitContext || limit.Kind == LimitOutput && state.outputFitted) {
+	if errors.As(cause, &limit) && limit.Kind == LimitLoop {
+		return loop.responseLooped(ctx, state, visible, cause)
+	}
+	if visible == "" && loop.Compactor != nil && loop.Window > 0 && !state.compactedSinceStep && limit != nil && (limit.Kind == LimitContext || limit.Kind == LimitOutput && state.outputFitted) {
 		if err = loop.compact(ctx, state, segments, estimate, CompactOverflowCause); err != nil {
 			return false, err
 		}
@@ -487,6 +494,27 @@ func (loop Loop) failed(ctx context.Context, state *runState, segments []Segment
 		}
 	}
 	return false, cause
+}
+
+// MaxLoopRetries is how often one run sends a request again because the response repeated itself. A second such response in a row ends the run earlier.
+const MaxLoopRetries = 3
+
+// responseLooped handles a response that the server stopped because it repeated itself. The notice goes into the history first, because the same request at temperature 0 would probably repeat itself again, and it is stored when the run ends here too, so the next prompt does not find an unexplained gap. The repeated text is not stored, because it would show the model the same pattern again. The user may have seen that text, so it is reported as progress and never as the final answer.
+func (loop Loop) responseLooped(ctx context.Context, state *runState, visible string, cause error) (retry bool, err error) {
+	if err = loop.Store.ResponseLoop(context.WithoutCancel(ctx), state.run); err != nil {
+		return false, err
+	}
+	if visible != "" {
+		if err = loop.observer().Turn(visible, false); err != nil {
+			return false, err
+		}
+	}
+	if state.loopRetried || state.loopRetries >= MaxLoopRetries {
+		return false, cause
+	}
+	state.loopRetried = true
+	state.loopRetries++
+	return true, nil
 }
 
 // dropRejectedReplay moves the run to a new epoch without the replay the provider rejected, and reports whether it did, so the request can be sent again. The first rejection drops reasoning, or the compaction checkpoint when the provider named it. OpenAI reports a rejected encrypted compaction with the same error as rejected reasoning, so a rejection after reasoning was dropped drops the checkpoint too. The provider refused a compaction it wrote, so the rest of the run compacts with uio's summary instead of asking for another. When the history replays no checkpoint, a rejection after reasoning was dropped has nothing left to drop, and the run does not send the same request again. Callers stop retrying once checkpointDropped is set.

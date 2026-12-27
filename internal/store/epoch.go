@@ -106,7 +106,7 @@ func rebuildFromHistory(ctx context.Context, connection *sql.Conn, epoch int64, 
 		return 0, err
 	}
 	renderer := projection.For(contract.protocol).WithoutMedia(omitImages, omitDocuments)
-	// The role of the segment rendered last, which decides whether a late note folds into the tool results before it, exactly as it did when the note was appended live.
+	// The role of the segment rendered last, which decides whether a note folds into the tool results before it, exactly as it did when the note was appended live.
 	var previous core.SegmentRole
 	omittedTotal := 0
 	for _, stored := range items {
@@ -163,7 +163,7 @@ func appendEvent(ctx context.Context, connection *sql.Conn, run core.Run, id int
 	}
 	renderer := projection.For(run.Protocol)
 	if kind == core.EventNotice {
-		// Only a notice depends on what it follows: a late note right after tool results becomes a tool note.
+		// Only a notice depends on what it follows: a late_results or response_loop notice right after tool results becomes a tool note.
 		var previous core.SegmentRole
 		err = connection.QueryRowContext(ctx, `SELECT role FROM request_segments WHERE epoch_id=? ORDER BY ordinal DESC LIMIT 1`, run.Epoch).Scan(&previous)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {

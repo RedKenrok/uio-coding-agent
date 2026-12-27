@@ -16,6 +16,23 @@ func OutputLimit(usage core.Usage) error {
 	return limit
 }
 
+// LoopLimit is the error of a response that the server stopped because it repeated itself. It carries the usage like OutputLimit, because the repeated tokens were spent.
+func LoopLimit(usage core.Usage) error {
+	limit := &core.LimitError{Kind: core.LimitLoop, Message: "the model repeated itself and was stopped"}
+	if usage.Known() {
+		limit.Usage = &usage
+	}
+	return limit
+}
+
+// FullOutput is the error of a response whose finish reason says that its output is full. detail is the oiu_stop_detail field that oiu adds next to that reason when its loop detector stopped the response. It stays raw, so a missing value or one this build does not know, of any type, counts as the output ceiling.
+func FullOutput(detail json.RawMessage, usage core.Usage) error {
+	if string(detail) == `"loop"` {
+		return LoopLimit(usage)
+	}
+	return OutputLimit(usage)
+}
+
 // Response is what an adapter assembled from a finished stream, before it becomes a turn.
 type Response struct {
 	ID string

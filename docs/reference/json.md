@@ -65,7 +65,7 @@ The fields mean the following:
 - `effort` is `null` when no explicit level is set.
 - `status` is one of four values. The list never gains more. The values are `completed`, `stopped`, `failed` and `cancelled`. A run is `stopped` when a limit, a failed [project check](../tools-and-subagents.md#check-commands-after-the-model-finishes) or a failed `after_edit` [hook](../tools-and-subagents.md#hooks) ended it.
 - `cause` says why the run ended. It is a dotted code that can gain values, so a script must accept codes it does not know. The codes are:
-  - `limit.steps`, `limit.tokens`, `limit.time`, `limit.context`, `limit.output` and `limit.parent`
+  - `limit.steps`, `limit.tokens`, `limit.time`, `limit.context`, `limit.output`, `limit.loop` and `limit.parent`. `limit.loop` means that the server stopped the model because it [repeated itself](../tools-and-subagents.md#when-the-model-repeats-itself). A higher output limit does not help then.
   - `check.failed`
   - `hook.failed`
   - `schema.mismatch`
@@ -74,7 +74,7 @@ The fields mean the following:
   - `interrupted`
 - `message` is the error text for people. `cause` and `message` are both `null` when the run completed.
 - The [exit code](commands.md#exit-codes) follows from the status and cause.
-- `limit_check` is the result of the [project checks](../tools-and-subagents.md#check-commands-after-the-model-finishes) that ran once after a step, token or context limit stopped a run that changed files. It is `{"passed":true}`, or `passed` is false with the `command` that failed and its `outcome`, such as `failed with exit 1`. It is `null` when no check ran after a limit. This includes every run that did not stop at one of these limits.
+- `limit_check` is the result of the [project checks](../tools-and-subagents.md#check-commands-after-the-model-finishes) that ran once after a step, token or context limit or a repeating response stopped a run that changed files. It is `{"passed":true}`, or `passed` is false with the `command` that failed and its `outcome`, such as `failed with exit 1`. It is `null` when no check ran after a limit. This includes every run that did not stop for one of these reasons.
 - `hooks` lists each [hook](../tools-and-subagents.md#hooks) that ran, in the order it first ran. It is `[]` when no hook ran. Each entry has:
   - `hook`: `after_edit` or `after_run`.
   - `command`, `status` (`passed`, `failed` or `unavailable`) and `attempts`.
@@ -108,7 +108,7 @@ A consumer must accept fields and event types it does not know. A change that br
 | `run.started` | `conversation_id`, `model`, optional `retry_of` | Once, after admission. |
 | `request.started` | `request` (1, 2, 3 and so on) | Before each model request. |
 | `text.delta` | `request`, `text`, `provisional` (always true) | Answer text as it arrives. Never with `--schema`. |
-| `turn.finished` | `request`, `final`, `text` | Each stored model turn. `final` marks the turn that ends the run. With `--schema`, a final turn has no `text`. |
+| `turn.finished` | `request`, `final`, `text` | Each stored model turn, and the visible text of a response that was discarded because it repeated itself. `final` marks the turn that ends the run, so it is false for a discarded response. With `--schema`, a final turn has no `text`. |
 | `usage` | `request`, `usage` (the usage object of [usage](#usage-object)) | After each stored model turn. |
 | `command.started` | `command_id`, `call_id`, `index`, `count`, `label` | Each command of a Bash call as it starts. `label` is the redacted command name (or `apply_patch` or `uio`), without arguments or full command text. |
 | `command.finished` | `command_id`, `call_id`, `index`, `count`, `status`, `exit_code`, `duration_ms`, `bytes`, optional `signal` | Each command as it ends. `status` is `not_run` for a command that could not run, without the other outcome fields. |
@@ -121,7 +121,7 @@ A consumer must accept fields and event types it does not know. A change that br
 | `run.finished` | `exit_code`, `result`, optional `dropped_events` | Last line of an admitted run. `result` is the object `--json` prints. |
 | `error` | `run_started`, `exit_code`, `cause`, `message`, optional `conversation_id`, optional `run_id` | Last line when the command fails before its run finishes, such as a refusal before admission or a misuse of the flags. `run_started` is `false` before admission; `conversation_id` and `run_id` name the active run on `conversation.busy`. `cause` uses the same stable codes as `--json` pre-run errors. |
 
-`request.started`, `text.delta`, `usage`, `compaction.*`, `check.finished`, `hook.finished` and `subagent.*` are optional. A run that has nothing to report for them prints none. `text.delta` is provisional. Sometimes a `request.started` line comes before the `turn.finished` of the earlier request. Then the run sent that request again, and its earlier deltas are void. `turn.finished` holds the stored text. Commands are named by ID and outcome only, never by their text or output. A subagent's own output never enters the stream.
+`request.started`, `text.delta`, `usage`, `compaction.*`, `check.finished`, `hook.finished` and `subagent.*` are optional. A run that has nothing to report for them prints none. `text.delta` is provisional. Sometimes a `request.started` line comes before the `turn.finished` of the earlier request. Then the run sent that request again, and its earlier deltas are void. `turn.finished` holds the stored text. For a response that was [discarded because it repeated itself](../tools-and-subagents.md#when-the-model-repeats-itself), it holds the text that was shown. Commands are named by ID and outcome only, never by their text or output. A subagent's own output never enters the stream.
 
 A stream ends with exactly one `run.finished` or `error` line, as long as stdout can be written. Its `exit_code` is the process exit code. A stream without one is incomplete, for example after a second Ctrl+C or a crash. When the reader closes stdout, uio cancels the run, finalises it and exits 130 with a note on stderr. A slow reader makes the run wait. Once the run is cancelled, it no longer waits, and `dropped_events` counts the lines it left out.
 

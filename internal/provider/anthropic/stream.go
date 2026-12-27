@@ -59,8 +59,10 @@ type messageStream struct {
 	ignoredDeltas []string
 	usage         core.Usage
 	id, stop      string
-	started       bool
-	done          bool
+	// stopDetail is sent by oiu next to the stop reason (see transport.FullOutput).
+	stopDetail json.RawMessage
+	started    bool
+	done       bool
 }
 
 // Stream reads a Messages event stream into a turn. Content blocks are reassembled from their deltas and kept in order with their signatures, because the replay must match what the provider signed. Usage is summed from the start and delta events, and an inconsistent cache breakdown fails the turn.
@@ -240,6 +242,7 @@ func (stream *messageStream) messageDelta(event messageEvent) error {
 		if err := json.Unmarshal(reason, &stream.stop); err != nil {
 			return err
 		}
+		stream.stopDetail = event.Delta["oiu_stop_detail"]
 	}
 	return stream.setUsage(event.Usage)
 }
@@ -292,7 +295,7 @@ func (stream *messageStream) finish() (core.Turn, error) {
 	case "max_tokens":
 		usage := stream.usage
 		totalInput(&usage)
-		return core.Turn{}, transport.OutputLimit(usage)
+		return core.Turn{}, transport.FullOutput(stream.stopDetail, usage)
 	case "model_context_window_exceeded":
 		// The request fit when it was sent, but input and output together reached the window. The run compacts and repeats the step, as after a context rejection.
 		return core.Turn{}, &core.LimitError{Kind: core.LimitContext, Message: "provider context limit reached"}

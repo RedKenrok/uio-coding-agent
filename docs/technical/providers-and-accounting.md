@@ -26,7 +26,7 @@ Streamed text, thinking, signatures, string replay fields and merged OpenRouter 
 The rest is shared through `internal/provider/transport`:
 
 - `Options.Run` is the request skeleton. It checks the credential, renders the request (measured as `request_rendering`), sends it, closes the body and parses the stream.
-- `Options.Turn` ends every stream the same way. It decodes the replay with the projection of the protocol, records the response and builds the `core.Turn`. Before this, it can check the decoded text and calls against the finish reason. `transport.OutputLimit` is the one error for a response that stopped at its output ceiling.
+- `Options.Turn` ends every stream the same way. It decodes the replay with the projection of the protocol, records the response and builds the `core.Turn`. Before this, it can check the decoded text and calls against the finish reason. `transport.FullOutput` chooses the error for a response whose finish reason says that its output is full: `transport.OutputLimit` for the output ceiling, or `transport.LoopLimit` for [a token loop](#token-loops-reported-by-oiu). Both carry the reported usage.
 - `baseurl.Parse` (`internal/baseurl`) reads every `base_url` before a request or a model listing is sent. [Base URLs](#base-urls) below describes the accepted forms.
 - A `Dialect` carries what differs at the HTTP level:
   - the path
@@ -58,6 +58,18 @@ For a `unix` URL, `Address.Client` gives the client an `http.Transport`. Its `Di
 The endpoint is part of the replay contract as its `base_url` text. So moving a provider between a port and a socket starts a new projection epoch.
 
 `config` refuses every `providers.*` key in a project file (`projectRestrictions`). A repository must not choose where conversation content goes. It must also not choose which environment variable is sent as the API key.
+
+#### Token loops reported by `oiu`
+
+oiu stops a response that repeats itself. It reports the finish reason of a full output, because the protocols have no reason for this, and adds the field `oiu_stop_detail` with the value `"loop"`:
+
+| Protocol | Field | Finish reason next to it |
+| --- | --- | --- |
+| Chat Completions | `choices[0].oiu_stop_detail` | `finish_reason` `length` |
+| Responses | `response.incomplete_details.oiu_stop_detail` | `reason` `max_output_tokens` |
+| Anthropic Messages | `delta.oiu_stop_detail` in `message_delta` | `stop_reason` `max_tokens` |
+
+The adapters read the field only next to that finish reason. A missing value, or one this build does not know, counts as a normal output limit. So every combination of older and newer versions of uio and oiu works. The adapters do not check which server sent the field. The run then [asks again](requests-and-replay.md#repeating-responses).
 
 #### Automatic `oiu` discovery
 

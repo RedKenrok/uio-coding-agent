@@ -287,7 +287,8 @@ var promptResult = jsonResult{Shape: "object: conversation_id, run_id, status, r
                       checkpoint_bytes and checkpoint_reason of each
                       compaction of the run, or []
   limit_check         passed, and command and outcome of a failed check, for
-                      the checks after a step, token or context limit, or null
+                      the checks after a step, token or context limit or a
+                      repeating response, or null
   retry_of            the run that uio retry sent again, or null
 Read the exit code too: a run that stopped at a limit still prints this.
 ` + usageFields}

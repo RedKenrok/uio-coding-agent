@@ -45,6 +45,8 @@ type chatChoice struct {
 	Index  int
 	Delta  map[string]json.RawMessage
 	Finish *string `json:"finish_reason"`
+	// StopDetail is sent by oiu next to the finish reason (see transport.FullOutput).
+	StopDetail json.RawMessage `json:"oiu_stop_detail"`
 }
 
 // toolFragment is one piece of a tool call as it streams.
@@ -80,6 +82,7 @@ type chatStream struct {
 	calls      map[int]*streamedCall
 	text       strings.Builder
 	id, finish string
+	stopDetail json.RawMessage
 	done       bool
 	usage      core.Usage
 }
@@ -186,6 +189,9 @@ func (stream *chatStream) choice(choice chatChoice) error {
 			return errors.New("duplicate chat finish")
 		}
 		stream.finish = *choice.Finish
+		if len(choice.StopDetail) > 0 {
+			stream.stopDetail = choice.StopDetail
+		}
 	}
 	return nil
 }
@@ -306,7 +312,7 @@ func (stream *chatStream) finishTurn() (core.Turn, error) {
 	}
 	switch stream.finish {
 	case "length":
-		return core.Turn{}, transport.OutputLimit(stream.usage)
+		return core.Turn{}, transport.FullOutput(stream.stopDetail, stream.usage)
 	case "stop", "tool_calls", "content_filter":
 	default:
 		return core.Turn{}, errors.New("unsupported chat finish reason")

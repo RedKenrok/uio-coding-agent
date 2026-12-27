@@ -342,3 +342,22 @@ func TestUnknownDeltaTypes(t *testing.T) {
 		t.Fatal("an unknown delta in a tool block was accepted")
 	}
 }
+
+// TestLoopDetail protects how a full output is told apart: only the known value of oiu next to the finish reason for a full output is a token loop, and both kinds keep the usage. A missing value or one this build does not know, of any type, is a normal output limit.
+func TestLoopDetail(t *testing.T) {
+	for detail, want := range map[string]core.LimitKind{
+		"":                            core.LimitOutput,
+		`,"oiu_stop_detail":"loop"`:   core.LimitLoop,
+		`,"oiu_stop_detail":"later"`:  core.LimitOutput,
+		`,"oiu_stop_detail":null`:     core.LimitOutput,
+		`,"oiu_stop_detail":{"a":[]}`: core.LimitOutput,
+	} {
+		provider := Provider{}
+		stream := "data: {\"type\":\"message_start\",\"message\":{\"id\":\"a\",\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"" + detail + "},\"usage\":{\"output_tokens\":50}}\n\ndata: {\"type\":\"message_stop\"}\n\n"
+		_, err := provider.Stream(strings.NewReader(stream), func(string) {})
+		var limit *core.LimitError
+		if !errors.As(err, &limit) || limit.Kind != want || limit.Usage == nil || limit.Usage.Input != 10 || limit.Usage.Output != 50 {
+			t.Errorf("%q: %v", detail, err)
+		}
+	}
+}
