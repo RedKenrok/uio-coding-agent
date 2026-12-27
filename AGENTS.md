@@ -7,8 +7,6 @@ These living documentation indexes describe the application:
 - `docs/feature_request.md`: ideas and open questions that still need a design.
 Update user guides for visible behaviour, reference pages for public contracts, and technical pages for internals.
 
-Plans for unfinished work are not part of the repository, so that every branch works from the same plans. They are in `../plans/uio-coding-agent/`, next to the main checkout, and its `README.md` lists them in recommended order. When that folder exists, remove finished parts from a plan, and remove the plan file and its line in the list when all of it is done. Do not link to a plan from the repository.
-
 Rules:
 - Never write raw prompt text, tool output or credentials to logs or error messages outside the local store; always pass diagnostic text through `textutil.Redact` or `textutil.RedactSecrets`.
 - Do not create a tag or publish a release unless explicitly asked. Releases follow `docs/technical/development.md#releases`.
