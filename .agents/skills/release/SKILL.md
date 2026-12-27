@@ -6,8 +6,8 @@ description: Publish or retry a uio release from this Mac with `make publish`. U
 
 ## Before
 
-1. Confirm the version with the user. Use `X.Y.Z`; add `-rc.N` for a prerelease, which updates only the `uio-rc` formula of the tap and skips the upgrade fixture. A security fix gets a patch release.
-2. Commit and push `main`.
+1. Find the last version with `git fetch --tags && git tag --sort=-creatordate | head`. For a release candidate, propose the next `-rc.N` of the version in progress, or `-rc.1` of the next patch version when the last tag is final. Confirm the version with the user, unless the user already named it. Use `X.Y.Z`; add `-rc.N` for a prerelease, which updates only the `uio-rc` formula of the tap and skips the upgrade fixture. A security fix gets a patch release.
+2. Merge the work into `main` through pull requests. Then check out `main` and run `git pull --ff-only`.
 3. If `buildinfo.Schema` changed since the previous release, check that the upgrade steps exist (the `schema-change` skill).
 
 ## Release
@@ -16,7 +16,7 @@ description: Publish or retry a uio release from this Mac with `make publish`. U
 make publish VERSION=X.Y.Z
 ```
 
-Afterwards check the release page for the archive, `SHA256SUMS`, `uio.rb` and the notes. Also check the commit in `RedKenrok/homebrew-tap`. For a final version, commit the new fixture in `testdata/upgrades`.
+Afterwards check the release page for the archive, `SHA256SUMS`, `uio.rb` and the notes. Also check the commit in `RedKenrok/homebrew-tap`. For a final version, commit the new fixture in `testdata/upgrades` on a branch, and open a pull request.
 
 ## When it fails
 
