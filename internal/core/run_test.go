@@ -257,6 +257,7 @@ func TestEndingMapping(t *testing.T) {
 		{live, &LimitError{Kind: LimitSteps, Message: "step limit reached"}, Ending{Status: StatusStopped, Cause: CauseLimitSteps, Message: "step limit reached", Code: ExitLimit}},
 		{live, &LimitError{Kind: LimitTokens, Message: "token limit reached"}, Ending{Status: StatusStopped, Cause: CauseLimitTokens, Message: "token limit reached", Code: ExitLimit}},
 		{live, &LimitError{Kind: LimitContext, Message: "full"}, Ending{Status: StatusStopped, Cause: CauseLimitContext, Message: "full", Code: ExitLimit}},
+		{live, &LimitError{Kind: LimitLoop, Message: "repeated"}, Ending{Status: StatusStopped, Cause: CauseLimitLoop, Message: "repeated", Code: ExitLimit}},
 		{live, &CheckError{Failure: CheckFailure{Command: "make", Outcome: "failed with exit 2"}}, Ending{Status: StatusStopped, Cause: CauseCheckFailed, Message: `the check "make" still failed with exit 2 after the model's last attempt`, Code: ExitUnaccepted}},
 		{live, &SchemaError{Cause: errors.New("bad")}, Ending{Status: StatusFailed, Cause: CauseSchemaMismatch, Message: "the final answer did not match the schema: bad", Code: ExitUnaccepted}},
 		{live, ProviderFailure(429, "", errors.New("provider HTTP 429")), Ending{Status: StatusFailed, Cause: CauseProviderRateLimit, Message: "provider HTTP 429", Code: ExitProviderRetry}},

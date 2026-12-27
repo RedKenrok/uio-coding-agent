@@ -144,7 +144,7 @@ An interrupt cancels the attempt. The request is recorded as failed, and the run
 - The document references the latest user message or an earlier marker.
 - The rendered document is at most 64 KiB.
 
-`summary.Validate` removes one Markdown fence around the whole answer first, because smaller models often wrap JSON in one. An invalid summary returns `core.InvalidSummaryError`. `Store.RejectRequest` settles the request as a failure with its reported usage, so the totals count it. The loop then generates the summary once more. Two failures end the run with cause `limit.context` and exit 4.
+`summary.Validate` removes one Markdown fence around the whole answer first, because smaller models often wrap JSON in one. An invalid summary returns `core.InvalidSummaryError`. `Store.RejectRequest` settles the request as a failure with its reported usage, so the totals count it. The loop then generates the summary once more. A summary that the server stopped for [repeating itself](requests-and-replay.md#repeating-responses) counts as a failure too. Two failures end the run with cause `limit.context` and exit 4.
 
 ### The new start
 

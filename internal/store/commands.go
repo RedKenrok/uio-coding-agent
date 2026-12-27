@@ -130,6 +130,17 @@ func (store *Store) FailedCheck(ctx context.Context, run core.Run, failure core.
 	})
 }
 
+// ResponseLoop records the message that tells the model its response was discarded because it repeated itself, and renders it into the run's epoch so the next request carries it.
+func (store *Store) ResponseLoop(ctx context.Context, run core.Run) error {
+	return store.transaction(ctx, func(connection *sql.Conn) error {
+		if err := check(ctx, connection, run); err != nil {
+			return err
+		}
+		_, err := recordEvent(ctx, connection, run, core.EventNotice, "", core.ResponseLoopNotice())
+		return err
+	})
+}
+
 // deliverResult records a call's first delivery as its tool_result event.
 func deliverResult(ctx context.Context, connection *sql.Conn, run core.Run, delivery core.Delivery) error {
 	declared, err := declaredCall(ctx, connection, run, delivery.Call.ID)

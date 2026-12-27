@@ -195,8 +195,12 @@ func (provider *Provider) Stream(body io.Reader, delta func(string)) (core.Turn,
 			completed = true
 		case "response.incomplete":
 			var details struct {
-				Incomplete struct{ Reason string } `json:"incomplete_details"`
-				Usage      reportedUsage
+				Incomplete struct {
+					Reason string
+					// StopDetail is sent by oiu next to the reason (see transport.FullOutput).
+					StopDetail json.RawMessage `json:"oiu_stop_detail"`
+				} `json:"incomplete_details"`
+				Usage reportedUsage
 			}
 			// Malformed optional details still produce the same output-limit error below.
 			_ = json.Unmarshal(event.Response, &details)
@@ -207,7 +211,10 @@ func (provider *Provider) Stream(body io.Reader, delta func(string)) (core.Turn,
 			if err != nil {
 				usage = core.ReportedUsage(nil, nil)
 			}
-			return transport.OutputLimit(usage)
+			if details.Incomplete.Reason == "" {
+				return transport.OutputLimit(usage)
+			}
+			return transport.FullOutput(details.Incomplete.StopDetail, usage)
 		case "response.failed", "error":
 			message, code := failureMessage(event.Message, event.Code, event.Error, event.Response)
 			if code == "memory_pressure" {

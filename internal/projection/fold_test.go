@@ -107,3 +107,44 @@ func outputInUserText(t *testing.T, rendered []byte) bool {
 	}
 	return false
 }
+
+// TestResponseLoopNoticeFolds protects the place of the notice about a repeating response: after tool results, or after a note that itself follows them, it ends the last tool result together with that note. Anywhere else it is the user message it renders as, without a call that uio adds, because it holds no command output.
+func TestResponseLoopNoticeFolds(t *testing.T) {
+	payload, err := textutil.EncodeJSON(core.ResponseLoopNotice())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, protocol := range []core.Protocol{core.ProtocolChat, core.ProtocolResponses, core.ProtocolAnthropic, core.ProtocolGemini} {
+		render := func(previous core.SegmentRole) core.Segment {
+			role, rendered, err := For(protocol).Following(previous).Event(core.EventNotice, payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return core.Segment{Role: role, JSON: rendered}
+		}
+		for _, previous := range []core.SegmentRole{core.SegmentUser, core.SegmentAssistant, core.SegmentNotice} {
+			if alone := render(previous); alone.Role != core.SegmentNotice || strings.Contains(string(alone.JSON), "uio_late_") || !strings.Contains(string(alone.JSON), `"role":"user"`) {
+				t.Errorf("%s after %s: %s %s", protocol, previous, alone.Role, alone.JSON)
+			}
+		}
+		results := toolResultSegment(t, protocol)
+		stored := string(results.JSON)
+		late, loop := lateNote(t, protocol, core.SegmentToolResults, nil), render(core.SegmentToolNote)
+		for name, segments := range map[string][]core.Segment{
+			"results":     {results, render(core.SegmentToolResults)},
+			"late first":  {results, late, loop},
+			"late second": {results, render(core.SegmentToolResults), lateNote(t, protocol, core.SegmentToolNote, nil)},
+		} {
+			folded, err := For(protocol).FoldNotes(segments)
+			if err != nil || len(folded) != 1 || folded[0].Role != core.SegmentToolResults || !strings.Contains(string(folded[0].JSON), "repeated itself") || !strings.Contains(string(folded[0].JSON), "own") {
+				t.Errorf("%s %s: %v %+v", protocol, name, err, folded)
+			}
+			if len(segments) == 3 && !strings.Contains(string(folded[0].JSON), "late") {
+				t.Errorf("%s %s lost the late result: %s", protocol, name, folded[0].JSON)
+			}
+		}
+		if string(results.JSON) != stored {
+			t.Errorf("%s: folding changed the stored segment", protocol)
+		}
+	}
+}

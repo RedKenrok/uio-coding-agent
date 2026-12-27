@@ -1057,7 +1057,7 @@ Every other command exits 5 with `error: uio COMMAND is not available to subagen
 | 1 | Local failure: database, files or editor, or a request the provider refused as invalid (cause `provider.rejected`). |
 | 2 | Usage error, including an empty prompt from `--edit` and a prompt whose attached conversation belongs to another project (cause `conversation.project_mismatch`). |
 | 3 | Conversation busy (another run holds the lease). |
-| 4 | Run stopped early: step, context, token, time, concurrency, or output limit reached (status `stopped`, cause `limit.*`). A context limit means compaction could not make the history fit: the summary failed validation twice, the latest message alone is too large, a compaction freed too little, or the run compacted four times. |
+| 4 | Run stopped early: step, context, token, time, concurrency, or output limit reached, or the model repeated itself (status `stopped`, cause `limit.*`). A context limit means compaction could not make the history fit: the summary failed validation twice, the latest message alone is too large, a compaction freed too little, or the run compacted four times. |
 | 5 | Refused by agent policy: a refused agent operation, a settings write or inspection outside the agent's scope, any command from a subagent, or unverifiable agent ancestry. |
 | 6 | Trust required or declined. |
 | 7 | The run ended with an unaccepted result: either the final answer did not match `--schema` (status `failed`, cause `schema.mismatch`; stdout stays empty), or a project check (`checks.commands`, status `stopped`, cause `check.failed`) or `after_edit` hook (`hooks.after_edit`, status `stopped`, cause `hook.failed`) still failed after the model's last attempt. |

@@ -191,7 +191,7 @@ func (usage Usage) Billed() int64 {
 type LimitError struct {
 	Kind    LimitKind
 	Message string
-	// Usage is what an answer that stopped at the output limit used, when the provider reported both token counts, and nil otherwise.
+	// Usage is what an answer that stopped at the output limit or in a loop used, when the provider reported both token counts, and nil otherwise.
 	Usage *Usage
 }
 
@@ -291,6 +291,8 @@ type History interface {
 	Correction(context.Context, Run, string) error
 	// FailedCheck records the message that sends a failed project check back to the model.
 	FailedCheck(context.Context, Run, CheckFailure) error
+	// ResponseLoop records the message that tells the model its response was discarded because it repeated itself.
+	ResponseLoop(context.Context, Run) error
 	// TakeCompaction removes and returns the compaction that a command of the run asked for, and reports whether there was one. CompactionSkipped tells the model why it was not applied.
 	TakeCompaction(context.Context, Run) (CompactionRequest, bool, error)
 	CompactionSkipped(ctx context.Context, run Run, reason string) error

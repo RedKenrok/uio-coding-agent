@@ -36,7 +36,7 @@ type codec interface {
 // Renderer produces request bytes in one protocol's format. Code that stores replay segments asks For(protocol) once instead of choosing a format at every call site.
 type Renderer struct {
 	codec codec
-	// previous is the role of the segment the next event follows in its epoch, which decides whether a late note becomes a tool note.
+	// previous is the role of the segment the next event follows in its epoch, which decides whether a note becomes a tool note.
 	previous core.SegmentRole
 	// undeclared is set while History renders an epoch without declared tools, where no tool call may appear.
 	undeclared bool
@@ -60,7 +60,7 @@ func For(protocol core.Protocol) Renderer {
 	return Renderer{codec: unsupported{protocol}}
 }
 
-// Following returns the renderer for an event that follows a segment of role previous in its epoch. Only a late note depends on it: right after tool results it becomes a tool note.
+// Following returns the renderer for an event that follows a segment of role previous in its epoch. Only a late_results or response_loop notice depends on it: right after tool results, or after another tool note, it becomes a tool note.
 func (renderer Renderer) Following(previous core.SegmentRole) Renderer {
 	renderer.previous = previous
 	return renderer
@@ -88,13 +88,14 @@ func (renderer Renderer) Event(kind core.EventKind, payload []byte) (core.Segmen
 	}
 	rendered, err := renderer.codec.notice(notice.Role, notice.Text, notice.Media)
 	role := core.SegmentNotice
-	if notice.Reason == core.NoticeLateResults && notice.Role == core.NoticeUser {
+	late := notice.Reason == core.NoticeLateResults
+	if (late || notice.Reason == core.NoticeResponseLoop) && notice.Role == core.NoticeUser {
 		// The note keeps the bytes of a user message; the role only tells the adapters to fold it into the tool results it follows. Results of commands are untrusted data in both places, so folding changes no authority.
-		if renderer.previous == core.SegmentToolResults && (len(notice.Media) == 0 || renderer.codec.resultFiles()) {
+		if (renderer.previous == core.SegmentToolResults || renderer.previous == core.SegmentToolNote) && (len(notice.Media) == 0 || renderer.codec.resultFiles()) {
 			return core.SegmentToolNote, rendered, err
 		}
-		// Without tool results to fold into, command output would arrive as the user's own words. A call that uio adds keeps it in a tool result, the place where command output belongs.
-		if !renderer.undeclared {
+		// Without tool results to fold into, a notice that uio wrote itself stays a user message. But command output would arrive as the user's own words. A call that uio adds keeps it in a tool result, the place where command output belongs.
+		if late && !renderer.undeclared {
 			return renderer.lateCall(payload, notice)
 		}
 	}

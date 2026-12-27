@@ -243,7 +243,7 @@ func SummaryOutputFor(window int64) int64 {
 	return SummaryOutput
 }
 
-// compact summarizes the run's history and continues on the compacted epoch. segments and estimate describe the request that did not fit. An invalid summary or a failed request is generated once more; both attempts count toward MaxCompactions.
+// compact summarizes the run's history and continues on the compacted epoch. segments and estimate describe the request that did not fit. An invalid summary, a summary that repeated itself or a failed request is generated once more; both attempts count toward MaxCompactions.
 func (loop Loop) compact(ctx context.Context, state *runState, segments []Segment, estimate int64, cause string) error {
 	limit := loop.Window - loop.summaryReserve(state.effectiveDensity(loop.Density))
 	if cause == CompactOverflowCause {
@@ -282,7 +282,7 @@ func (loop Loop) compact(ctx context.Context, state *runState, segments []Segmen
 		}
 		if err != nil {
 			var limitErr *LimitError
-			if ctx.Err() != nil || errors.As(err, &limitErr) && limitErr.Kind != LimitContext {
+			if ctx.Err() != nil || errors.As(err, &limitErr) && limitErr.Kind != LimitContext && limitErr.Kind != LimitLoop {
 				return err
 			}
 			// The history the summary request sends can hold the replay the provider refuses. That is not a failed summary: dropping the replay lets the same attempt run again on the new epoch, at most twice per run.
@@ -303,7 +303,7 @@ func (loop Loop) compact(ctx context.Context, state *runState, segments []Segmen
 				state.compactions--
 				continue
 			}
-			if errors.As(err, &limitErr) {
+			if limitErr != nil && limitErr.Kind == LimitContext {
 				limit = request.Estimate * 7 / 10
 			}
 			lastErr = err

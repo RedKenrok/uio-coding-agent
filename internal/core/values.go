@@ -9,7 +9,9 @@ const (
 	LimitTokens  LimitKind = "token_limit"
 	LimitTime    LimitKind = "time_limit"
 	LimitOutput  LimitKind = "output_limit"
-	LimitParent  LimitKind = "parent_limit"
+	// LimitLoop is a response that the server stopped because it repeated itself. A higher output limit would not help, so it is kept apart from LimitOutput.
+	LimitLoop   LimitKind = "loop_limit"
+	LimitParent LimitKind = "parent_limit"
 )
 
 // EventKind identifies an append-only conversation event.
@@ -53,7 +55,7 @@ const (
 	SegmentAssistant   SegmentRole = "assistant"
 	SegmentToolResults SegmentRole = "tool_results"
 	SegmentNotice      SegmentRole = "notice"
-	// SegmentToolNote is a late_results notice that directly follows the tool results it belongs to. Its bytes are the same user message a notice renders, so a client that does not know the role still sends a valid request, but the provider adapters fold its text into the last tool result before it (projection.Renderer.FoldNotes). A user message after tool results makes many local chat templates treat it as a new task and render the turns since the previous user message differently, which defeats the server's prefix cache.
+	// SegmentToolNote is a late_results or response_loop notice that directly follows tool results, or another tool note after them. Its bytes are the same user message a notice renders, so a client that does not know the role still sends a valid request, but the provider adapters fold its text into the last tool result before it (projection.Renderer.FoldNotes). A user message after tool results makes many local chat templates treat it as a new task and render the turns since the previous user message differently, which defeats the server's prefix cache.
 	SegmentToolNote SegmentRole = "tool_note"
 )
 

@@ -206,8 +206,9 @@ Text that holds command output or other untrusted data is never a `system` notic
 
 | Reason | Role | Written | Details |
 |---|---|---|---|
-| `late_results` | user, or the end of the last tool result when it directly follows the turn's tool results (a `tool_note` segment) | Before the request after commands of a delivered call ended, and at finalisation | `calls`: per call, the labelled results in the `tool_result` form that ended since the call was delivered |
+| `late_results` | user, or the end of the last tool result when it directly follows the turn's tool results or another note after them (a `tool_note` segment) | Before the request after commands of a delivered call ended, and at finalisation | `calls`: per call, the labelled results in the `tool_result` form that ended since the call was delivered |
 | `schema_correction` | user | When the final answer of a run with `--schema` does not match, before the one extra request | none. The text holds the validation error and the instruction to answer again with only matching JSON |
+| `response_loop` | user, or the end of the last tool result when it directly follows tool results or another `tool_note` segment | When the server stopped a response because it repeated itself, before the request is sent again or the run ends | none. The text says that the response was discarded. The repeated text is not stored |
 | `check_failed` | user | When a [project check](../tools-and-subagents.md#check-commands-after-the-model-finishes) or an `after_edit` [hook](../tools-and-subagents.md#hooks) fails after a final answer and the model has an attempt left | `command` and `outcome`, which `uio history` shows, and `hook` for a hook |
 | `compaction_skipped` | user | Before the next request, when a compaction that the agent asked for with `uio agent compact` cannot be applied | none. The text gives the reason |
 | `assistant_partial` | system | On interrupted streaming when text is available | none. The text is the filtered partial text after a line that says no calls ran |
@@ -276,7 +277,7 @@ Only then does the finaliser append `run_finished`, update the operational run s
 
 For a stale run, recovery appends a `run_recovered` notice and `run_finished(failed)` with reason `interrupted` once. It recovers before it records the new run and user message. Startup records `run_started` and `user_message` atomically, so no half-admitted turn exists.
 
-Partially streamed text is recorded as an `assistant_partial` notice. Incomplete provider blocks, unsigned reasoning and incomplete tool arguments are never treated as completed executable turns. If replaying partial text requires a different message layout, uio starts a new projection epoch. A hard kill loses the text written since the last durable write, and this is documented. uio does not promise to preserve every displayed delta exactly.
+Partially streamed text is recorded as an `assistant_partial` notice, except when the response repeated itself (`response_loop`). Incomplete provider blocks, unsigned reasoning and incomplete tool arguments are never treated as completed executable turns. If replaying partial text requires a different message layout, uio starts a new projection epoch. A hard kill loses the text written since the last durable write, and this is documented. uio does not promise to preserve every displayed delta exactly.
 
 ## Storage integrity and schema
 

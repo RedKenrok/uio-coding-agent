@@ -14,7 +14,7 @@ const (
 	// ExitUsage is a usage error, including an empty prompt.
 	ExitUsage = 2
 	ExitBusy  = 3
-	// ExitLimit is a run stopped by a step, token, time, context, output or parent limit.
+	// ExitLimit is a run stopped by a step, token, time, context, output or parent limit, or because the model repeated itself.
 	ExitLimit = 4
 	// ExitRefused is a request that agent policy refuses, including a settings write by an agent.
 	ExitRefused = 5
@@ -51,8 +51,10 @@ const (
 	CauseLimitTime    Cause = "limit.time"
 	CauseLimitContext Cause = "limit.context"
 	CauseLimitOutput  Cause = "limit.output"
-	CauseLimitParent  Cause = "limit.parent"
-	CauseCheckFailed  Cause = "check.failed"
+	// CauseLimitLoop is a response that repeated itself, after the retries the run allows.
+	CauseLimitLoop   Cause = "limit.loop"
+	CauseLimitParent Cause = "limit.parent"
+	CauseCheckFailed Cause = "check.failed"
 	// CauseHookFailed is an after_edit hook that kept failing; it ends the run like a failed check.
 	CauseHookFailed Cause = "hook.failed"
 	// CauseSchemaMismatch is a final answer that did not match the run's schema after one correction.
@@ -81,7 +83,7 @@ type Ending struct {
 }
 
 // limitCauses gives the cause of each limit kind.
-var limitCauses = map[LimitKind]Cause{LimitSteps: CauseLimitSteps, LimitTokens: CauseLimitTokens, LimitTime: CauseLimitTime, LimitContext: CauseLimitContext, LimitOutput: CauseLimitOutput, LimitParent: CauseLimitParent}
+var limitCauses = map[LimitKind]Cause{LimitSteps: CauseLimitSteps, LimitTokens: CauseLimitTokens, LimitTime: CauseLimitTime, LimitContext: CauseLimitContext, LimitOutput: CauseLimitOutput, LimitLoop: CauseLimitLoop, LimitParent: CauseLimitParent}
 
 // interruptExit is the exit code of an interrupted run: 128 plus the number of the signal, as shells report it, so 130 for Ctrl+C, 143 for SIGTERM and 129 for SIGHUP. The process records the signal when it arrives, before it cancels the run.
 var interruptExit atomic.Int32

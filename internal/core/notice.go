@@ -16,6 +16,8 @@ const (
 	NoticeSchemaCorrection NoticeReason = "schema_correction"
 	// NoticeCheckFailed sends a project check that failed after a final answer back to the model.
 	NoticeCheckFailed NoticeReason = "check_failed"
+	// NoticeResponseLoop tells the model that its response was discarded because it repeated itself.
+	NoticeResponseLoop NoticeReason = "response_loop"
 	// NoticeAssistantPartial keeps the text of a response that was interrupted while it streamed.
 	NoticeAssistantPartial NoticeReason = "assistant_partial"
 	// NoticeRunRecovered tells the model that the previous run was interrupted and finished by recovery.
@@ -80,6 +82,11 @@ func SchemaCorrectionNotice(text string) Notice {
 // Notice is a user message, because it repeats the check's output, which is untrusted data.
 func (failure CheckFailure) Notice() Notice {
 	return Notice{Reason: NoticeCheckFailed, Role: NoticeUser, Text: failure.Message(), Hook: failure.Hook, Command: failure.Command, Outcome: failure.Outcome}
+}
+
+// ResponseLoopNotice leaves out the repeated text, because reading the pattern again would invite the model to continue it. It is a user message, because a system message after tool results makes many local chat templates render the earlier turns differently.
+func ResponseLoopNotice() Notice {
+	return Notice{Reason: NoticeResponseLoop, Role: NoticeUser, Text: "Your previous response was stopped because it repeated itself. It was discarded and none of its calls ran. Continue the task with a different approach."}
 }
 
 // PartialNotice keeps an interrupted response's text, marked so the model does not take it for a finished answer or think its calls ran.

@@ -9,6 +9,15 @@ uio --max-steps 10 --max-tokens 20000 --timeout 120 "investigate this failure"
 
 Defaults: 50 steps, 30-minute run timeout, 60-second tool timeout and 8192 tokens of model-visible output per command (`tools.output_tokens`, keeping the first quarter and last three quarters around an omission marker). Stored capture is 256 KiB and hard command output cap is 16 MiB. Hitting a step, token, time or context limit stops cleanly with exit 4.
 
+## When the model repeats itself
+
+A model can get stuck in one response and write the same text again and again. The local server oiu notices this, stops the response and tells uio. uio then discards the response, tells the model what happened and asks again. No command of the discarded response runs.
+
+- Text that you already saw stays on the screen as progress. It is never the answer, and the model does not get it back.
+- `uio history` shows `[loop: the response repeated itself and was discarded]` in place of the text.
+- The discarded tokens count toward `--max-tokens`, but the response does not count toward `--max-steps`.
+- uio asks again once in a row, and at most three times in a run. After that, the run stops with exit 4 (`limit.loop`) and the message "the model repeated itself and was stopped". Another prompt or another model can help. A higher output limit does not.
+
 ## Which Bash runs
 
 Commands run in the first `bash` on your `PATH`, whatever shell you use yourself. They do not load your shell profile, so your aliases and shell functions do not exist there. macOS comes with Bash 3.2, which lacks newer features such as associative arrays (`declare -A`) and `mapfile`. uio tells the model which version runs its commands. To give the model a newer version, install one and put its folder before `/bin` on your `PATH`. The standard setup of Homebrew does this for you:
@@ -75,7 +84,7 @@ attempts = 2
 timeout_seconds = 600
 ```
 
-Checks run in order from the project root inside the sandbox only when files changed; a failure returns its output to the model up to `checks.attempts` times before stopping with exit 7 (`check.failed`). Runs that stop at a step, token or context limit run checks once as a report (keeping exit 4). Skip checks with `--set checks.commands=`: for the whole conversation on its first prompt, and once on a later one. Checks in `.agents/uio.toml` are listed in the [trust question](permissions.md).
+Checks run in order from the project root inside the sandbox only when files changed; a failure returns its output to the model up to `checks.attempts` times before stopping with exit 7 (`check.failed`). Runs that stop at a step, token or context limit, or because the model repeated itself, run checks once as a report (keeping exit 4). Skip checks with `--set checks.commands=`: for the whole conversation on its first prompt, and once on a later one. Checks in `.agents/uio.toml` are listed in the [trust question](permissions.md).
 
 ## Hooks
 

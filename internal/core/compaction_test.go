@@ -103,11 +103,59 @@ func TestLoweredOutputLimitCompacts(t *testing.T) {
 	}
 }
 
+// TestTokenLoopDoesNotCompact protects a response that repeated itself under a ceiling the window had lowered: the window is not full, so the run asks again instead of compacting, and only once in a row.
+func TestTokenLoopDoesNotCompact(t *testing.T) {
+	compactor, store := &scriptedCompactor{after: 1000}, &compactStore{}
+	loop := compactLoop(compactor, store)
+	state := &runState{run: Run{Tools: true}, late: newLate(), outputFitted: true}
+	for _, want := range []bool{true, false} {
+		retry, err := loop.failed(context.Background(), state, nil, 80000, "", &LimitError{Kind: LimitLoop, Message: "repeated"})
+		if retry != want || (err == nil) != want {
+			t.Fatal(want, retry, err)
+		}
+	}
+	if compactor.requests != 0 || store.loops != 2 {
+		t.Fatal(compactor.requests, store.loops)
+	}
+}
+
+// loopingSummaryProvider answers its first summary requests, as many as loops, with a response that repeated itself, and the later ones with an empty document.
+type loopingSummaryProvider struct {
+	summaryProvider
+	loops int
+}
+
+// Next counts the request and repeats itself or answers.
+func (provider *loopingSummaryProvider) Next(ctx context.Context, request Request, delta func(string)) (Turn, error) {
+	turn, err := provider.summaryProvider.Next(ctx, request, delta)
+	if provider.calls <= provider.loops {
+		return Turn{}, &LimitError{Kind: LimitLoop, Message: "repeated"}
+	}
+	return turn, err
+}
+
+// TestTokenLoopInSummaryIsAFailedSummary protects the retry rule of summaries: one that repeated itself is generated once more, and a second one ends the compaction as a full context window. The conversation gets no notice, because the model does not read its own summary requests again.
+func TestTokenLoopInSummaryIsAFailedSummary(t *testing.T) {
+	for loops, fails := range map[int]bool{1: false, 2: true} {
+		compactor, store := &scriptedCompactor{after: 1000}, &compactStore{}
+		loop := compactLoop(compactor, store)
+		provider := &loopingSummaryProvider{loops: loops}
+		loop.SummaryProvider = provider
+		err := loop.compact(context.Background(), &runState{run: Run{Tools: true}, late: newLate()}, nil, 90000, CompactThresholdCause)
+		var limit *LimitError
+		if provider.calls != 2 || store.loops != 0 || fails != errors.As(err, &limit) || fails && (limit.Kind != LimitContext || !strings.Contains(limit.Message, "compaction failed: repeated")) || !fails && err != nil {
+			t.Fatal(loops, provider.calls, store.loops, err)
+		}
+	}
+}
+
 // compactStore is a repository double with a 300000 byte history that counts rejected summary requests.
 type compactStore struct {
 	budgetStore
 	rejected int
 	resets   []string
+	// loops counts the notices about a response that repeated itself.
+	loops int
 	// asked is the compaction a command asked for, which is taken once, and skipped the reasons given to the model.
 	asked   *CompactionRequest
 	skipped []string
@@ -126,6 +174,12 @@ func (store *compactStore) TakeCompaction(context.Context, Run) (CompactionReque
 // CompactionSkipped records why a requested compaction was not applied.
 func (store *compactStore) CompactionSkipped(_ context.Context, _ Run, reason string) error {
 	store.skipped = append(store.skipped, reason)
+	return nil
+}
+
+// ResponseLoop counts a notice about a response that repeated itself.
+func (store *compactStore) ResponseLoop(context.Context, Run) error {
+	store.loops++
 	return nil
 }
 
