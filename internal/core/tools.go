@@ -85,17 +85,22 @@ func (loop Loop) launch(ctx context.Context, state *runState, call Call, command
 				case <-place.before:
 				case <-ctx.Done():
 				}
-				if ctx.Err() != nil {
-					skipped := outcome{finished: Finished{Command: command}, err: ctx.Err()}
-					if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-						// An error would drop the results of the commands that ran until the deadline.
-						skipped.finished.Result, skipped.err = Result{Status: ToolNotRun, Output: notStarted, ModelOutput: notStarted}, nil
-					}
-					commandBatch.outcomes <- skipped
+			}
+			// This also covers a command without a wait: the end of the run stops the commands before it, which can free its place in the queue just before it enters.
+			if ctx.Err() != nil {
+				skipped := outcome{finished: Finished{Command: command}, err: ctx.Err()}
+				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					// An error would drop the results of the commands that ran until the deadline.
+					skipped.finished.Result, skipped.err = Result{Status: ToolNotRun, Output: notStarted, ModelOutput: notStarted}, nil
+				}
+				commandBatch.outcomes <- skipped
+				if place.before != nil {
 					// The next command of the queue may start only when nothing before it runs.
 					<-place.before
-					return
 				}
+				return
+			}
+			if place.before != nil {
 				commandBatch.outcomes <- outcome{finished: Finished{Command: command}, began: true}
 			}
 			result, err := loop.Tool.Launch(ctx, run, command, func(process Process) error { return loop.Store.StartTool(ctx, run, command, process) }, func(pointName string) error { return loop.Pause(ctx, pointName) })

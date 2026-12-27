@@ -246,7 +246,7 @@ The declared tool schema is version 3, because of the `verbatim` argument. `prom
 
 **Order.** `core.Tool.InOrder` says which commands must run one after another, so `internal/core` does not know the name. The Bash tool reports every call to the tool, and every command that contains the name. A mention that is no call costs some waiting. A missed call would bring a random order. `Loop.enter` gives each such command a place in the queue of the run (`runState.queue`), because a call can return while its commands still run. The command waits before `Tool.Launch`, so its timeout has not started:
 - `ToolStarted` follows when the command really starts. The goroutine only sends a mark over the batch, because an observer gets its events from the loop alone. A start after the call returned shows with the next request.
-- At an interruption, a waiting command sends one error and never starts.
+- At an interruption, a command that waits or is about to start sends one error and never starts.
 - At the run deadline, it sends a `not_run` result instead. An error would drop the results of the commands that ran until the deadline.
 
 **One script.** `session.run` starts the `bash` on `PATH` with the script of `wrapper` and stays its parent:

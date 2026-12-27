@@ -510,6 +510,37 @@ func TestInterruptionDropsWaitingCommands(t *testing.T) {
 	}
 }
 
+// lateInterruptTool interrupts the run while the call with "session three" is read, which is after the last check of the loop and before the command enters the queue. It then waits until the queue is free.
+type lateInterruptTool struct {
+	*gateTool
+	cancel context.CancelFunc
+}
+
+// Commands interrupts the run before it returns the commands of that call.
+func (tool lateInterruptTool) Commands(call Call) ([]string, error) {
+	commands := listed(call)
+	if commands[0] == "session three" {
+		tool.cancel()
+		time.Sleep(30 * time.Millisecond)
+	}
+	return commands, nil
+}
+
+// TestInterruptionBeforeTheStart protects a command that has nothing to wait for because the interruption already ended the queue: it does not start either.
+func TestInterruptionBeforeTheStart(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("session one", "session two", "fast"), listCall("session three")}}, lateInterruptTool{tool, cancel}, true)
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 5), ctx, Run{Tools: true}); done <- code }()
+	awaitRunning(t, tool, 2)
+	tool.release("fast")
+	if code := <-done; code != ExitInterrupted || store.started != 2 {
+		t.Fatal(code, store.started)
+	}
+}
+
 // deadlineTool is a gate tool whose commands return a result at the run's deadline, as the Bash tool does.
 type deadlineTool struct{ *gateTool }
 
