@@ -4,9 +4,10 @@ These living documentation indexes describe the application:
 - `docs/README.md`: user guides for available behaviour and workflows.
 - `docs/reference/README.md`: exact commands, settings and JSON contracts.
 - `docs/technical/README.md`: implementation, builds and measurement evidence.
-- `docs/plans/README.md`: unfinished work in recommended implementation order.
 - `docs/feature_request.md`: ideas and open questions that still need a design.
-Update user guides for visible behaviour, reference pages for public contracts, and technical pages for internals. Remove finished parts from a plan. Remove the plan file and its references when all of it is done.
+Update user guides for visible behaviour, reference pages for public contracts, and technical pages for internals.
+
+Plans for unfinished work are not part of the repository, so that every branch works from the same plans. They are in `../plans/uio-coding-agent/`, next to the main checkout, and its `README.md` lists them in recommended order. When that folder exists, remove finished parts from a plan, and remove the plan file and its line in the list when all of it is done. Do not link to a plan from the repository.
 
 Rules:
 - Never write raw prompt text, tool output or credentials to logs or error messages outside the local store; always pass diagnostic text through `textutil.Redact` or `textutil.RedactSecrets`.

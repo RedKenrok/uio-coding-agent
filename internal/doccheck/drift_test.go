@@ -31,9 +31,9 @@ var historicalDocuments = map[string]bool{
 	"docs/technical/performance/findings.md": true,
 }
 
-// prospectiveDocument reports a page that describes work that does not exist yet, so the names they use are expected to be missing from the code.
+// prospectiveDocument reports a page that describes work that does not exist yet, so the names it uses are expected to be missing from the code.
 func prospectiveDocument(path string) bool {
-	return strings.HasPrefix(path, "docs/plans/") || path == "docs/feature_request.md"
+	return path == "docs/feature_request.md"
 }
 
 // codeSpan is one inline code span of a document with the line it starts on, so a failure points at the place to fix.

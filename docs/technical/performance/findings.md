@@ -197,7 +197,7 @@ A cut tool output keeps a quarter of its budget from the start and three quarter
 
 ### Whole output files
 
-uio writes the [whole output](../tools-and-supervision.md#whole-output) of a command to a file when the model does not see all of it. A command with small output creates no file. Such a run takes about 88 ms with and without the feature, because the folder of the run costs less than the variation between samples. With just under 16 MiB of output, the fastest of six rounds took 541 ms with the file and 533 ms without it. Other work on the machine made single rounds up to 300 ms slower, so the cost of about 10 ms is a rough value. Measure again with the `tools` and `tool-flood` operations of `bench`, in alternating rounds of a binary from before the feature and one with it. The effect on solved tasks and their cost is [not measured yet](../../plans/whole-command-output.md).
+uio writes the [whole output](../tools-and-supervision.md#whole-output) of a command to a file when the model does not see all of it. A command with small output creates no file. Such a run takes about 88 ms with and without the feature, because the folder of the run costs less than the variation between samples. With just under 16 MiB of output, the fastest of six rounds took 541 ms with the file and 533 ms without it. Other work on the machine made single rounds up to 300 ms slower, so the cost of about 10 ms is a rough value. Measure again with the `tools` and `tool-flood` operations of `bench`, in alternating rounds of a binary from before the feature and one with it. The effect on solved tasks and their cost is not measured yet.
 
 ### bash_session
 
@@ -210,7 +210,7 @@ A script in [`bash_session`](../tools-and-supervision.md#bash_session) restores 
 | One text of 1 MB | 64 ms | 43 ms |
 | An array of 20,000 numbers | 295 ms | 84 ms |
 
-The time for the array is the reason for the limit of 1 MiB. The effect on solved tasks and their cost is [not measured yet](../../plans/bash-session.md).
+The time for the array is the reason for the limit of 1 MiB. The effect on solved tasks and their cost is not measured yet.
 
 ### Bash output transforms
 

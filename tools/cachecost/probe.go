@@ -388,7 +388,7 @@ func growing(name, ttl string, rolling bool) scenario {
 	}}
 }
 
-// scenarios lists every live check of the cache lifetimes plan.
+// scenarios lists every live check of the cache lifetimes.
 func scenarios() []scenario {
 	list := []scenario{
 		{name: "anthropic-mixed-lifetimes", model: "anthropic/" + haikuModel, run: func(current *session, nonce string) error {

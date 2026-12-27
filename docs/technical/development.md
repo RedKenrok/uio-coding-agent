@@ -119,7 +119,7 @@ Measure dependency initialisation before accepting a new dependency. No CLI fram
 
 `make test` also checks relative Markdown links and GitHub heading fragments across the checkout, excluding `.git`, `dist`, `bin` and `temp`. Markdown examples inside code fences are not navigation links. The release tests package the real documentation tree and run the same check after extraction.
 
-`TestDocumentationMatchesCode` in `internal/doccheck` compares the names inside inline code spans with the code, so `make test` fails when the documentation drifts. It checks the pages under `docs/` and every `README.md`, except plans and `docs/feature_request.md`, which describe work that does not exist yet.
+`TestDocumentationMatchesCode` in `internal/doccheck` compares the names inside inline code spans with the code, so `make test` fails when the documentation drifts. It checks the pages under `docs/` and every `README.md`, except `docs/feature_request.md`, which describes work that does not exist yet.
 
 - A database schema, tool schema or renderer version stated in prose must equal the constant in `internal/buildinfo`.
 - A package-qualified Go name such as `core.Loop.Run` must exist. The test parses the module with `go/parser`, so it needs no build or network. A method of a package's main type may drop the type, as in `store.Usage` for `store.Store.Usage`. Packages outside the module, such as `json`, are not checked.

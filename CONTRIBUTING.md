@@ -36,4 +36,4 @@ Additional checks when relevant:
 - Explain why in comments rather than restating what the code does. Do not include change history, dates or author names in comments.
 - Do not use em-dashes or en-dashes in code or documentation.
 - Never write raw prompt text, tool output or credentials to logs or error messages outside the local store; pass diagnostic text through `textutil.Redact` or `textutil.RedactSecrets`.
-- Update living documentation alongside behaviour changes: [docs/README.md](docs/README.md) for user guides, [docs/reference/README.md](docs/reference/README.md) for public contracts, and [docs/technical/README.md](docs/technical/README.md) for internals. Remove completed items from `docs/plans/`.
+- Update living documentation alongside behaviour changes: [docs/README.md](docs/README.md) for user guides, [docs/reference/README.md](docs/reference/README.md) for public contracts, and [docs/technical/README.md](docs/technical/README.md) for internals.
