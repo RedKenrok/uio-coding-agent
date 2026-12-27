@@ -8,6 +8,8 @@ These living documentation indexes describe the application:
 Update user guides for visible behaviour, reference pages for public contracts, and technical pages for internals.
 
 Rules:
+- Work on a branch from `origin/main` after `git fetch`, and open a pull request. Do not push to `main` unless explicitly asked. The maintainer merges. Sign off every commit with `git commit -s`. Use the `stacked-prs` skill when a pull request builds on another one, or has a conflict.
+- When a change alters text that the model reads (the system prompt, the first message or a tool declaration), show the full new text and its size in bytes and estimated tokens in the pull request.
 - Never write raw prompt text, tool output or credentials to logs or error messages outside the local store; always pass diagnostic text through `textutil.Redact` or `textutil.RedactSecrets`.
 - Do not create a tag or publish a release unless explicitly asked. Releases follow `docs/technical/development.md#releases`.
 - Releases are made on a Mac with `make publish`. GitHub runs no checks.
