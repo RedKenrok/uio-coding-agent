@@ -287,7 +287,7 @@ Commands of `bash` can call `bash_session` as a program too. It uses the same se
 | `bash_session <<'EOF'` | Runs the script from standard input. |
 | `bash_session -c 'SCRIPT'` | Runs a short script, which can read standard input. |
 | `bash_session --list` | Prints the directory, the names and sizes of the variables and the names of the functions, without values. |
-| `bash_session --reset` | Starts again with an empty state. |
+| `bash_session --reset` | Starts again with an empty state, and prints `bash_session: the state is now empty`. |
 
 A call of the command that runs no script has exit code 2 and says why.
 

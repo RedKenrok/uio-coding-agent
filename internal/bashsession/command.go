@@ -98,6 +98,7 @@ func Main(arguments []string, stdin io.Reader, stdout, stderr io.Writer) int {
 				return refuse(err.Error())
 			}
 		}
+		say("the state is now empty")
 		return 0
 	}
 	code, err := current.run(script, stdin, stdout, stderr)
