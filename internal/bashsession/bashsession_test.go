@@ -291,7 +291,7 @@ func TestOneScriptAtATime(t *testing.T) {
 	})
 }
 
-// TestCommandLine protects the forms of the command: -c leaves standard input to the script, --list shows names without values, --reset empties the session, and any other form runs nothing.
+// TestCommandLine protects the forms of the command: -c leaves standard input to the script, --list shows names without values, --reset empties the session and says so, and any other form runs nothing.
 func TestCommandLine(t *testing.T) {
 	eachBash(t, func(t *testing.T, session tester) {
 		call := func(input string, arguments ...string) (int, string, string) {
@@ -309,7 +309,7 @@ func TestCommandLine(t *testing.T) {
 		if _, stdout, _ := call("", "--list"); !strings.HasPrefix(stdout, "directory: /usr\n") || !strings.Contains(stdout, "variable: line (") || !strings.Contains(stdout, "function: greet\n") || strings.Contains(stdout, "from input") || strings.Contains(stdout, "__uio") {
 			t.Fatal(stdout)
 		}
-		if code, _, stderr := call("", "--reset"); code != 0 || stderr != "" {
+		if code, _, stderr := call("", "--reset"); code != 0 || stderr != "bash_session: the state is now empty\n" {
 			t.Fatal(code, stderr)
 		}
 		session.start("[ -z \"$line\" ]")
