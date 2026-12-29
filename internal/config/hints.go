@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The built-in executable hints name commands worth telling the model about. Utilities every system has, such as cp or mv, are left out because naming them costs prompt tokens without changing what the model does. timeout and parallel are left out too: the Bash tool's timeout_seconds and command list do their main jobs with separate results and enforced limits, and naming the programs would steer the model past those. patch is left out because the system prompt already explains how to edit files, with git apply or apply_patch.
+// The built-in executable hints name commands worth telling the model about. Utilities every system has, such as cp or mv, are left out because naming them costs prompt tokens without changing what the model does. timeout and parallel are left out too: the Bash tool's timeout_seconds and command list do their main jobs with separate results and enforced limits, and naming the programs would steer the model past those.
 var (
 	// RequiredHints cannot be missing: every tool call runs through bash.
 	RequiredHints = []string{"bash"}
