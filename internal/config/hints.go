@@ -6,12 +6,12 @@ import (
 	"strings"
 )
 
-// The built-in executable hints name commands worth telling the model about. Utilities every system has, such as cp or mv, are left out because naming them costs prompt tokens without changing what the model does. timeout and parallel are left out too: the Bash tool's timeout_seconds and command list do their main jobs with separate results and enforced limits, and naming the programs would steer the model past those.
+// The built-in executable hints name commands worth telling the model about. Utilities every system has, such as cp or mv, are left out because naming them costs prompt tokens without changing what the model does. timeout and parallel are left out too: the Bash tool's timeout_seconds and command list do their main jobs with separate results and enforced limits, and naming the programs would steer the model past those. patch is left out because the system prompt already explains how to edit files, with git apply or apply_patch.
 var (
 	// RequiredHints cannot be missing: every tool call runs through bash.
 	RequiredHints = []string{"bash"}
 	// CoreHints are the commands the model's habits rely on and that a working system has, so a missing one is worth a doctor warning.
-	CoreHints = []string{"cat", "head", "tail", "find", "grep", "patch", "sed", "awk"}
+	CoreHints = []string{"cat", "head", "tail", "find", "grep", "sed", "awk"}
 	// ProvidedHints are commands uio itself links to its own binary, first on the PATH of every run with tools, so they are named without a PATH lookup and always exist. Linking uio makes subagents run the same build as their parent. apply_patch is named but not explained; its --help explains the formats to a model that tries it. Hints leaves it out when its setting is false. The command bash_session is linked too but never named, because the model has a tool of that name; the command only catches a call through Bash.
 	ProvidedHints = []string{"uio", "apply_patch"}
 	// OptionalHints improve the model's work when present but are often missing, so their absence is listed without raising doctor's status. There is one tool per job (content search, file search, replacement, structural edits, JSON, processes): overlapping tools only make the model switch between them, and every name here adds to the Missing line of doctor on systems without it.

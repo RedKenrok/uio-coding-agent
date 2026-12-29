@@ -62,7 +62,7 @@ uio status                                 # Started with: --max-steps 5 --tools
 
 ## Commands the model is told about
 
-The system prompt of a conversation lists installed commands from uio's built-in hint list (`bash`, core commands such as `cat`, `grep`, `patch`, `sed`, `awk`, built-in `uio`, plus optional helpers like `rg`, `fd`, `jq`) so the model knows what is available. Add project-specific tools with `tools.executable_hints`:
+The system prompt of a conversation lists installed commands from uio's built-in hint list (`bash`, core commands such as `cat`, `grep`, `sed`, `awk`, built-in `uio`, plus optional helpers like `rg`, `fd`, `jq`) so the model knows what is available. Add project-specific tools with `tools.executable_hints`:
 
 ```toml
 # .agents/uio.toml
