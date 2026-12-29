@@ -209,7 +209,7 @@ func TestDoctorBashCommands(t *testing.T) {
 		missing string
 	}{
 		{"missing optional commands stay ok", core, nil, true, "ok", "found", ""},
-		{"missing core command warns", slices.DeleteFunc(slices.Clone(core), func(name string) bool { return name == "patch" }), nil, true, "warning", "missing", "patch"},
+		{"missing core command warns", slices.DeleteFunc(slices.Clone(core), func(name string) bool { return name == "sed" }), nil, true, "warning", "missing", "sed"},
 		{"missing added command warns", core, []string{"gh"}, true, "warning", "missing", "gh"},
 		{"missing bash fails", config.CoreHints, nil, true, "failed", "required_missing", ""},
 		{"built-in commands off checks only bash and added ones", []string{"bash", "gh"}, []string{"gh"}, false, "ok", "found", ""},

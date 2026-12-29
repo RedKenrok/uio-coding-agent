@@ -54,7 +54,7 @@ func TestFullExecutableSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const expected = "ast-grep, awk, bash, cat, fd, find, grep, head, jq, patch, pgrep, rg, sd, sed, tail, uio"
+	const expected = "ast-grep, awk, bash, cat, fd, find, grep, head, jq, pgrep, rg, sd, sed, tail, uio"
 	if strings.Join(discovered.Commands, ", ") != expected {
 		t.Fatal("missing or duplicate executable hints", discovered.Commands)
 	}
@@ -73,7 +73,7 @@ func TestEnvironmentSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(directory, "patch"), []byte("not executable"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, "sed"), []byte("not executable"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, tools := range []bool{true, false} {

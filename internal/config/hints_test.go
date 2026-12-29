@@ -20,7 +20,7 @@ func TestHintsMergeBuiltinUserAndProject(t *testing.T) {
 	directory := t.TempDir()
 	user := filepath.Join(directory, "user.toml")
 	project := filepath.Join(directory, "project.toml")
-	builtin := "ast-grep:optional awk:core bash:required cat:core fd:optional find:core grep:core head:core jq:optional patch:core pgrep:optional rg:optional sd:optional sed:core tail:core uio:provided"
+	builtin := "ast-grep:optional awk:core bash:required cat:core fd:optional find:core grep:core head:core jq:optional pgrep:optional rg:optional sd:optional sed:core tail:core uio:provided"
 	for _, test := range []struct {
 		name, user, project, want string
 	}{

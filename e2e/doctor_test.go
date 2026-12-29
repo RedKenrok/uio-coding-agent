@@ -196,7 +196,7 @@ func TestDoctorBashCommandsAndProjectHints(t *testing.T) {
 		t.Fatal(err)
 	}
 	marker := filepath.Join(filepath.Dir(fixture.workingDirectory), "executed")
-	for _, name := range []string{"bash", "cat", "head", "tail", "find", "grep", "patch", "sed", "awk", "just"} {
+	for _, name := range []string{"bash", "cat", "head", "tail", "find", "grep", "sed", "awk", "just"} {
 		if err := os.WriteFile(filepath.Join(binaryPath, name), []byte("#!/bin/sh\n: > '"+marker+"'\n"), 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -231,7 +231,7 @@ func TestDoctorBashCommandsAndProjectHints(t *testing.T) {
 			t.Fatal(string(output))
 		}
 	}
-	if report.Status != "warning" || sources["gh"] != "project" || sources["just"] != "project" || sources["rg"] != "optional" || sources["bash"] != "required" || sources["patch"] != "core" {
+	if report.Status != "warning" || sources["gh"] != "project" || sources["just"] != "project" || sources["rg"] != "optional" || sources["bash"] != "required" || sources["sed"] != "core" {
 		t.Fatal(string(output))
 	}
 	for _, check := range report.Checks {
