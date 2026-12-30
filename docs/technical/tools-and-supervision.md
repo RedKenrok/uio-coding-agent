@@ -220,7 +220,7 @@ Lossy steps wait for the limit. Under the limit, the model would have to rerun t
 
 A transform that changes nothing is not recorded. The applied ones are stored in the command's result as `minified`, with their versions and the sizes before and after. They are copied into the delivery's `commands[]`. The call-level result that the model reads never carries them. `core.Delivery.Event` writes them into the model's label only, as `minified: json, urls; 49.3 KB to 15.9 KB; verbatim: true for the exact output`. When `Result.SavedOutput` names a file, the label names that file instead of the advice about `verbatim`. So `result.output` keeps the plain label. The minified excerpt is stored like any other. So replay resends it byte for byte, and a changed transform never alters an earlier request.
 
-The declared tool schema is version 3, because of the `verbatim` argument. `prompt.CheckTools` accepts only the current declaration, with or without `bash_session`. So a conversation that was frozen with version 2 is refused, with the request to start a new one.
+The declared tool schema is version 3, because of the `verbatim` argument. `prompt.CheckTools` accepts only the tools and parameters of the current declaration, with or without `bash_session`. It ignores the descriptions, so new wording does not end older conversations. So a conversation that was frozen with version 2 is refused, with the request to start a new one.
 
 ### Whole output
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
@@ -114,15 +115,22 @@ func ContractFor(declaration string, tools bool, rules Rules) store.Prompt {
 // ErrFrozenTools marks a conversation whose frozen tool declaration this build cannot honor. The caller adds the remedy, because only it knows who reads the error.
 var ErrFrozenTools = errors.New("unsupported frozen tool contract")
 
-// earlierTimeout and currentTimeout are the default timeout in the tool description of an earlier release and of this one. Only the number differs, and a notice announces the changed setting, so a conversation that froze the earlier text keeps its tools.
-const (
-	earlierTimeout = "(60 seconds unless changed)"
-	currentTimeout = "(300 seconds unless changed)"
-)
+// withoutDescriptions returns a declaration without the descriptions of its tools, or nothing when it cannot be read.
+func withoutDescriptions(declaration string) string {
+	var tools []map[string]json.RawMessage
+	if json.Unmarshal([]byte(declaration), &tools) != nil {
+		return ""
+	}
+	for _, tool := range tools {
+		delete(tool, "description")
+	}
+	// Encoding values that were just decoded cannot fail.
+	encoded, _ := textutil.EncodeJSON(tools)
+	return string(encoded)
+}
 
-// CheckTools prevents a future schema from quietly selecting an implementation with different semantics. A frozen schema is supported when it is exactly the current declaration for the list limit it froze, with or without bash_session, or that declaration with the earlier default timeout.
+// CheckTools prevents a future schema from quietly selecting an implementation with different semantics. A frozen schema is supported when it declares the same tools with the same parameters as the current declaration for the list limit it froze, with or without bash_session. Its descriptions may differ, because a conversation keeps the wording it started with, and a change of meaning raises buildinfo.ToolSchema.
 func CheckTools(version int, tools string) error {
-	tools = strings.Replace(tools, earlierTimeout, currentTimeout, 1)
 	var frozen []struct {
 		Parameters struct {
 			Properties struct {
@@ -133,7 +141,7 @@ func CheckTools(version int, tools string) error {
 		} `json:"parameters"`
 	}
 	if version == buildinfo.ToolSchema && json.Unmarshal([]byte(tools), &frozen) == nil && len(frozen) > 0 {
-		if limit := frozen[0].Parameters.Properties.Commands.MaxItems; limit > 0 && (tools == ToolSchema(limit, false) || tools == ToolSchema(limit, true)) {
+		if limit := frozen[0].Parameters.Properties.Commands.MaxItems; limit > 0 && slices.Contains([]string{withoutDescriptions(ToolSchema(limit, false)), withoutDescriptions(ToolSchema(limit, true))}, withoutDescriptions(tools)) {
 			return nil
 		}
 	}
