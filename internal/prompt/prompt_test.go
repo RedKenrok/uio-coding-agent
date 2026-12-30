@@ -8,7 +8,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/buildinfo"
 )
 
-// TestToolSchemaFreezesItsListLimit protects that the schema declares the list limit it was frozen with, and that a frozen schema stays supported for its own limit while other contracts are refused.
+// TestToolSchemaFreezesItsListLimit protects that the schema declares the list limit it was frozen with, and that a frozen schema stays supported for its own limit, also with the wording of an earlier release, while other contracts are refused.
 func TestToolSchemaFreezesItsListLimit(t *testing.T) {
 	schema := ToolSchema(3, false)
 	if names := ToolNames(schema); !slices.Equal(names, []string{"bash"}) {
@@ -20,7 +20,10 @@ func TestToolSchemaFreezesItsListLimit(t *testing.T) {
 	if err := CheckTools(buildinfo.ToolSchema, schema); err != nil {
 		t.Fatal(err)
 	}
-	for _, frozen := range []string{strings.Replace(schema, `"maxItems":3`, `"maxItems":4`, 1), `[{"name":"bash","parameters":{"type":"object","properties":{"command":{"type":"string"}}}}]`, "[]"} {
+	if err := CheckTools(buildinfo.ToolSchema, strings.Replace(schema, "300 seconds", "60 seconds", 1)); err != nil {
+		t.Fatal("a conversation with an earlier description lost its tools", err)
+	}
+	for _, frozen := range []string{strings.Replace(schema, `"minItems":1`, `"minItems":2`, 1), `[{"name":"bash","parameters":{"type":"object","properties":{"command":{"type":"string"}}}}]`, "[]"} {
 		if CheckTools(buildinfo.ToolSchema, frozen) == nil {
 			t.Fatal("unsupported contract accepted", frozen)
 		}
@@ -30,7 +33,7 @@ func TestToolSchemaFreezesItsListLimit(t *testing.T) {
 	}
 }
 
-// TestToolSchemaDeclaresSession protects the declaration of bash_session: it stands behind that of bash, whose bytes stay the same, so conversations with and without it both run tools. An altered declaration is refused.
+// TestToolSchemaDeclaresSession protects the declaration of bash_session: it stands behind that of bash, whose bytes stay the same, so conversations with and without it both run tools. A declaration with other parameters is refused.
 func TestToolSchemaDeclaresSession(t *testing.T) {
 	without, with := ToolSchema(3, false), ToolSchema(3, true)
 	if names := ToolNames(with); !slices.Equal(names, []string{"bash", "bash_session"}) || !strings.HasPrefix(with, strings.TrimSuffix(without, "]")+",") {
@@ -39,7 +42,7 @@ func TestToolSchemaDeclaresSession(t *testing.T) {
 	if err := CheckTools(buildinfo.ToolSchema, with); err != nil {
 		t.Fatal(err)
 	}
-	if CheckTools(buildinfo.ToolSchema, strings.Replace(with, "in order", "at once", 1)) == nil {
+	if CheckTools(buildinfo.ToolSchema, strings.Replace(with, `"script":{"type":"string"}`, `"script":{"type":"array"}`, 1)) == nil {
 		t.Fatal("an altered declaration was accepted")
 	}
 }

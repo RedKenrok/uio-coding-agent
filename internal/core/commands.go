@@ -173,6 +173,9 @@ func commandOutcome(result Result) string {
 // modelCommandOutcome is the outcome the model reads. A minified excerpt names its transforms and sizes, and the file with the whole output or else how to get the exact output, so the model never mistakes the rewritten text for the bytes a later patch or sed must match.
 func modelCommandOutcome(result Result) string {
 	outcome := commandOutcome(result)
+	if result.Status == ToolTimedOut {
+		outcome = strings.TrimSuffix(outcome, ")") + timeoutAdvice + ")"
+	}
 	minified := result.Minified
 	saved := ""
 	if result.SavedOutput != "" {
@@ -190,6 +193,9 @@ func modelCommandOutcome(result Result) string {
 	}
 	return fmt.Sprintf("%s, minified: %s; %s to %s%s)", strings.TrimSuffix(outcome, ")"), strings.Join(names, ", "), textutil.Size(int64(minified.Bytes)), textutil.Size(int64(minified.MinifiedBytes)), saved)
 }
+
+// timeoutAdvice tells the model how to give a command more time. Without it a model tends to run the same command again with the same timeout. Only the model reads it, because a person cannot set the argument.
+const timeoutAdvice = "; if it needs longer, run it again with a higher timeout_seconds"
 
 // SavedOutputNote introduces the file with the whole output, in a label or in the marker of a cut excerpt. It says how long the file exists, because the text stays in the conversation after the file is gone.
 const SavedOutputNote = "whole output until this run ends: "

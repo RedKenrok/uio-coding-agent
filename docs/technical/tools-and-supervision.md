@@ -119,7 +119,7 @@ Each command runs as `bash -c <command>`. This is not a login shell. The `-l` op
   - A process that leaves the group with `setsid` outlives the run, because macOS cannot hand such a process to the supervisor. It keeps the sandbox it started in.
   - A supervisor that is itself killed with SIGKILL cannot clean up. Recovery then ends the group.
 - has stdout and stderr merged, in order, into one capture. The model needs one ordered stream more than it needs two separate streams.
-- has a timeout. The default is 60 seconds. The model can override it per call, for shorter or longer commands.
+- has a timeout. The default is 300 seconds. The model can override it per call, for shorter or longer commands.
 
 The `timeout_seconds` argument and the command list overlap with the `timeout`, `xargs` and `parallel` programs, but they do not replace them. The system prompt does not name these programs, so the model reaches for the tool parameters first. The two ways differ in these points:
 - The supervisor enforces `timeout_seconds` on the whole process group. It records the outcome durably and counts it against the run deadline. The `timeout` program inside a command only signals its own child. It leaves a hung descendant to the supervisor.
@@ -220,7 +220,7 @@ Lossy steps wait for the limit. Under the limit, the model would have to rerun t
 
 A transform that changes nothing is not recorded. The applied ones are stored in the command's result as `minified`, with their versions and the sizes before and after. They are copied into the delivery's `commands[]`. The call-level result that the model reads never carries them. `core.Delivery.Event` writes them into the model's label only, as `minified: json, urls; 49.3 KB to 15.9 KB; verbatim: true for the exact output`. When `Result.SavedOutput` names a file, the label names that file instead of the advice about `verbatim`. So `result.output` keeps the plain label. The minified excerpt is stored like any other. So replay resends it byte for byte, and a changed transform never alters an earlier request.
 
-The declared tool schema is version 3, because of the `verbatim` argument. `prompt.CheckTools` accepts only the current declaration, with or without `bash_session`. So a conversation that was frozen with version 2 is refused, with the request to start a new one.
+The declared tool schema is version 3, because of the `verbatim` argument. `prompt.CheckTools` accepts only the tools and parameters of the current declaration, with or without `bash_session`. It ignores the descriptions, so new wording does not end older conversations. So a conversation that was frozen with version 2 is refused, with the request to start a new one.
 
 ### Whole output
 

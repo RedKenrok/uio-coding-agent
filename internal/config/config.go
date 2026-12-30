@@ -306,7 +306,7 @@ func Path() (string, error) {
 func Defaults() Settings {
 	settings := Settings{Model: "openai/gpt-6-sol", Limits: Limits{MaxSteps: 50, RunTimeout: 1800, MaxOutput: 32768, MaxContext: 272000}}
 	settings.Subagents.MaxTokens, settings.Subagents.MaxCount = 2000000, 4
-	settings.Tools.OutputTokens, settings.Tools.TimeoutSeconds, settings.Tools.MaxParallel = 8192, 60, 8
+	settings.Tools.OutputTokens, settings.Tools.TimeoutSeconds, settings.Tools.MaxParallel = 8192, 300, 8
 	settings.Tools.Enabled = true
 	settings.Sandbox.Enabled = true
 	settings.Sandbox.Network = "off"

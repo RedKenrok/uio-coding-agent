@@ -14,7 +14,7 @@ func TestCommandTimeout(t *testing.T) {
 		want     time.Duration
 		invalid  bool
 	}{
-		{name: "default", want: 60 * time.Second},
+		{name: "default", want: 300 * time.Second},
 		{name: "configured default", fallback: 5 * time.Second, want: 5 * time.Second},
 		{name: "shorter override", seconds: new(1), want: time.Second},
 		{name: "longer override", fallback: time.Second, seconds: new(120), want: 120 * time.Second},
