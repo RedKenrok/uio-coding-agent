@@ -904,7 +904,7 @@ func containsAny(text string, phrases []string) bool {
 	return false
 }
 
-// commandTimeout picks the deadline of one command: the call's own timeout when given, else the configured default, else 60 seconds.
+// commandTimeout picks the deadline of one command: the call's own timeout when given, else the configured default, else 300 seconds.
 func commandTimeout(fallback time.Duration, seconds *int) (time.Duration, error) {
 	if seconds != nil {
 		// Check before converting so a large model argument cannot overflow the deadline.
@@ -914,7 +914,7 @@ func commandTimeout(fallback time.Duration, seconds *int) (time.Duration, error)
 		return time.Duration(*seconds) * time.Second, nil
 	}
 	if fallback <= 0 {
-		fallback = 60 * time.Second
+		fallback = 300 * time.Second
 	}
 	return fallback, nil
 }

@@ -39,7 +39,7 @@ max_tokens = 2000000                   # billed tokens shared by one root run's 
 [tools]
 enabled = true                         # false revokes Bash (same as --tools=off)
 output_tokens = 8192                   # counted with the model record's tokenizer
-timeout_seconds = 60
+timeout_seconds = 300
 max_parallel_commands = 8              # commands one Bash call may run at the same time
 
 # Built-in providers (openai, chatgpt, openrouter, anthropic, gemini) need no
@@ -128,7 +128,7 @@ Generated from the settings registry. Values describe a new conversation without
 | `tools.max_parallel_commands` | integer | `8` | run | Most commands one Bash call may run at the same time. |
 | `tools.minify_output` | string | `auto` | run | Controls how command output the model only reads is shortened to save tokens. |
 | `tools.output_tokens` | integer | `8192` | run | Most tokens of one command's output the model sees; longer output keeps its start and end. |
-| `tools.timeout_seconds` | integer | `60` | run | Time one command may run when the model asks for no other timeout. |
+| `tools.timeout_seconds` | integer | `300` | run | Time one command may run when the model asks for no other timeout. |
 
 ## Environment variables
 

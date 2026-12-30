@@ -44,6 +44,22 @@ func TestToolSchemaDeclaresSession(t *testing.T) {
 	}
 }
 
+// TestEarlierDefaultTimeoutKeepsTools protects conversations that froze the tool description of a release with a default timeout of 60 seconds: they keep running tools after an upgrade. Another number is still refused.
+func TestEarlierDefaultTimeoutKeepsTools(t *testing.T) {
+	for _, session := range []bool{false, true} {
+		schema := ToolSchema(8, session)
+		if !strings.Contains(schema, currentTimeout) {
+			t.Fatal("the tool description does not state the default timeout", schema)
+		}
+		if err := CheckTools(buildinfo.ToolSchema, strings.Replace(schema, currentTimeout, earlierTimeout, 1)); err != nil {
+			t.Fatal(err)
+		}
+		if CheckTools(buildinfo.ToolSchema, strings.Replace(schema, currentTimeout, "(90 seconds unless changed)", 1)) == nil {
+			t.Fatal("an unknown default timeout was accepted")
+		}
+	}
+}
+
 // TestToolSchemaVersion2IsRefused protects against a conversation frozen before the verbatim argument existed being accepted, so a model never sends that argument to a declaration that lacks it, or omits it from one that requires it.
 func TestToolSchemaVersion2IsRefused(t *testing.T) {
 	schema := ToolSchema(8, false)

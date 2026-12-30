@@ -635,7 +635,7 @@ func TestCommandLimitsLetTheRunContinue(t *testing.T) {
 		name, command, limits, internal, status, label, printed string
 		exitCode                                                int
 	}{
-		{"timeout", "printf before-the-timeout; sleep 30", "[tools]\ntimeout_seconds = 1", "", "timed_out", "(stopped at its timeout after ", "before-the-timeout", 124},
+		{"timeout", "printf before-the-timeout; sleep 30", "[tools]\ntimeout_seconds = 1", "", "timed_out", "output so far; if it needs longer, run it again with a higher timeout_seconds)", "before-the-timeout", 124},
 		{"output", "printf start-of-flood; while :; do printf '0123456789abcdef'; done", "", "tool_output_total_bytes=16384", "output_limit", "(stopped at the output limit after ", "start-of-flood", 124},
 		{"signal", "printf before-the-signal; kill -KILL $$", "", "", "completed", "(exit 137, killed by SIGKILL, ", "before-the-signal", 137},
 	} {

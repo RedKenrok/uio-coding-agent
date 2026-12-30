@@ -119,7 +119,7 @@ Each command runs as `bash -c <command>`. This is not a login shell. The `-l` op
   - A process that leaves the group with `setsid` outlives the run, because macOS cannot hand such a process to the supervisor. It keeps the sandbox it started in.
   - A supervisor that is itself killed with SIGKILL cannot clean up. Recovery then ends the group.
 - has stdout and stderr merged, in order, into one capture. The model needs one ordered stream more than it needs two separate streams.
-- has a timeout. The default is 60 seconds. The model can override it per call, for shorter or longer commands.
+- has a timeout. The default is 300 seconds. The model can override it per call, for shorter or longer commands.
 
 The `timeout_seconds` argument and the command list overlap with the `timeout`, `xargs` and `parallel` programs, but they do not replace them. The system prompt does not name these programs, so the model reaches for the tool parameters first. The two ways differ in these points:
 - The supervisor enforces `timeout_seconds` on the whole process group. It records the outcome durably and counts it against the run deadline. The `timeout` program inside a command only signals its own child. It leaves a hung descendant to the supervisor.
