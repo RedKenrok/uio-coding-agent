@@ -30,6 +30,8 @@ type RunConfig struct {
 	Tasks      []Task
 	// Settings are KEY=VALUE pairs that every prompt gets through --set.
 	Settings []string
+	// HistoryDirectory receives the events of every conversation as BUILD-MODEL-TASK.json, because the data directory of a task is removed after it. Empty keeps nothing.
+	HistoryDirectory string
 }
 
 // TaskResult records the outcome and resource usage of one task run.
@@ -228,7 +230,13 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 	}
 
 	if conversationID != "" {
-		metrics := inspectHistoryMetrics(ctx, config.Binary, repository, environment, conversationID)
+		events := readHistoryEvents(ctx, config.Binary, repository, environment, conversationID)
+		if config.HistoryDirectory != "" {
+			if err := saveHistory(config.HistoryDirectory, label, config.Model, task.ID, events); err != nil {
+				return result, err
+			}
+		}
+		metrics := analyzeHistoryEvents(events)
 		result.RereadsBeforeEdit = metrics.rereadsBeforeEdit
 		result.GutterPatchFailures = metrics.gutterFailures
 		result.RepeatedAfterCut = metrics.repeatedAfterCut
@@ -461,8 +469,17 @@ type historyMetrics struct {
 	sessionScripts int
 }
 
-// inspectHistoryMetrics runs "uio history --events -c ID --json" and counts the habits in it. A history that cannot be read counts nothing.
-func inspectHistoryMetrics(ctx context.Context, binary, directory string, environment []string, conversationID string) historyMetrics {
+// saveHistory writes the events of one conversation to directory, readable only by the user, because they hold whole prompts and outputs.
+func saveHistory(directory, label, model, taskID string, events []byte) error {
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return err
+	}
+	name := strings.NewReplacer("/", "_", ":", "_").Replace(label + "-" + model + "-" + taskID + ".json")
+	return os.WriteFile(filepath.Join(directory, name), events, 0o600)
+}
+
+// readHistoryEvents returns the output of "uio history --events -c ID --json", or nothing when the history cannot be read.
+func readHistoryEvents(ctx context.Context, binary, directory string, environment []string, conversationID string) []byte {
 	command := exec.CommandContext(ctx, binary, "history", "--events", "-c", conversationID, "--json")
 	command.Dir = directory
 	command.Env = environment
@@ -470,9 +487,9 @@ func inspectHistoryMetrics(ctx context.Context, binary, directory string, enviro
 	command.Stdout = &stdout
 	command.Stderr = io.Discard
 	if err := command.Run(); err != nil {
-		return historyMetrics{}
+		return nil
 	}
-	return analyzeHistoryEvents(stdout.Bytes())
+	return stdout.Bytes()
 }
 
 // readCommandPattern extracts a target path from simple file-reading shell commands (cat, nl, head, tail, sed -n).

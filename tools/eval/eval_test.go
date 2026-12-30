@@ -15,11 +15,11 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 )
 
-// TestBuiltinTasksAreReproducible verifies all fourteen tasks exist, produce deterministic Git commit hashes across separate workspaces, and start in a failing state before the agent runs.
+// TestBuiltinTasksAreReproducible verifies all sixteen tasks exist, produce deterministic Git commit hashes across separate workspaces, and start in a failing state before the agent runs.
 func TestBuiltinTasksAreReproducible(t *testing.T) {
 	tasks := BuiltinTasks()
-	if len(tasks) != 14 {
-		t.Fatalf("expected 14 built-in tasks, got %d", len(tasks))
+	if len(tasks) != 16 {
+		t.Fatalf("expected 16 built-in tasks, got %d", len(tasks))
 	}
 	seenIDs := map[string]bool{}
 	firstRoot := t.TempDir()
@@ -210,6 +210,57 @@ func TestLongOutputTasksCanBeSolved(t *testing.T) {
 	}
 	if err = tasks[1].CheckAnswer(TaskOutput{Response: parsed[811].Customer + " and " + parsed[1589].Total}); err != nil {
 		t.Fatal(err, parsed[811], parsed[1589])
+	}
+}
+
+// TestSlowCheckAndSecondTaskCanBeSolved protects the task with a slow check and the task that needs an earlier fact: the check names only the wrong shelf and accepts the corrected list, and the expected driver is the one with the most parcels in what the script prints.
+func TestSlowCheckAndSecondTaskCanBeSolved(t *testing.T) {
+	tasks, err := selectTasks("slow-check,second-task-uses-first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shelves, _, _, err := prepareWorkspace(t.TempDir(), tasks[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := exec.Command("sh", "./verify.sh")
+	command.Dir = shelves
+	command.Env = append(os.Environ(), "SCALE_SECONDS=0")
+	if output, _ := command.Output(); string(output) != "wrong total: shelf-17\n" {
+		t.Fatalf("unexpected check output %q", output)
+	}
+	if err = os.WriteFile(filepath.Join(shelves, "stock.txt"), []byte(slowCheckStock(408)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err = runCheckCommand(context.Background(), shelves, tasks[0].CheckCommand); err != nil {
+		t.Fatal("the corrected list does not pass", err)
+	}
+
+	deliveries, _, _, err := prepareWorkspace(t.TempDir(), tasks[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	output, err := exec.Command("sh", filepath.Join(deliveries, "deliveries.sh")).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	driver, most := "", 0
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		fields := strings.Fields(line)
+		parcels, err := strconv.Atoi(fields[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if parcels > most {
+			driver, most = fields[1], parcels
+		}
+	}
+	badge := "#!/bin/sh\necho 'Driver of the month: " + driver + "!'\n"
+	if err = os.WriteFile(filepath.Join(deliveries, "badge.sh"), []byte(badge), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err = runCheckCommand(context.Background(), deliveries, tasks[1].CheckCommand); err != nil {
+		t.Fatal("the badge of the right driver does not pass", driver, err)
 	}
 }
 

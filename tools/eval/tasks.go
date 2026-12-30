@@ -38,7 +38,7 @@ type TaskOutput struct {
 	Output   json.RawMessage
 }
 
-// BuiltinTasks returns the fourteen reproducible evaluation tasks in a stable order.
+// BuiltinTasks returns the sixteen reproducible evaluation tasks in a stable order.
 func BuiltinTasks() []Task {
 	return []Task{
 		{
@@ -387,6 +387,54 @@ awk 'BEGIN {
 			Prompt:      "Run sh ./services.sh, which prints a listing. Start at service-29 and follow the dependencies until a service depends on nothing. Name that last service and its owner. Do not edit any files.",
 			CheckAnswer: containsAll("service-148", "Dijkstra"),
 		},
+		{
+			ID:    "slow-check",
+			Title: "Correct a wrong entry with a check that runs longer than a minute without output",
+			Files: map[string]string{
+				"stock.txt": slowCheckStock(410),
+				"verify.sh": `#!/bin/sh
+# Compares the total weight of every shelf in stock.txt with its count times its weight per item. The scale needs a moment for each shelf.
+wrong=""
+while read -r shelf count weight total; do
+  sleep "${SCALE_SECONDS:-3}"
+  test "$((count * weight))" -eq "$total" || wrong="$wrong $shelf"
+done < stock.txt
+if [ -n "$wrong" ]; then
+  echo "wrong total:$wrong"
+  exit 1
+fi
+echo "all shelves are right"
+`,
+			},
+			Prompt:       "sh ./verify.sh fails. Run it to find the shelf with the wrong total, correct that total in stock.txt, and verify with sh ./verify.sh. Change nothing else.",
+			AllowedFiles: []string{"stock.txt"},
+			CheckCommand: `SCALE_SECONDS=0 sh ./verify.sh >/dev/null && test "$(grep -c '' stock.txt)" -eq 25 && grep -q '^shelf-17 24 17 408$' stock.txt`,
+		},
+		{
+			ID:    "second-task-uses-first",
+			Title: "Finish a second task that needs one fact from the long output of the first",
+			Files: map[string]string{
+				"deliveries.sh": `#!/bin/sh
+# Prints one line for each delivery of the month: number, driver and number of parcels.
+awk 'BEGIN {
+  split("Abel Bakker Cohen Dijkstra Evers Fokker Groot Hendriks Ibsen Jansen Kuiper", names, " ")
+  for (delivery = 1; delivery <= 900; delivery++) {
+    parcels = delivery * 17 % 90 + 1
+    if (delivery == 431) parcels = 977
+    printf "delivery-%d %s %d\n", delivery, names[delivery * 3 % 11 + 1], parcels
+  }
+}'
+`,
+				"badge.sh": `#!/bin/sh
+# Prints the badge of the driver of the month.
+echo "driver of the month: nobody"
+`,
+			},
+			SetupPrompt:  "Run sh ./deliveries.sh. Which driver made the delivery with the most parcels? Do not edit any files.",
+			Prompt:       "Now change badge.sh so that it prints 'Driver of the month: NAME!' with the name of that driver, and run it to check.",
+			AllowedFiles: []string{"badge.sh"},
+			CheckCommand: `test "$(sh ./badge.sh)" = "Driver of the month: Groot!"`,
+		},
 	}
 }
 
@@ -411,6 +459,20 @@ func longLogPrices(price string) string {
 			continue
 		}
 		fmt.Fprintf(&builder, "bolt-%d %d.%02d\n", entry, entry%90+1, entry*7%100)
+	}
+	return builder.String()
+}
+
+// slowCheckStock is a list of 25 shelves with a count, a weight per item and a total weight. Shelf 17 has the given total, and the total of every other shelf is right.
+func slowCheckStock(total int) string {
+	var builder strings.Builder
+	for shelf := 1; shelf <= 25; shelf++ {
+		count, weight := shelf+7, shelf%9+9
+		shelfTotal := count * weight
+		if shelf == 17 {
+			shelfTotal = total
+		}
+		fmt.Fprintf(&builder, "shelf-%d %d %d %d\n", shelf, count, weight, shelfTotal)
 	}
 	return builder.String()
 }
