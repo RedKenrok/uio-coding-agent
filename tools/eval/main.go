@@ -25,6 +25,7 @@ func main() {
 	tasksFlag := flag.String("tasks", "", "comma-separated list of task IDs to run (empty runs all tasks)")
 	configHome := flag.String("config", "", "optional XDG_CONFIG_HOME directory for provider configuration")
 	timeout := flag.Duration("timeout", 5*time.Minute, "timeout per task")
+	historyDirectory := flag.String("history", "", "optional directory that receives the events of every conversation as JSON")
 	jsonOutput := flag.Bool("json", false, "emit results as JSON")
 	listOnly := flag.Bool("list", false, "list built-in tasks and exit")
 	flag.Parse()
@@ -62,6 +63,8 @@ func main() {
 			ConfigHome: *configHome,
 			Timeout:    *timeout,
 			Tasks:      tasks,
+
+			HistoryDirectory: *historyDirectory,
 		})
 		if runErr != nil {
 			fmt.Fprintf(os.Stderr, "eval baseline (%s): %v\n", model, runErr)
@@ -78,6 +81,8 @@ func main() {
 				Timeout:    *timeout,
 				Tasks:      tasks,
 				Settings:   parseCSV(*compareSettings),
+
+				HistoryDirectory: *historyDirectory,
 			})
 			if candErr != nil {
 				fmt.Fprintf(os.Stderr, "eval candidate (%s): %v\n", model, candErr)

@@ -5,7 +5,7 @@ Helper programs and verification scripts used during development, testing, and r
 - `bench/`, `bench-launcher/`: end-to-end startup and turn latency benchmarks (`make bench`, `make startup-bench`, `make performance-bench`).
 - `cachecost/`: cost model for prompt cache lifetimes.
 - `delayfs/`, `fs-control/`: filesystem helpers for deterministic concurrency and latency tests.
-- `eval/`: reproducible task evaluation suite (`go run ./tools/eval`) that runs 10 tasks sequentially against one or two `uio` binaries and compares pass rates, token usage, cost, unexpected file edits, file re-reads, and gutter patch failures.
+- `eval/`: reproducible task evaluation suite (`go run ./tools/eval`) that runs 16 tasks sequentially against one or two `uio` binaries and compares pass rates, token usage, cost, unexpected file edits, file re-reads, and gutter patch failures.
 - `local-model/`, `local-model-server/`, `local-model-test.sh`: local OpenAI-compatible test harness for exercising `uio` against local model servers such as `oiu`.
 - `notices/`: regenerates `THIRD_PARTY_NOTICES` from `go.mod` (`go run ./tools/notices`).
 - `publish.sh`, `publish-tap.sh`: check, build and publish a release (`make publish`), and update the Homebrew tap (`make publish-tap`).
