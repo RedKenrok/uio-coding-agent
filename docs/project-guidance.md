@@ -15,12 +15,9 @@ Editing a captured `AGENTS.md` never rewrites earlier context silently, so the p
 uio sends very little built-in guidance of its own, so models follow your own rules without fighting hidden defaults. Put your personal working-style rules in `~/.config/uio/AGENTS.md` (or `$XDG_CONFIG_HOME/uio/AGENTS.md`) so every project shares them at the start of the cached prefix. Here is a short starting template you can copy and adjust:
 
 ```markdown
-# Global working rules
+Answer concisely, keep the language simple, but not the ideas. Make complex ideas easy to understand without losing information. Never remove essential information to make text easier. Simple language is not bad at language. Text should sound natural.
 
-- Read the relevant files before editing them.
-- Keep changes small and focused on the request; do not refactor unrelated code.
-- Run the narrowest check or test that verifies your change, and state clearly what you ran and what you did not verify.
-- Keep answers concise and plain so they read well in a terminal or piped to another command.
+After a task is complete, run `uio agent compact` with a summary on stdin to continue with a focused context.
 ```
 
 ### Work with large output
