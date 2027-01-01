@@ -12,6 +12,9 @@ import (
 	"github.com/creack/pty"
 )
 
+// summaryFinished is the end time of every run that the tests of this package summarize.
+var summaryFinished = time.Date(2027, 1, 1, 18, 42, 0, 0, time.UTC)
+
 // TestTerminalCapabilities protects the capability allowlist: layout and color need a known terminal name, a real terminal and an eligible stream, and NO_COLOR removes color but not layout.
 func TestTerminalCapabilities(t *testing.T) {
 	for _, testCase := range []struct {
@@ -178,17 +181,17 @@ func TestCompletionSummary(t *testing.T) {
 		want          string
 	}{
 		{"quiet", "completed", 3, &cost, ""},
-		{"compact", "completed", 3, &cost, "0.9s anthropic/opus-5.6/high ↹3 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
-		{"tools", "failed", 1, nil, "failed 0.9s anthropic/opus-5.6/high ↹1 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
-		{"tools", "cancelled", 0, nil, "cancelled 0.9s anthropic/opus-5.6/high ↹0 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
-		{"verbose", "completed", 3, &cost, "Time: 0.9s\nModel: anthropic/claude-opus-5-6\nEffort: high\nTurns: 3\nInput tokens: 500\nOutput tokens: 80\nCached tokens: 400\nCache hit rate: 80.0%\nCache write tokens: unknown\nBilled tokens: 180\nEstimated cost: <$0.001\nContext: 0.1% of 272k\n"},
+		{"compact", "completed", 3, &cost, "0.9s 18:42 anthropic/opus-5.6/high ↹3 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"tools", "failed", 1, nil, "failed 0.9s 18:42 anthropic/opus-5.6/high ↹1 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"tools", "cancelled", 0, nil, "cancelled 0.9s 18:42 anthropic/opus-5.6/high ↹0 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"verbose", "completed", 3, &cost, "Time: 0.9s\nFinished: 2027-01-01 18:42\nModel: anthropic/claude-opus-5-6\nEffort: high\nTurns: 3\nInput tokens: 500\nOutput tokens: 80\nCached tokens: 400\nCache hit rate: 80.0%\nCache write tokens: unknown\nBilled tokens: 180\nEstimated cost: <$0.001\nContext: 0.1% of 272k\n"},
 	} {
 		reader, writer, err := os.Pipe()
 		if err != nil {
 			t.Fatal(err)
 		}
 		presentation := NewPresentation("light", writer, writer, true)
-		err = presentation.Summary(testCase.level, testCase.steps, 920*time.Millisecond, footer(testCase.cost), testCase.status)
+		err = presentation.Summary(testCase.level, testCase.steps, 920*time.Millisecond, summaryFinished, footer(testCase.cost), testCase.status)
 		_ = writer.Close()
 		received, _ := io.ReadAll(reader)
 		_ = reader.Close()
@@ -252,8 +255,8 @@ func TestTranscriptSamples(t *testing.T) {
 			t.Fatal(err)
 		}
 		cost := 0.000420
-		_ = presentation.Summary("tools", 3, 920*time.Millisecond, Footer{Model: "chatgpt/gpt-6.3-astra", Effort: "medium", Usage: core.Usage{Input: 500, Output: 80}, Cost: &cost, Window: 272_000, Last: &core.Usage{Input: 300, Output: 40}}, "completed")
-		_ = presentation.Summary("tools", 1, 920*time.Millisecond, Footer{Usage: core.Usage{Input: 500, Output: 80}}, "failed")
+		_ = presentation.Summary("tools", 3, 920*time.Millisecond, summaryFinished, Footer{Model: "chatgpt/gpt-6.3-astra", Effort: "medium", Usage: core.Usage{Input: 500, Output: 80}, Cost: &cost, Window: 272_000, Last: &core.Usage{Input: 300, Output: 40}}, "completed")
+		_ = presentation.Summary("tools", 1, 920*time.Millisecond, summaryFinished, Footer{Usage: core.Usage{Input: 500, Output: 80}}, "failed")
 		_ = presentation.Line(Error, "uio: provider connection failed")
 		_ = writer.Close()
 		received, _ := io.ReadAll(reader)

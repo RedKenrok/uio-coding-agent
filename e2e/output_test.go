@@ -127,25 +127,39 @@ func TestThemeVerbosityCompletedMarkdown(t *testing.T) {
 // The footer has no "uio: " prefix, also on redirected stderr, and falls back to words when the locale cannot show its icons. fake/echo reports zero tokens and no cache counters.
 func TestFooterRedirectedAndASCII(t *testing.T) {
 	for _, testCase := range []struct{ locale, level, want string }{
-		{"en_US.UTF-8", "tools", "Ts fake/echo ↹1 ↑0 ↓0 ○0.0%/272k\n"},
-		{"C", "tools", "Ts fake/echo turns 1 in 0 out 0 ctx 0.0%/272k\n"},
-		{"en_US.UTF-8", "verbose", "Time: Ts\nModel: fake/echo\nEffort: provider default\nTurns: 1\nInput tokens: 0\nOutput tokens: 0\nCached tokens: unknown\nCache hit rate: unknown\nCache write tokens: unknown\nBilled tokens: 0\nEstimated cost: unknown\nContext: 0.0% of 272k\n"},
+		{"en_US.UTF-8", "tools", "Ts HH:MM fake/echo ↹1 ↑0 ↓0 ○0.0%/272k\n"},
+		{"C", "tools", "Ts HH:MM fake/echo turns 1 in 0 out 0 ctx 0.0%/272k\n"},
+		{"en_US.UTF-8", "verbose", "Time: Ts\nFinished: DATE HH:MM\nModel: fake/echo\nEffort: provider default\nTurns: 1\nInput tokens: 0\nOutput tokens: 0\nCached tokens: unknown\nCache hit rate: unknown\nCache write tokens: unknown\nBilled tokens: 0\nEstimated cost: unknown\nContext: 0.0% of 272k\n"},
 		{"en_US.UTF-8", "quiet", ""},
 	} {
 		t.Run(testCase.locale+"/"+testCase.level, func(t *testing.T) {
 			fixture := setup(t)
 			command := fixture.command(append(append([]string{"--tools=off"}, verbosity(testCase.level)...), "hello")...)
-			command.Env = append(command.Env, "LC_ALL="+testCase.locale)
+			// Half an hour beside every whole-hour zone, so a time in another zone than that of the device cannot pass.
+			command.Env = append(command.Env, "LC_ALL="+testCase.locale, "TZ=Asia/Kolkata")
+			zone, err := time.LoadLocation("Asia/Kolkata")
+			if err != nil {
+				t.Fatal(err)
+			}
 			var stderr bytes.Buffer
 			command.Stderr = &stderr
+			before := time.Now().Truncate(time.Minute)
 			if err := command.Run(); err != nil {
 				t.Fatal(err, stderr.String())
 			}
 			got := stderr.String()
+			if _, rest, found := strings.Cut(got, "Finished: "); found {
+				line, _, _ := strings.Cut(rest, "\n")
+				if finished, err := time.ParseInLocation("2006-01-02 15:04", line, zone); err != nil || finished.Before(before) || finished.After(time.Now()) {
+					t.Fatal("the end time is not the local time at which the run ended:", line, err)
+				}
+			}
 			// The footer is the first line that starts with the elapsed time, which varies with machine load, so only its format is checked.
 			elapsed := regexp.MustCompile(`(?m)^(Time: )?[0-9]+\.[0-9]s`)
 			if start := elapsed.FindStringIndex(got); start != nil {
 				got = elapsed.ReplaceAllString(got[start[0]:], "${1}Ts")
+				got = regexp.MustCompile(`[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}`).ReplaceAllString(got, "DATE HH:MM")
+				got = regexp.MustCompile(`^Ts [0-9]{2}:[0-9]{2} `).ReplaceAllString(got, "Ts HH:MM ")
 			} else {
 				got = ""
 			}

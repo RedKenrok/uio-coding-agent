@@ -250,8 +250,8 @@ func TestStatusLineKeepsItsPlace(t *testing.T) {
 	check("done", func() {
 		presentation.CloseActivity()
 		_ = presentation.Answer("Done!\n")
-		_ = presentation.Summary("tools", 2, 67900*time.Millisecond, Footer{Model: "chatgpt/gpt-6.3-astra", Effort: "medium", Usage: core.Usage{Input: 1400, Output: 66}}, "completed")
-	}, "", "Starting a pause.", "", "> sleep 60", "< exit 0 (no output, 60.1s)", "", "Done!", "", "67.9s chatgpt/astra-6.3/medium turns 2 in 1.4k out 66")
+		_ = presentation.Summary("tools", 2, 67900*time.Millisecond, summaryFinished, Footer{Model: "chatgpt/gpt-6.3-astra", Effort: "medium", Usage: core.Usage{Input: 1400, Output: 66}}, "completed")
+	}, "", "Starting a pause.", "", "> sleep 60", "< exit 0 (no output, 60.1s)", "", "Done!", "", "67.9s 18:42 chatgpt/astra-6.3/medium turns 2 in 1.4k out 66")
 }
 
 // TestActivityTickAndStreamingKeepLineHidden protects streamed model text: while it streams, neither a tick nor a phase change may redraw the status line, because the text can end mid-line and the redraw would erase it.

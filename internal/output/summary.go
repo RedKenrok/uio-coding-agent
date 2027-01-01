@@ -224,8 +224,8 @@ func modelLabel(model, effort string) string {
 	return model
 }
 
-// Summary closes a run with one line: elapsed time, model, turns (model requests) and the footer's segments, such as "4.4s chatgpt/astra-6.3/medium ↹1 ↑481 ↓5 ...". The parts that change least come first. A run that did not complete starts with its status, so an interrupted or failed run is not read as a normal one. The verbose level prints the same values as one labeled line each.
-func (presentation *Presentation) Summary(level string, steps int, duration time.Duration, footer Footer, status string) error {
+// Summary closes a run with one line: elapsed time, the time of day in the zone of finished, model, turns (model requests) and the footer's segments, such as "4.4s 18:42 chatgpt/astra-6.3/medium ↹1 ↑481 ↓5 ...". The parts that change least come first. A run that did not complete starts with its status, so an interrupted or failed run is not read as a normal one. The verbose level prints the same values as one labeled line each.
+func (presentation *Presentation) Summary(level string, steps int, duration time.Duration, finished time.Time, footer Footer, status string) error {
 	if level == "quiet" {
 		return nil
 	}
@@ -235,7 +235,7 @@ func (presentation *Presentation) Summary(level string, steps int, duration time
 		if status != "completed" {
 			lines = append(lines, "Status: "+status)
 		}
-		lines = append(lines, "Time: "+elapsed)
+		lines = append(lines, "Time: "+elapsed, "Finished: "+finished.Format("2006-01-02 15:04"))
 		if footer.Model != "" {
 			effort := footer.Effort
 			if effort == "" {
@@ -257,7 +257,8 @@ func (presentation *Presentation) Summary(level string, steps int, duration time
 	if status != "completed" {
 		parts = append(parts, status)
 	}
-	parts = append(parts, elapsed)
+	// The time of day tells a user who comes back later whether the provider can still have the prompt cached.
+	parts = append(parts, elapsed, finished.Format("15:04"))
 	if footer.Model != "" {
 		parts = append(parts, modelLabel(footer.Model, footer.Effort))
 	}
