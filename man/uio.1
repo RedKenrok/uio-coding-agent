@@ -2,11 +2,11 @@
 .SH NAME
 uio \- coding agent CLI with durable shell conversations
 .SH SYNOPSIS
-.B uio "PROMPT"
+.B uio \(dqPROMPT\(dq
 .br
 .B uio \-\- PROMPT WORDS
 .br
-.B uio \-\-edit ["PROMPT"]
+.B uio \-\-edit [\(dqPROMPT\(dq]
 .br
 .B uio \-\-edit\-file PATH
 .br
@@ -20,9 +20,9 @@ in SQLite, and follows your shell session.
 Send a turn to the conversation attached to this shell.
 .PP
 .nf
-uio "PROMPT"
+uio \(dqPROMPT\(dq
 uio \-\- PROMPT WORDS
-uio \-\-edit ["PROMPT"]
+uio \-\-edit [\(dqPROMPT\(dq]
 uio \-\-edit\-file PATH
 
 Send a turn to the conversation attached to this shell. A one\-word prompt that
@@ -129,8 +129,8 @@ Attach this shell to a conversation.
 uio continue REF | \- [\-\-json]
 uio continue \-\-last [\-\-json]
 
-Attach this shell to conversation REF. "\-" returns to the previously attached
-conversation. "\-\-last" attaches the most recently active conversation of the
+Attach this shell to conversation REF. \(dq\-\(dq returns to the previously attached
+conversation. \(dq\-\-last\(dq attaches the most recently active conversation of the
 current project. Use uio list to see recent conversations.
 .fi
 .SS list
@@ -205,7 +205,7 @@ uio search [\-c REF] QUERY [\-\-project] [\-\-commands] [\-\-after CURSOR] [\-\-
 
 Find conversations whose user messages, answers or names mention every word of
 QUERY, without regard to case. A phrase in double quotes must appear as written:
-  uio search '"rate limit" retry'
+  uio search '\(dqrate limit\(dq retry'
 With \-c REF, list every match in that one conversation with event IDs ready for
   uio fork \-\-at EVENT_ID
 \-\-commands searches the Bash commands that runs sent instead. Command output
@@ -265,13 +265,13 @@ send a new prompt instead.
 Compact the attached conversation now.
 .PP
 .nf
-uio compact [\-c REF] [\-\-json] ["FOCUS"]
+uio compact [\-c REF] [\-\-json] [\(dqFOCUS\(dq]
 
 Compact the attached conversation, or the one \-c names, now: summarize its
 history and continue from the summary, the latest user message and the latest
 steps, as a run does by itself when its context window fills. Pass an optional
 FOCUS note to tell the model what details to keep, such as
-"keep the migration findings". Use it before a long pause while the provider
+\(dqkeep the migration findings\(dq. Use it before a long pause while the provider
 still caches the history so the summary reads it from the cache.
 .fi
 .SS undo
@@ -423,7 +423,7 @@ List available models with their effort levels, context window and where
 those come from. Listing first refreshes each provider's saved model list when
 it can. refresh only updates the saved lists, of every provider or of
 PROVIDER, and says why a provider failed. A context shown as unknown is set
-with: uio settings set 'models."PROVIDER/MODEL".context_window' TOKENS
+with: uio settings set 'models.\(dqPROVIDER/MODEL\(dq.context_window' TOKENS
 .fi
 .SS settings
 Inspect settings and their origins, or change one.
@@ -438,7 +438,7 @@ uio settings unset [\-\-scope user|project] KEY [\-\-json]
 
 describe lists every setting grouped by area, with what it does and its
 current value, to find a key by its purpose; \-\-all adds the provider and
-model record fields. Plain "uio settings" shows each value and where it comes
+model record fields. Plain \(dquio settings\(dq shows each value and where it comes
 from. get KEY explains one setting: its default, the choices or range it
 accepts and an example. It also explains a provider or model field before the
 record exists, such as providers.local.base_url.
@@ -459,8 +459,8 @@ comma\-separated items and maps as name=value pairs, for example:
 
 The prompt flags \-\-model, \-\-effort, \-\-subagent\-model, \-\-subagent\-effort,
 \-\-max\-steps, \-\-max\-tokens, \-\-timeout, \-\-tools, \-\-set and \-\-network show
-the settings a prompt with those flags would use. With \-c REF, "conversation
-start" marks a value that a flag of its first prompt chose.
+the settings a prompt with those flags would use. With \-c REF, \(dqconversation
+start\(dq marks a value that a flag of its first prompt chose.
 .fi
 .SS doctor
 Check shell continuity, project, paths, credentials and Bash commands.
@@ -500,8 +500,8 @@ uio init zsh|bash|fish
 Print a shell profile snippet that loads per\-subcommand completions and defines
 a fast uio_prompt function showing the attached conversation's name or short ID.
 
-  eval "$(uio init zsh)"
-  eval "$(uio init bash)"
+  eval \(dq$(uio init zsh)\(dq
+  eval \(dq$(uio init bash)\(dq
   uio init fish | source
 .fi
 .SS apply_patch
@@ -561,7 +561,7 @@ uio help json COMMAND
 
 Show the command overview, details for one command, or a topic such as
 environment, exit\-codes, files, providers, project, permissions or json.
-"json COMMAND" lists the fields of that command's \-\-json result. \-h and
+\(dqjson COMMAND\(dq lists the fields of that command's \-\-json result. \-h and
 \-\-help work too.
 .fi
 .SS version
@@ -602,7 +602,7 @@ uio \-\-edit runs VISUAL, or else EDITOR, or else the first available of nano,
 pico, vim and vi.
 
 uio does not read .env files. Choose a model for a new conversation with a flag:
-  uio \-\-new \-\-model anthropic/claude\-sonnet\-5\-6 "review this diff"
+  uio \-\-new \-\-model anthropic/claude\-sonnet\-5\-6 \(dqreview this diff\(dq
 .fi
 .SH EXIT STATUS
 .nf
@@ -647,9 +647,9 @@ With \-\-json, the result has a status (completed, stopped, failed or
 cancelled) and a cause, such as limit.steps or provider.rate_limit, which
 says more than the code. A prompt with \-\-json prints its result even when it
 exits 4, so a script reads both:
-  uio \-\-json "summarize the changes" > result.json
+  uio \-\-json \(dqsummarize the changes\(dq > result.json
   status=$?
-  if [ "$status" \-eq 4 ]; then uio "continue where you stopped"; fi
+  if [ \(dq$status\(dq \-eq 4 ]; then uio \(dqcontinue where you stopped\(dq; fi
 .fi
 .SH FILES
 .nf
@@ -689,7 +689,7 @@ the rest of your home folder, and cannot change Git hooks or settings files.
 They have no network unless you allow it. Repository files, skills and
 attached text can influence the commands the model runs. Where the sandbox
 cannot run, tool calls are refused.
-  uio \-\-network "PROMPT"                   allow the network (see below)
+  uio \-\-network \(dqPROMPT\(dq                   allow the network (see below)
   uio settings set sandbox.write_paths ~/other\-repo
                                            allow another folder
   uio doctor                               show what this system enforces
@@ -700,12 +700,12 @@ whether to trust that directory and everything below it. A project settings
 file (.agents/uio.toml) is confirmed on its own, also without tools, and again
 whenever its content changes. Without a terminal, or when the answer is no,
 uio exits 6.
-  uio \-\-trust "PROMPT"         trust this directory without asking
+  uio \-\-trust \(dqPROMPT\(dq         trust this directory without asking
   uio trust list             list trusted directories
   uio trust remove DIR       stop trusting DIR
 
 Without tools the model answers in text and cannot run commands:
-  uio \-\-tools=off "explain this code"
+  uio \-\-tools=off \(dqexplain this code\(dq
   uio settings set tools.enabled false     for every run
 
 \-\-network and \-\-tools stay for the whole conversation when they are on its first
@@ -752,10 +752,10 @@ the user settings; the API root is /v1 unless ?path=/ROOT names another:
 
 List the models and use one; api_key_env names the variable with the key:
   uio models local
-  uio \-\-model local/MODEL "hello"
+  uio \-\-model local/MODEL \(dqhello\(dq
 
 When uio models shows the context as unknown, set what the server serves:
-  uio settings set 'models."local/MODEL".context_window' 32768
+  uio settings set 'models.\(dqlocal/MODEL\(dq.context_window' 32768
 uio settings get providers.NAME.FIELD explains each field.
 .fi
 .SH PROJECT
@@ -784,7 +784,7 @@ description, up to 100 of them; the model reads a skill's body when it needs
 it. New skills reach new conversations only.
 
 Use a skill by name at the start of a prompt:
-  uio "/skill:release\-notes Draft this release's notes"
+  uio \(dq/skill:release\-notes Draft this release's notes\(dq
 With disable\-model\-invocation: true in its metadata, the model does not pick
 the skill by itself, but /skill:NAME still works.
 
