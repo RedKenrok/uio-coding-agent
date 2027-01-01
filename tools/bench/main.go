@@ -83,6 +83,8 @@ type sample struct {
 	// UserMS and SystemMS are the child's CPU time from its wait status. Compared with process_ms they show how much of an invocation computes and how much waits.
 	UserMS   float64 `json:"user_ms"`
 	SystemMS float64 `json:"system_ms"`
+	// DiskWrites needs --write-trace. Times of such a sample include the work of the trace.
+	DiskWrites []diskWrites `json:"disk_writes,omitempty"`
 }
 
 // storageInfo describes the size and content of a closed conversation database. Comparing the value before and after an invocation shows how much storage that invocation added.
@@ -119,6 +121,7 @@ type summary struct {
 	ProcessP95        float64        `json:"process_p95_ms"`
 	Task              *taskSummary   `json:"task,omitempty"`
 	Prefix            *prefixSummary `json:"prefix,omitempty"`
+	DiskWrites        []diskWrites   `json:"disk_writes,omitempty"`
 }
 
 // main reports any benchmark failure on standard error and exits non-zero so scripts notice it.
@@ -162,7 +165,19 @@ func run() error {
 	profileDirectory := flag.String("profile", "", "directory for UIO_PROFILE prefixes of measured samples; only uio_profile builds write profiles")
 	godebug := flag.String("godebug", "", "GODEBUG for measured samples; inittrace=1 adds init_ms and init_end_ms")
 	seedAllArms := flag.Bool("seed-all-arms", false, "rotate seed turns through the compared binaries; needs --compare and at least one seed turn per binary")
+	writeTrace := flag.String("write-trace", "", "compiled library of tools/write-trace; counts the disk writes of each sample and keeps the last database")
 	flag.Parse()
+	if *writeTrace != "" {
+		absolute, err := filepath.Abs(*writeTrace)
+		if err != nil {
+			return err
+		}
+		// The loader skips a missing library without an error, and the counts would then be empty.
+		if _, err = os.Stat(absolute); err != nil {
+			return err
+		}
+		*writeTrace = absolute
+	}
 	if *storageGrowth && *protocol == "doctor" {
 		return fmt.Errorf("doctor creates no storage; omit storage-growth")
 	}
@@ -397,7 +412,11 @@ func run() error {
 	var summaries []summary
 	failed := false
 	for caseIndex, count := range turns {
-		rows, stats, err := measureCase(binaries, *protocol, cases[caseIndex], count, *warmups, *samples, *catalog, *operation, *launcher, *providerCache, *instrument, *instrumentBinary, *network, *storageGrowth, measurementControls{*filesystem, *filesystemHelper, *seedRoot, latency, *modelTokens, *modelBytes, taskVariant{*taskCommands, *taskList}, *parallelResults, *minifyOutput, *sandboxSetting, access, *autoCleanupHours, profile, *godebug, *seedAllArms}, encoder)
+		databaseCopy := ""
+		if *writeTrace != "" {
+			databaseCopy = filepath.Join(outputDirectory, "database-"+cases[caseIndex]+".db")
+		}
+		rows, stats, err := measureCase(binaries, *protocol, cases[caseIndex], count, *warmups, *samples, *catalog, *operation, *launcher, *providerCache, *instrument, *instrumentBinary, *network, *storageGrowth, measurementControls{*filesystem, *filesystemHelper, *seedRoot, latency, *modelTokens, *modelBytes, taskVariant{*taskCommands, *taskList}, *parallelResults, *minifyOutput, *sandboxSetting, access, *autoCleanupHours, profile, *godebug, *seedAllArms, *writeTrace, databaseCopy}, encoder)
 		if err != nil {
 			return err
 		}
@@ -432,6 +451,7 @@ func run() error {
 			if *protocol != "fake" && *protocol != "doctor" {
 				result.Prefix = summarizePrefix(rows, binaryIndex)
 			}
+			result.DiskWrites = summarizeWrites(rows, binaryIndex)
 			summaries = append(summaries, result)
 			fmt.Printf("case=%s binary=%d samples=%d failures=%d process_median_ms=%.3f process_p95_ms=%.3f", result.Case, binaryIndex, result.Samples, result.Failures, result.ProcessMedian, result.ProcessP95)
 			if result.PreparationMedian != nil {
@@ -444,6 +464,7 @@ func run() error {
 			if result.Prefix != nil {
 				printPrefixSummary(os.Stdout, result.Prefix)
 			}
+			printWrites(os.Stdout, result.DiskWrites)
 		}
 	}
 	if err = writeJSON(filepath.Join(outputDirectory, "summary.json"), summaries); err != nil {
@@ -748,10 +769,22 @@ func measureCase(binaries []binaryInfo, protocol, caseName string, turns, warmup
 				profilePrefix = filepath.Join(controls.profileDirectory, fmt.Sprintf("%s-%d-%d", caseName, binaryIndex, ordinal))
 				sampleEnvironment = append(sampleEnvironment, "UIO_PROFILE="+profilePrefix)
 			}
+			tracePath := filepath.Join(root, "write-trace.log")
+			if controls.writeTrace != "" {
+				if err = os.Remove(tracePath); err != nil && !os.IsNotExist(err) {
+					return rows, stats, err
+				}
+				sampleEnvironment = append(sampleEnvironment, "DYLD_INSERT_LIBRARIES="+controls.writeTrace, "WRITE_TRACE="+tracePath)
+			}
 			command, stderr, wall, runErr := invoke(binaries[binaryIndex].Path, arguments)
 			sampleEnvironment = nil
 			after := recorder.snapshot()
 			row := sample{Operation: operation, PathSelection: pathMS, CatalogRead: catalogMS, Case: caseName, Binary: binaryIndex, Ordinal: ordinal, Warmup: ordinal < warmups, Process: wall, Seed: seedHash, Requests: after.requests - before.requests, Connections: after.connections - before.connections, RequestBytes: after.bytes - before.bytes}
+			if controls.writeTrace != "" {
+				if row.DiskWrites, err = readWriteTrace(tracePath, root); err != nil {
+					return rows, stats, err
+				}
+			}
 			row.Metrics = metrics
 			row.Profile = profilePrefix
 			row.StartupMS, row.ExitMS = processEdges(metrics, launchedAt, wall)
@@ -854,6 +887,16 @@ func measureCase(binaries []binaryInfo, protocol, caseName string, turns, warmup
 				return rows, stats, err
 			}
 			rows = append(rows, row)
+		}
+	}
+	if controls.databaseCopy != "" {
+		content, err := os.ReadFile(databasePath)
+		if err == nil {
+			err = os.WriteFile(controls.databaseCopy, content, 0600)
+		}
+		// The doctor protocol creates no database.
+		if err != nil && !os.IsNotExist(err) {
+			return rows, stats, err
 		}
 	}
 	return rows, stats, nil

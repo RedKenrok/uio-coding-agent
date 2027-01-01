@@ -23,13 +23,14 @@ func operationArguments(operation string, arguments []string) []string {
 	case "fork":
 		return []string{"fork"}
 	case "epoch", "tools", "tool-large", "tool-flood", "tool-repeat":
-		return []string{"-v", "--trust", "hello"}
+		// The seed runs without tools, and a conversation keeps the settings it started with.
+		return []string{"-v", "--trust", "--set=tools.enabled=true", "hello"}
 	case "near-limit":
 		return []string{"-v", "--set=tools.enabled=false", "hello " + strings.Repeat("x", 5000)}
 	case "cancel":
 		return []string{"-v", "--set=tools.enabled=false", "--timeout", "1", "hello"}
 	case "task":
-		return []string{"-v", "--trust", taskPrompt}
+		return []string{"-v", "--trust", "--set=tools.enabled=true", taskPrompt}
 	case "setting":
 		return []string{"-v", "--set=tools.enabled=false", "--max-steps", "7", "hello"}
 	}

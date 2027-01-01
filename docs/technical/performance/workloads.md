@@ -140,6 +140,26 @@ go build -tags sqlite_omit_load_extension -o bin/bench ./tools/bench
   --instrument --auto-cleanup-hours 24 --profile temp/performance/profiles --out temp/performance/profile
 ```
 
+## Disk writes
+
+`tools/write-trace` is a small library that records the calls with which a process changes the disk: writes with their number of bytes, flushes, commits of SQLite, and files that are created, linked, renamed or removed. It records paths and never content. `bench --write-trace` loads it into uio and adds `disk_writes` to each sample, with one entry for each kind of file:
+
+```sh
+clang -O2 -dynamiclib -o temp/write-trace.dylib tools/write-trace/main.c
+go run ./tools/bench --binary dist/uio-darwin-arm64 --protocol openai-chat --operation task --turns 0 \
+  --warmups 1 --samples 5 --instrument --storage-growth --write-trace temp/write-trace.dylib
+```
+
+- **Flushes:** `flushes` counts `fsync`. `drive_flushes` counts `F_FULLFSYNC` and `F_BARRIERFSYNC`.
+- **Commits:** the library recognises the last page of a commit in the write-ahead log by its header. The number of flushes is higher, because SQLite also flushes at the start and the end of the log.
+- **Between samples** only the database is restored. The snapshots of earlier samples stay, so the first warm-up shows what the first run in a project writes, and the measured samples show the later runs.
+- **Names:** identifiers, hashes and random endings become `*`, so files of the same kind add up.
+- **Child processes** count too, such as the supervisor of a command and the Git of Xcode. Programs that macOS protects, such as `sandbox-exec`, drop the library. So the writes of a sandboxed command are missing.
+- **Time:** the trace makes a sample slower. Measure time without it.
+- **The database after the last sample** stays in the artifact folder as `database-TURNS.db`, so that its tables can be measured, for example with `dbstat` in `/usr/bin/sqlite3`. It holds synthetic content only.
+
+The library works with every local build of uio, because it needs no change in uio. It does not load into a program with the hardened runtime.
+
 ## Controlled filesystem and kernel boundaries
 
 `--filesystem warm|cold-sqlite --filesystem-helper PATH` uses the compiled [cache control helper](../../../tools/fs-control/main.c) before each invocation. Both controls sync the restored database first. Warm requires every database page resident; cold requires zero pages resident after `msync(MS_SYNC | MS_INVALIDATE)`, checked with `mincore` without touching the pages. The helper maps the synced file with `MAP_SHARED`; [Apple documents the invalidation flag](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/msync.2.html). Raw rows retain the residency evidence. This controls SQLite data pages only. Executables, configuration, directory metadata and the rest of the OS cache remain warm. A successful hint without verified eviction is rejected.
