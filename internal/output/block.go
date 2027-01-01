@@ -160,7 +160,7 @@ func failed(result core.Result, err error) bool {
 
 // outputSize estimates the tokens of what the model reads, because that is what a call costs. The run's own tokenizer is not known here, so the estimate is the generic one for every model. A stored command keeps only its byte total, which is shown instead.
 func outputSize(result core.Result) string {
-	if result.Bytes == 0 && result.Output == "" {
+	if result.Bytes == 0 && result.Excerpt() == "" {
 		return "no output"
 	}
 	excerpt := result.ModelOutput

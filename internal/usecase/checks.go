@@ -413,10 +413,7 @@ func (runner *checkRunner) runOne(ctx context.Context, run core.Run, item checkC
 		setting, kind = "hooks.timeout_seconds", "hook"
 	}
 	failure := &core.CheckFailure{Hook: item.hook, Command: item.command}
-	excerpt := result.ModelOutput
-	if excerpt == "" {
-		excerpt = result.Output
-	}
+	excerpt := result.Excerpt()
 	// A stopped command keeps what it printed until then, which is often what explains why it hung or flooded.
 	stopped := func(sentence string) string {
 		if excerpt == "" {

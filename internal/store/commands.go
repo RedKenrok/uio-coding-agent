@@ -60,9 +60,7 @@ func (store *Store) FinishCommands(ctx context.Context, run core.Run, finished [
 			}
 			var stored any
 			if delivery == nil || finishedCommand.Command.Call.ID != delivery.Call.ID || !delivered[finishedCommand.Command.Index] {
-				result := finishedCommand.Result
-				result.Output = textutil.Clean(result.Output)
-				encoded, err := textutil.EncodeJSON(result)
+				encoded, err := textutil.EncodeJSON(storedResult(finishedCommand.Result))
 				if err != nil {
 					return err
 				}
@@ -85,7 +83,6 @@ func (store *Store) FinishCommands(ctx context.Context, run core.Run, finished [
 
 // ToolResult records the result of a call that ran no command, such as a list longer than the configured limit.
 func (store *Store) ToolResult(ctx context.Context, run core.Run, call core.Call, result core.Result) error {
-	result.Output = textutil.Clean(result.Output)
 	return store.transaction(ctx, func(connection *sql.Conn) error {
 		if err := check(ctx, connection, run); err != nil {
 			return err
@@ -94,7 +91,7 @@ func (store *Store) ToolResult(ctx context.Context, run core.Run, call core.Call
 		if err != nil {
 			return err
 		}
-		return recordResult(ctx, connection, run, core.ToolResultEvent{CallID: call.ID, ProviderID: declared.ProviderID, Result: result})
+		return recordResult(ctx, connection, run, core.ToolResultEvent{CallID: call.ID, ProviderID: declared.ProviderID, Result: storedResult(result)})
 	})
 }
 
@@ -179,9 +176,15 @@ func deliverLate(ctx context.Context, connection *sql.Conn, run core.Run, delive
 
 // cleanEvent filters the labeled text, which includes command text chosen by the model, the same way stored output is filtered.
 func cleanEvent(toolResult core.ToolResultEvent) core.ToolResultEvent {
-	toolResult.Result.Output = textutil.Clean(toolResult.Result.Output)
-	toolResult.Result.ModelOutput = textutil.Clean(toolResult.Result.ModelOutput)
+	toolResult.Result = storedResult(toolResult.Result)
 	return toolResult
+}
+
+// storedResult keeps only the text the model reads, filtered so that it is valid JSON text without terminal control sequences. The full capture can hold 256 KiB for each command, and nothing reads it after the run.
+func storedResult(result core.Result) core.Result {
+	result = result.Stored()
+	result.ModelOutput = textutil.Clean(result.ModelOutput)
+	return result
 }
 
 // recordResult stores the result of a call that ran no command as a tool_result event.

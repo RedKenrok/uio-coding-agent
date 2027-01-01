@@ -11,7 +11,7 @@ import (
 // storedResults returns the status and output of each finished command, in the order they were stored.
 func storedResults(fixture *testFixture) string {
 	fixture.t.Helper()
-	rows, err := fixture.database().Query(`SELECT coalesce(json_extract(payload_json,'$.result.status'),'')||' '||coalesce(json_extract(payload_json,'$.result.output'),'') FROM events WHERE kind='tool_result' ORDER BY id`)
+	rows, err := fixture.database().Query(`SELECT coalesce(json_extract(payload_json,'$.result.status'),'')||' '||coalesce(json_extract(payload_json,'$.result.model_output'),'') FROM events WHERE kind='tool_result' ORDER BY id`)
 	if err != nil {
 		fixture.t.Fatal(err)
 	}

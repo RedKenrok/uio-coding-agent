@@ -232,7 +232,7 @@ func TestSubagentsParallelFollowupsScopedNamesAndOutput(t *testing.T) {
 func subagentOutput(fixture *testFixture) string {
 	fixture.t.Helper()
 	var output string
-	if err := fixture.database().QueryRow(`SELECT json_extract(e.payload_json,'$.result.output') FROM events e JOIN runs r ON r.id=e.run_id WHERE e.kind='tool_result' AND r.role='subagent'`).Scan(&output); err != nil {
+	if err := fixture.database().QueryRow(`SELECT json_extract(e.payload_json,'$.result.model_output') FROM events e JOIN runs r ON r.id=e.run_id WHERE e.kind='tool_result' AND r.role='subagent'`).Scan(&output); err != nil {
 		fixture.t.Fatal(err)
 	}
 	return output
@@ -531,7 +531,7 @@ func TestPrimaryAgentReadsAgentText(t *testing.T) {
 	fakeProvider.configure(fixture, "[models.\"fake/echo\"]\ncontext_window = 40000\nmax_output_tokens = 1000\n")
 	fixture.runReal(0, "--trust", "parent task")
 	var output string
-	if err := fixture.database().QueryRow(`SELECT json_extract(e.payload_json,'$.result.output') FROM events e JOIN runs r ON r.id=e.run_id WHERE e.kind='tool_result' AND r.role='primary'`).Scan(&output); err != nil {
+	if err := fixture.database().QueryRow(`SELECT json_extract(e.payload_json,'$.result.model_output') FROM events e JOIN runs r ON r.id=e.run_id WHERE e.kind='tool_result' AND r.role='primary'`).Scan(&output); err != nil {
 		t.Fatal(err)
 	}
 	sections := map[string]string{}
@@ -666,7 +666,7 @@ func TestAgentHiddenSnapshot(t *testing.T) {
 func latestToolOutput(fixture *testFixture) string {
 	fixture.t.Helper()
 	var output string
-	if err := fixture.database().QueryRow(`SELECT json_extract(payload_json,'$.result.output') FROM events WHERE kind='tool_result' ORDER BY id DESC LIMIT 1`).Scan(&output); err != nil {
+	if err := fixture.database().QueryRow(`SELECT json_extract(payload_json,'$.result.model_output') FROM events WHERE kind='tool_result' ORDER BY id DESC LIMIT 1`).Scan(&output); err != nil {
 		fixture.t.Fatal(err)
 	}
 	return output

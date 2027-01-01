@@ -88,8 +88,7 @@ func TestSandboxedCommandCannotSetWiderSettings(t *testing.T) {
 	if strings.Contains(result, "the shell sandbox is on, but") {
 		t.Skip(result)
 	}
-	// The stored event holds the output twice: in full and as the model gets it.
-	if strings.Count(result, "refused 5") != 18 || strings.Count(result, "is not available from the shell sandbox") != 18 || !strings.Contains(result, "child done") {
+	if strings.Count(result, "refused 5") != 9 || strings.Count(result, "is not available from the shell sandbox") != 9 || !strings.Contains(result, "child done") {
 		t.Fatal(result)
 	}
 	assertTreeFinished(fixture)

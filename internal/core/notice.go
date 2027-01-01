@@ -64,11 +64,7 @@ func LateResultsNotice(calls []ToolResultEvent) Notice {
 		if index > 0 {
 			builder.WriteString("\n")
 		}
-		text := call.Result.ModelOutput
-		if text == "" {
-			text = call.Result.Output
-		}
-		builder.WriteString("Results of commands that were still running when call " + call.ProviderID + " returned:\n" + text)
+		builder.WriteString("Results of commands that were still running when call " + call.ProviderID + " returned:\n" + call.Result.Excerpt())
 		media = append(media, call.Result.Media...)
 	}
 	return Notice{Reason: NoticeLateResults, Role: NoticeUser, Text: builder.String(), Media: media, Calls: calls}

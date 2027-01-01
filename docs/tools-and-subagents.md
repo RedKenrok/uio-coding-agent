@@ -7,7 +7,7 @@ uio --tools=off "explain this pasted code"
 uio --max-steps 10 --max-tokens 20000 --timeout 120 "investigate this failure"
 ```
 
-Defaults: 50 steps, 30-minute run timeout, 300-second tool timeout and 8192 tokens of model-visible output per command (`tools.output_tokens`, keeping the first quarter and last three quarters around an omission marker). Stored capture is 256 KiB and hard command output cap is 16 MiB. Hitting a step, token, time or context limit stops cleanly with exit 4.
+Defaults: 50 steps, 30-minute run timeout, 300-second tool timeout and 8192 tokens of model-visible output per command (`tools.output_tokens`, keeping the first quarter and last three quarters around an omission marker). uio keeps at most 256 KiB of the output of a command in memory, and stores only what the model read. The hard command output cap is 16 MiB. Hitting a step, token, time or context limit stops cleanly with exit 4.
 
 ## When the model repeats itself
 
@@ -39,7 +39,7 @@ One Bash call can run up to `tools.max_parallel_commands` independent commands (
 < [1/2] exit 1 (~610 tokens, 9.4s)
 ```
 
-To save tokens across turns, `tools.minify_output` (default `auto`) compacts JSON, XML/HTML and whitespace on outputs of at least 1 KiB, and shortens strings, URLs and repeated log lines when output would otherwise be cut. File viewers (`cat`, `sed`, `grep`, `git diff`) and `verbatim: true` calls are never rewritten, and `uio history` always keeps full stored output ([details](reference/bash-tool.md#minified-output)):
+To save tokens across turns, `tools.minify_output` (default `auto`) compacts JSON, XML/HTML and whitespace on outputs of at least 1 KiB, and shortens strings, URLs and repeated log lines when output would otherwise be cut. File viewers (`cat`, `sed`, `grep`, `git diff`) and `verbatim: true` calls are never rewritten, and uio stores the output in the form that the model read ([details](reference/bash-tool.md#minified-output)):
 
 ```sh
 uio settings set tools.minify_output lossless   # lossless transforms only

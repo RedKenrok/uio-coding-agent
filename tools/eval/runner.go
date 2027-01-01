@@ -785,7 +785,9 @@ func analyzeHistoryEvents(eventsJSON []byte) historyMetrics {
 			}
 			recordCuts(result)
 			if result.Result.ExitCode != 0 && pendingPatchWithGutter[result.CallID] {
-				if strings.Contains(result.Result.Output, "no match") || strings.Contains(result.Result.Output, "could not find") || strings.Contains(result.Result.Output, "did not match") || strings.Contains(result.Result.Output, "failed") {
+				// Builds that still store the full capture put the text in output as well, and a comparison can run one of them.
+				text := result.Result.ModelOutput + result.Result.Output
+				if strings.Contains(text, "no match") || strings.Contains(text, "could not find") || strings.Contains(text, "did not match") || strings.Contains(text, "failed") {
 					metrics.gutterFailures++
 				}
 			}

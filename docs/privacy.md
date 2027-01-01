@@ -24,7 +24,7 @@ While a run works, uio keeps output that the model does not see in full in files
 
 ## What stays on disk
 
-Run `uio doctor` to find the data and settings folders. The data folder holds the conversation database, including attachments and tool output, and a private Git store for undo snapshots. ChatGPT sign-in stores OAuth tokens in the macOS login Keychain when available, or in `credentials.json` on other systems, alongside a separate registration file, `chatgpt-host.json`. Protect this folder and any [backups](data-and-recovery.md#backups-and-restore).
+Run `uio doctor` to find the data and settings folders. The data folder holds the conversation database, including attachments and the tool output that the model read, and a private Git store for undo snapshots. ChatGPT sign-in stores OAuth tokens in the macOS login Keychain when available, or in `credentials.json` on other systems, alongside a separate registration file, `chatgpt-host.json`. Protect this folder and any [backups](data-and-recovery.md#backups-and-restore).
 
 By default, inactive conversations expire after 30 days. Deleted conversations normally remain recoverable for seven days. Active sessions and forks can keep history longer.
 

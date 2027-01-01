@@ -97,21 +97,15 @@ const stillRunning = "Still running; their results arrive automatically before a
 // notStartedYet tells the model that a command waits for an edit, so that it does not read a slow start as a slow command.
 const notStartedYet = "Not started yet, because an edit before them still runs; their results arrive automatically before a later request. Do not run them again:\n"
 
-// Event builds the durable payload of a delivery. The labeled text is composed once here and stored, so every later request replays exactly the same bytes for it.
+// Event builds the durable payload of a delivery. The labeled text is composed once here and stored, so every later request replays exactly the same bytes for it. It holds only what the model reads, not the full capture of each command.
 func (delivery Delivery) Event(providerID string) ToolResultEvent {
-	var output, model strings.Builder
+	var model strings.Builder
 	result := Result{Status: ToolCompleted}
 	notRun := len(delivery.Finished) > 0
 	var commands []CommandStatus
 	for _, finished := range delivery.Finished {
 		commandResult := finished.Result
-		head := "$ " + finished.Command.Label() + " " + commandOutcome(commandResult) + "\n"
-		output.WriteString(head + block(commandResult.Output))
-		excerpt := commandResult.ModelOutput
-		if excerpt == "" {
-			excerpt = commandResult.Output
-		}
-		model.WriteString("$ " + finished.Command.Label() + " " + modelCommandOutcome(commandResult) + "\n" + block(excerpt))
+		model.WriteString("$ " + finished.Command.Label() + " " + modelCommandOutcome(commandResult) + "\n" + block(commandResult.Excerpt()))
 		if result.ExitCode == 0 {
 			result.ExitCode = commandResult.ExitCode
 		}
@@ -152,10 +146,9 @@ func (delivery Delivery) Event(providerID string) ToolResultEvent {
 			text += command.Label() + "\n"
 			commands = append(commands, CommandStatus{Index: command.Index, Label: command.Label(), Running: true})
 		}
-		output.WriteString(text)
 		model.WriteString(text)
 	}
-	result.Output, result.ModelOutput = output.String(), model.String()
+	result.ModelOutput = model.String()
 	return ToolResultEvent{CallID: delivery.Call.ID, ProviderID: providerID, Result: result, Commands: commands}
 }
 

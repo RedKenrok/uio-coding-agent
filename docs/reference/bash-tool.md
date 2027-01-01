@@ -240,7 +240,7 @@ Output stays unchanged, whatever its content, in three cases:
 
 A line that redraws itself with carriage returns keeps only its final frame, as a terminal shows it. This holds for every output.
 
-Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[SIZE omitted, about T tokens]` sits between the two parts, with a size such as `12 KiB`. The size includes what uio did not store of an output of more than 256 KiB. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
+Output that still costs more than `tools.output_tokens` keeps a quarter of the token budget from its start. It keeps the rest from its end. The text `[SIZE omitted, about T tokens]` sits between the two parts, with a size such as `12 KiB`. The size includes what uio did not keep in memory of an output of more than 256 KiB. Each cut moves to a line boundary when one lies within half of its part. So the excerpt keeps whole lines, and with the `json` layout it keeps whole records.
 
 ### Whole output
 
@@ -331,12 +331,12 @@ A call of the command that runs no script has exit code 2 and says why.
   - `command_index`: the position of the command, counted from 0
 - `tool_result` (one per call) has these fields:
   - `call_id`, `provider_id`, `result` and `commands`
-  - `result.output` holds the labelled full captures. `result.model_output` holds the labelled excerpts that the model read.
+  - `result.model_output` holds the labelled output as the model read it. uio does not store what it cut or rewrote for the model, and `result.bytes` is the size of all output. A file with the whole output that the text names is gone after the run. Events that an older uio stored also have `result.output`, with up to 256 KiB of the output of each command.
   - `commands` lists each delivered command in finish order as `{"index","label","status","exit_code","bytes","duration_ms"}`. Extra fields appear in some cases:
     - `"signal"` (such as `"SIGKILL"`) when a signal killed the command
     - a `status` of `timed_out` or `output_limit` when uio stopped the command, or `deadline` with an `exit_code` of `null` when the run reached its deadline
     - `"minified":{"transforms":[{"name","version"}],"bytes","minified_bytes"}` when the excerpt of the command was minified
-    - `"saved_output"` (such as `"$UIO_OUTPUT/4.txt"`) when the label names a file with the whole output. A file that the marker names appears only in the text.
+    - `"saved_output"` (such as `"$UIO_OUTPUT/4.txt"`) when the label names a file with the whole output. The file is gone after the run. A file that the marker names appears only in the text.
   - After the delivered commands, `commands` lists `{"index","label","running":true}` for each command that has not ended, also when it still waits for [an edit](#edits-in-a-list).
 - `notice` with `reason` `late_results` (no `call_id`) has these fields:
   - `text`: the note that the model read

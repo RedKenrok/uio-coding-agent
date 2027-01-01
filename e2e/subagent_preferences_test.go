@@ -162,7 +162,7 @@ func TestPrimaryInspectsLiveRootPolicyAndSubagentCannot(t *testing.T) {
 	fixture.runReal(0, "--trust", "root")
 	output := func(role string) string {
 		var payload string
-		if err := fixture.database().QueryRow(`SELECT json_extract(e.payload_json,'$.result.output') FROM events e JOIN runs r ON r.id=e.run_id WHERE e.kind='tool_result' AND r.role=?`, role).Scan(&payload); err != nil {
+		if err := fixture.database().QueryRow(`SELECT json_extract(e.payload_json,'$.result.model_output') FROM events e JOIN runs r ON r.id=e.run_id WHERE e.kind='tool_result' AND r.role=?`, role).Scan(&payload); err != nil {
 			t.Fatal(err)
 		}
 		return payload
