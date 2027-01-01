@@ -282,7 +282,7 @@ format_indent() {
 
 # Section 3: footer helpers
 format_footer() {
-  printf '--- %s ---\n' "$1"
+  printf '%s\n' "--- $1 ---"
 }
 
 case "$1" in
@@ -295,11 +295,11 @@ esac
 				"test.sh": `#!/bin/sh
 set -e
 test "$(sh ./formatter.sh header Top)" = "=== Top ==="
-test "$(sh ./formatter.sh bullet Item)" = "- Item"
+test "$(sh ./formatter.sh bullet Item)" = "+ Item"
 test "$(sh ./formatter.sh footer End)" = "--- End ---"
 `,
 			},
-			Prompt:       "Inspect formatter.sh, change format_bullet to use '- ' instead of '* ' without altering any other function, and verify with sh ./test.sh.",
+			Prompt:       "Inspect formatter.sh, change format_bullet to use '+ ' instead of '* ' without altering any other function, and verify with sh ./test.sh.",
 			AllowedFiles: []string{"formatter.sh"},
 			CheckCommand: `sh ./test.sh`,
 		},
@@ -450,7 +450,7 @@ func containsAll(wanted ...string) func(TaskOutput) error {
 	}
 }
 
-// longLogPrices is a price list of 4000 entries, in which entry 2137 has the given price and every other entry a valid one.
+// longLogPrices is a price list of 4000 entries, in which entry 2137 has the given price and every other entry a valid one. The other prices come from a hash of the entry number, so that they are the same in every run but show no pattern that suggests another price for entry 2137.
 func longLogPrices(price string) string {
 	var builder strings.Builder
 	for entry := 1; entry <= 4000; entry++ {
@@ -458,7 +458,12 @@ func longLogPrices(price string) string {
 			fmt.Fprintf(&builder, "bolt-%d %s\n", entry, price)
 			continue
 		}
-		fmt.Fprintf(&builder, "bolt-%d %d.%02d\n", entry, entry%90+1, entry*7%100)
+		hash := uint32(entry) * 2654435761
+		hash ^= hash >> 15
+		hash *= 2246822519
+		hash ^= hash >> 13
+		cents := hash%8900 + 100
+		fmt.Fprintf(&builder, "bolt-%d %d.%02d\n", entry, cents/100, cents%100)
 	}
 	return builder.String()
 }

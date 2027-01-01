@@ -213,6 +213,148 @@ func TestLongOutputTasksCanBeSolved(t *testing.T) {
 	}
 }
 
+// TestLongLogPricesShowNoPattern protects the question of the task: when the prices around the wrong entry rise by a fixed amount, another price than 12.50 is as sensible.
+func TestLongLogPricesShowNoPattern(t *testing.T) {
+	lines := strings.Split(longLogPrices("12,50"), "\n")
+	differences := map[int]bool{}
+	previous := 0
+	for entry := 2120; entry <= 2136; entry++ {
+		_, price, _ := strings.Cut(lines[entry-1], " ")
+		cents, err := strconv.Atoi(strings.Replace(price, ".", "", 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if previous != 0 {
+			differences[cents-previous] = true
+		}
+		previous = cents
+	}
+	if len(differences) < 14 {
+		t.Fatal("the prices before entry 2137 follow a pattern", differences)
+	}
+}
+
+// TestCheckCommandsAcceptASolution protects every task that a command checks: an edit of only the allowed files must be able to pass. TestBuiltinTasksAreReproducible covers that the same check fails before the edit.
+func TestCheckCommandsAcceptASolution(t *testing.T) {
+	// Each pair is a text in the file and its replacement. An empty text stands for the whole file.
+	solutions := map[string]map[string][2]string{
+		"dirty-checkout-fix":        {"calc.sh": {"$1 - $2", "$1 + $2"}},
+		"continue-after-compaction": {"greet.sh": {"hello $1", "Hello, $1!"}},
+		"shell-bug-fix":             {"lib/range.sh": {"-lt", "-le"}},
+		"go-unit-fix":               {"parser.go": {"	parts :=", "	if strings.TrimSpace(input) == \"\" {\n		return nil\n	}\n	parts :="}},
+		"multi-file-rename":         {"lib/math.sh": {"dbl", "double_value"}, "app.sh": {"dbl", "double_value"}},
+		"create-from-spec":          {"scripts/count.sh": {"", "grep -c .\n"}},
+		"extract-config-bug":        {"config.sh": {"-f2", "-f2-"}},
+		"patch-numbered-edit":       {"formatter.sh": {"'* %s", "'+ %s"}},
+		"long-log-cause":            {"prices.txt": {"12,50", "12.50"}},
+		"slow-check":                {"stock.txt": {"24 17 410", "24 17 408"}},
+		"second-task-uses-first":    {"badge.sh": {"driver of the month: nobody", "Driver of the month: Groot!"}},
+	}
+	for _, task := range BuiltinTasks() {
+		if task.CheckCommand == "" {
+			continue
+		}
+		t.Run(task.ID, func(t *testing.T) {
+			solution, ok := solutions[task.ID]
+			if !ok {
+				t.Fatal("the task has no reference solution in this test")
+			}
+			workspace, _, before, err := prepareWorkspace(t.TempDir(), task)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for name, replacement := range solution {
+				path := filepath.Join(workspace, name)
+				content := replacement[1]
+				if replacement[0] != "" {
+					original, err := os.ReadFile(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if content = strings.ReplaceAll(string(original), replacement[0], replacement[1]); content == string(original) {
+						t.Fatal("the solution changes nothing in", name)
+					}
+				}
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			after, err := snapshotWorkspaceFiles(workspace)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, unexpected := diffWorkspaceFiles(before, after, task.AllowedFiles); len(unexpected) > 0 {
+				t.Fatal("the solution changes files that the task does not allow", unexpected)
+			}
+			if err := runCheckCommand(context.Background(), workspace, task.CheckCommand); err != nil {
+				t.Fatal("the check refuses a right solution", err)
+			}
+		})
+	}
+}
+
+// TestFailuresKeepTheirCause protects what a failed night needs: the message of a failed compaction without credentials, its conversation, and the verdict on an answer that came with an extra file.
+func TestFailuresKeepTheirCause(t *testing.T) {
+	tasks, err := selectTasks("continue-after-compaction,pipe-explain-failure")
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(t.TempDir(), "uio.sh")
+	script := `#!/bin/sh
+case "$1" in
+history) echo '{"events":[{"kind":"saved"}]}' ;;
+compact)
+  echo '{"run_started":true,"status":"limited","cause":"limit.context","message":"summary is empty at https://user:hunter2secret@example.com/"}'
+  exit 4 ;;
+*)
+  case "$*" in *ParseTimeout*) echo scratch > report.txt ;; esac
+  echo '{"conversation_id":"c1","status":"completed","response":"ParseTimeout accepted 0s","steps":1,"usage":{}}' ;;
+esac
+`
+	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	history := t.TempDir()
+	report, err := RunSuite(context.Background(), RunConfig{Binary: binary, BuildLabel: "build", Model: "mock/small", Timeout: 15 * time.Second, Tasks: tasks, HistoryDirectory: history})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compaction, scratch := report.Results[0], report.Results[1]
+	if !strings.HasPrefix(compaction.CheckError, "compaction failed (exit 4) limit.context: summary is empty") || strings.Contains(compaction.CheckError, "hunter2secret") || compaction.AnswerCorrect != nil {
+		t.Errorf("%+v", compaction)
+	}
+	if saved, err := os.ReadFile(filepath.Join(history, "build-mock_small-continue-after-compaction.json")); err != nil || !strings.Contains(string(saved), "saved") {
+		t.Error("the conversation of the failed compaction is missing", err)
+	}
+	if scratch.Passed || scratch.AnswerCorrect == nil || !*scratch.AnswerCorrect || strings.Join(scratch.UnexpectedFiles, ",") != "report.txt" {
+		t.Errorf("%+v", scratch)
+	}
+	if text := FormatReport(report); !strings.Contains(text, "Failed with a right answer: 1") {
+		t.Error(text)
+	}
+}
+
+// TestTimeoutKeepsTheEnvelope protects the conversation of a task that runs out of time: uio is interrupted, not killed, so what it prints on the way out still counts.
+func TestTimeoutKeepsTheEnvelope(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "uio.sh")
+	script := `#!/bin/sh
+trap 'echo "{\"conversation_id\":\"c1\",\"status\":\"cancelled\"}"; exit 5' INT
+while :; do sleep 0.05; done
+`
+	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	envelope, exitCode, err := invokeUIO(ctx, binary, t.TempDir(), os.Environ(), "", nil)
+	if envelope.ConversationID != "c1" || exitCode != 5 || err == nil {
+		t.Fatal(envelope, exitCode, err)
+	}
+}
+
 // TestSlowCheckAndSecondTaskCanBeSolved protects the task with a slow check and the task that needs an earlier fact: the check names only the wrong shelf and accepts the corrected list, and the expected driver is the one with the most parcels in what the script prints.
 func TestSlowCheckAndSecondTaskCanBeSolved(t *testing.T) {
 	tasks, err := selectTasks("slow-check,second-task-uses-first")
