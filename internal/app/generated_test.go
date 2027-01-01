@@ -36,6 +36,19 @@ func TestGeneratedFiles(t *testing.T) {
 	})
 }
 
+// TestManPageKeepsQuotes protects the quotes of the syntax lines: uio refuses several loose words, and a macro of the manual page drops an unescaped quote without a message.
+func TestManPageKeepsQuotes(t *testing.T) {
+	page := manPage(commandTable)
+	if !strings.Contains(page, ".B uio \\(dqPROMPT\\(dq\n") {
+		t.Error("the synopsis does not show the quotes around PROMPT")
+	}
+	for line := range strings.Lines(page) {
+		if strings.Contains(line, "\"") && !strings.HasPrefix(line, ".TH ") {
+			t.Errorf("unescaped quote in %q", line)
+		}
+	}
+}
+
 // TestDocumentedFormsMatchTheTable protects the usage lines that the reference repeats in its text blocks: each line that starts with "uio " followed by a command word must be one of the forms the command table prints, so a changed form cannot leave an old copy behind.
 func TestDocumentedFormsMatchTheTable(t *testing.T) {
 	document, err := os.ReadFile(filepath.Join("..", "..", "docs", "reference", "commands.md"))

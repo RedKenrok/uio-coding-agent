@@ -67,10 +67,11 @@ func manPage(table []command) string {
 	return builder.String()
 }
 
-// escapeManText escapes troff control characters inside inline manual text.
+// escapeManText escapes troff control characters inside inline manual text. A quote in the argument of a macro such as .B groups words and is not printed, so every quote is written as a named character.
 func escapeManText(text string) string {
 	escaped := strings.ReplaceAll(text, `\`, `\\`)
 	escaped = strings.ReplaceAll(escaped, "-", `\-`)
+	escaped = strings.ReplaceAll(escaped, `"`, `\(dq`)
 	return escaped
 }
 
