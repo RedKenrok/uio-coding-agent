@@ -71,7 +71,7 @@ func TestRunnerWithRealBinaryAndComparison(t *testing.T) {
 			{"kind":"tool_result","payload":{"call_id":"c3","result":{"exit_code":1,"output":"apply_patch: no match found in formatter.sh"}}}
 		]
 	}`
-	if metrics := analyzeHistoryEvents([]byte(sampleEvents)); metrics != (historyMetrics{rereadsBeforeEdit: 1, gutterFailures: 1}) {
+	if metrics := analyzeHistoryEvents([]byte(sampleEvents)); metrics != (historyMetrics{rereadsBeforeEdit: 1, gutterFailures: 1, editCalls: 1}) {
 		t.Fatalf("expected 1 reread and 1 gutter failure, got %+v", metrics)
 	}
 
@@ -163,6 +163,41 @@ func TestRepeatedAfterCut(t *testing.T) {
 		events := `{"events":[` + delivered + "," + strings.Join(testCase.next, ",") + "]}"
 		if metrics := analyzeHistoryEvents([]byte(events)); metrics.repeatedAfterCut != testCase.want {
 			t.Errorf("%s: %+v, want %d", name, metrics, testCase.want)
+		}
+	}
+}
+
+// TestChecksAndReadsAfterEdits protects the counts that show what an edit next to its check costs. Each case lists the turns of a model, and each turn holds the commands of one call.
+func TestChecksAndReadsAfterEdits(t *testing.T) {
+	const edit = "sed -i '' s/a/b/ lib/math.sh"
+	for name, testCase := range map[string]struct {
+		turns [][]string
+		want  historyMetrics
+	}{
+		"check repeated in another form": {[][]string{{edit, "sh ./test.sh"}, {"cd . && sh ./test.sh 2>&1 | tail -5", "sh ./test.sh"}}, historyMetrics{editCalls: 1, editCallsWithMore: 1, repeatedChecks: 1}},
+		"check joined with the edit":     {[][]string{{edit + " && sh ./test.sh"}, {"sh ./test.sh"}}, historyMetrics{editCalls: 1}},
+		"check before the edit":          {[][]string{{"sh ./test.sh", edit}, {"sh ./test.sh"}}, historyMetrics{editCalls: 1}},
+		"another edit first":             {[][]string{{edit, "sh ./test.sh"}, {edit, "sh ./test.sh"}}, historyMetrics{editCalls: 2, editCallsWithMore: 2}},
+		"two steps later":                {[][]string{{edit, "sh ./test.sh"}, {"ls"}, {"sh ./test.sh"}}, historyMetrics{editCalls: 1, editCallsWithMore: 1}},
+		"file read again once per edit":  {[][]string{{edit}, {"cat ./lib/math.sh | head -5"}, {"cat lib/math.sh", "cat other.sh"}}, historyMetrics{editCalls: 1, rereadsAfterEdit: 1}},
+		"changes read with Git":          {[][]string{{edit + " && git diff"}}, historyMetrics{editCalls: 1, rereadsAfterEdit: 1}},
+		"number of lines is no file":     {[][]string{{"sed -i '' s/5/6/ lib/math.sh"}, {"sh ./test.sh | tail -n 5"}}, historyMetrics{editCalls: 1}},
+		"log of a check":                 {[][]string{{edit, "sh ./test.sh"}, {"sh ./test.sh > /tmp/log 2>&1; tail -5 /tmp/log"}}, historyMetrics{editCalls: 2, editCallsWithMore: 1, repeatedChecks: 1}},
+		"file named in a loop":           {[][]string{{"for f in lib/math.sh app.sh; do sed -i '' s/a/b/ \"$f\"; done"}, {"cat lib/math.sh"}}, historyMetrics{editCalls: 1, rereadsAfterEdit: 1}},
+		"patch through a pipe":           {[][]string{{"cat <<'EOF' | apply_patch\n*** Update File: lib/math.sh\nEOF"}, {"sed -n 1,5p lib/math.sh"}}, historyMetrics{editCalls: 1, rereadsAfterEdit: 1}},
+		"other file next to the edit":    {[][]string{{edit + " && cat app.sh"}, {"cat app.sh"}}, historyMetrics{editCalls: 1}},
+		"Git without an edit":            {[][]string{{"git diff"}}, historyMetrics{}},
+	} {
+		events := []string{}
+		for index, commands := range testCase.turns {
+			arguments, err := json.Marshal(map[string]any{"commands": commands})
+			if err != nil {
+				t.Fatal(err)
+			}
+			events = append(events, fmt.Sprintf(`{"kind":"assistant_turn","payload":{"calls":[{"id":"%d","name":"bash","arguments":%s}]}}`, index, arguments))
+		}
+		if metrics := analyzeHistoryEvents([]byte(`{"events":[` + strings.Join(events, ",") + "]}")); metrics != testCase.want {
+			t.Errorf("%s: got %+v, want %+v", name, metrics, testCase.want)
 		}
 	}
 }

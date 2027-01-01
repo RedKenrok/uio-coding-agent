@@ -60,6 +60,14 @@ type TaskResult struct {
 	GutterPatchFailures int      `json:"gutter_patch_failures"`
 	// RepeatedAfterCut counts commands that ran again with the same text after their output was cut, without an edit in between.
 	RepeatedAfterCut int `json:"repeated_after_cut"`
+	// EditCalls counts the calls to bash with a command that edits files. Calls to bash_session are left out, because their scripts run one after another.
+	EditCalls int `json:"edit_calls"`
+	// EditCallsWithMore counts the edit calls that list another command after the edit. The commands of a call start together, so the later one can read the old files.
+	EditCallsWithMore int `json:"edit_calls_with_more"`
+	// RepeatedChecks counts the steps that ran a command again which stood after an edit in the step before, without another edit first.
+	RepeatedChecks int `json:"repeated_checks"`
+	// RereadsAfterEdit counts how often the model read a file, or asked Git for the changes, after it had edited that file.
+	RereadsAfterEdit int `json:"rereads_after_edit"`
 	// SessionCalls counts the calls to the tool bash_session.
 	SessionCalls int `json:"session_calls"`
 	// SessionScripts counts the commands of bash that ran a script in bash_session, which no prompt mentions. It shows whether that fallback is still needed.
@@ -255,6 +263,10 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 		result.RereadsBeforeEdit = metrics.rereadsBeforeEdit
 		result.GutterPatchFailures = metrics.gutterFailures
 		result.RepeatedAfterCut = metrics.repeatedAfterCut
+		result.EditCalls = metrics.editCalls
+		result.EditCallsWithMore = metrics.editCallsWithMore
+		result.RepeatedChecks = metrics.repeatedChecks
+		result.RereadsAfterEdit = metrics.rereadsAfterEdit
 		result.SessionCalls = metrics.sessionCalls
 		result.SessionScripts = metrics.sessionScripts
 	}
@@ -499,6 +511,14 @@ type historyMetrics struct {
 	gutterFailures int
 	// repeatedAfterCut counts commands that ran again with the same text after their output was cut. A command that runs again after an edit does not count, because its output can be new.
 	repeatedAfterCut int
+	// editCalls counts calls to bash with a command that edits files.
+	editCalls int
+	// editCallsWithMore counts the edit calls that list another command after the edit.
+	editCallsWithMore int
+	// repeatedChecks counts the steps that ran a command again which stood after an edit in the step before. It counts a step once, and only up to the first edit of that step, because a check after a new edit is a reasonable one. The first edit can also have been wrong, so the count is an upper limit for the steps that were lost.
+	repeatedChecks int
+	// rereadsAfterEdit counts how often the model read a file, or asked Git for the changes, after it had edited that file. Each edit counts once for a file.
+	rereadsAfterEdit int
 	// sessionCalls counts calls to the tool bash_session.
 	sessionCalls int
 	// sessionScripts counts commands of bash that ran a script in bash_session.
@@ -528,8 +548,77 @@ func readHistoryEvents(ctx context.Context, binary, directory string, environmen
 	return stdout.Bytes()
 }
 
-// readCommandPattern extracts a target path from simple file-reading shell commands (cat, nl, head, tail, sed -n).
-var readCommandPattern = regexp.MustCompile(`(?:^|&&|\|\||;)\s*(?:cat|nl|head|tail|sed)\b[^|;&]*?\s([A-Za-z0-9._/-]+)\s*$`)
+// fileReaders are the programs that print a file whose path is their last argument.
+var fileReaders = []string{"cat", "nl", "head", "tail", "sed"}
+
+// readTarget returns the file that a program prints, or nothing when it prints no file. A file that only other programs search or test does not count.
+func readTarget(program bashcall.Program) string {
+	if len(program.Words) < 2 || program.Edits() || !slices.Contains(fileReaders, program.Words[0]) {
+		return ""
+	}
+	name := program.Words[0]
+	paths := []string{}
+	hasScript := name != "sed"
+	for index := 1; index < len(program.Words); index++ {
+		word := program.Words[index]
+		switch {
+		case (name == "head" || name == "tail") && (word == "-n" || word == "-c"):
+			index++
+		case name == "sed" && (word == "-e" || word == "-f"):
+			hasScript = true
+			index++
+		case strings.HasPrefix(word, "-"):
+		case !hasScript:
+			hasScript = true
+		default:
+			paths = append(paths, word)
+		}
+	}
+	if len(paths) == 0 {
+		return ""
+	}
+	return strings.TrimPrefix(paths[len(paths)-1], "./")
+}
+
+// temporaryPrefixes start the paths of files that are not part of the work, such as the log of a check.
+var temporaryPrefixes = []string{"/tmp/", "/private/tmp/", "$TMPDIR", "${TMPDIR"}
+
+// changesWork reports whether a program edits files that are part of the work. A program that only sends its output to a temporary file does not.
+func changesWork(program bashcall.Program) bool {
+	program.Outputs = slices.DeleteFunc(slices.Clone(program.Outputs), func(output string) bool {
+		return slices.ContainsFunc(temporaryPrefixes, func(prefix string) bool { return strings.HasPrefix(output, prefix) })
+	})
+	return program.Edits()
+}
+
+// editText returns the text of a command in which the names of edited files are looked up. It covers the whole command, because the name can stand in another program of the same pipe or loop. Programs that only print a file are left out, so that a file read next to the edit does not count as edited.
+func editText(programs []bashcall.Program) string {
+	var builder strings.Builder
+	for _, program := range programs {
+		if readTarget(program) == "" {
+			builder.WriteString(strings.Join(slices.Concat(program.Words, program.Outputs), " ") + "\n" + program.Input)
+		}
+	}
+	return builder.String()
+}
+
+// showsChanges reports whether a program prints the changes in the working tree.
+func showsChanges(program bashcall.Program) bool {
+	return len(program.Words) > 1 && program.Words[0] == "git" && slices.Contains(program.Words[1:], "diff")
+}
+
+// preparations are the programs that come before the one that a command is about.
+var preparations = []string{"cd", "echo", "printf", "set", "export", "sleep", "true"}
+
+// checkName returns the first program of a command that does more than prepare, with its arguments, or nothing when there is none. Two commands with the same name make the same check, also when they shorten its output in another way.
+func checkName(programs []bashcall.Program) string {
+	for _, program := range programs {
+		if len(program.Words) > 0 && !slices.Contains(preparations, program.Words[0]) {
+			return strings.Join(program.Words, " ")
+		}
+	}
+	return ""
+}
 
 // gutterLinePattern matches pasted cat -n or nl -ba line-number gutters inside a patch hunk (for example "   12\tcode" or "  12  code").
 var gutterLinePattern = regexp.MustCompile(`(?m)^[ +-]?\s*\d+(?:\t|\s{2,})\S`)
@@ -602,6 +691,10 @@ func analyzeHistoryEvents(eventsJSON []byte) historyMetrics {
 		}
 	}
 	pendingPatchWithGutter := map[string]bool{}
+	// editTexts are the texts of all edits so far, and editsSeen is the number of them that a file had when the model last read it again.
+	editTexts := []string{}
+	editsSeen := map[string]int{}
+	checksAfterEdit := map[string]bool{}
 	for _, event := range parsed.Events {
 		switch event.Kind {
 		case "assistant_turn":
@@ -611,7 +704,11 @@ func analyzeHistoryEvents(eventsJSON []byte) historyMetrics {
 			if err := json.Unmarshal(event.Payload, &turn); err != nil {
 				continue
 			}
+			previousChecks := checksAfterEdit
+			checksAfterEdit = map[string]bool{}
+			editedInTurn, repeatedCheck := false, false
 			for _, call := range turn.Calls {
+				editedInCall, hasMore := false, false
 				commands := bashcall.Commands(call)
 				inSession := bashcall.IsSessionTool(call.Name)
 				if inSession && len(commands) > 0 {
@@ -626,24 +723,60 @@ func analyzeHistoryEvents(eventsJSON []byte) historyMetrics {
 					if cutTexts[trimmed] {
 						metrics.repeatedAfterCut++
 					}
-					if isEditCommand(trimmed) {
-						clear(cutTexts)
-						for filePath, reads := range readCountByFile {
-							if reads > 1 && strings.Contains(trimmed, filePath) {
-								metrics.rereadsBeforeEdit += reads - 1
-								readCountByFile[filePath] = 1
-							}
+					programs := bashcall.Programs(trimmed)
+					check := checkName(programs)
+					if editedInCall {
+						hasMore = true
+						if check != "" {
+							checksAfterEdit[check] = true
 						}
-						if (strings.Contains(trimmed, "apply_patch") || strings.Contains(trimmed, "applypatch")) && gutterLinePattern.MatchString(trimmed) {
-							pendingPatchWithGutter[call.ID] = true
-						}
-						continue
 					}
-					if match := readCommandPattern.FindStringSubmatch(trimmed); len(match) == 2 {
-						target := strings.TrimPrefix(match[1], "./")
-						readCountByFile[target]++
+					for _, program := range programs {
+						if program.Edits() && !inSession {
+							// The scripts of a session run one after another, so nothing can read the old files there.
+							editedInCall = true
+						}
+						if changesWork(program) {
+							clear(cutTexts)
+							editedInTurn = true
+							text := editText(programs)
+							editTexts = append(editTexts, text)
+							for filePath, reads := range readCountByFile {
+								if reads > 1 && strings.Contains(text, filePath) {
+									metrics.rereadsBeforeEdit += reads - 1
+									readCountByFile[filePath] = 1
+								}
+							}
+							if (strings.Contains(text, "apply_patch") || strings.Contains(text, "applypatch")) && gutterLinePattern.MatchString(text) {
+								pendingPatchWithGutter[call.ID] = true
+							}
+							continue
+						}
+						target := readTarget(program)
+						if target != "" {
+							readCountByFile[target]++
+						}
+						if target == "" && !showsChanges(program) {
+							continue
+						}
+						if slices.ContainsFunc(editTexts[editsSeen[target]:], func(text string) bool { return strings.Contains(text, target) }) {
+							metrics.rereadsAfterEdit++
+						}
+						editsSeen[target] = len(editTexts)
+					}
+					if !editedInTurn && previousChecks[check] {
+						repeatedCheck = true
 					}
 				}
+				if editedInCall {
+					metrics.editCalls++
+				}
+				if hasMore {
+					metrics.editCallsWithMore++
+				}
+			}
+			if repeatedCheck {
+				metrics.repeatedChecks++
 			}
 		case "tool_result":
 			var result deliveredResult
@@ -670,16 +803,6 @@ func analyzeHistoryEvents(eventsJSON []byte) historyMetrics {
 		}
 	}
 	return metrics
-}
-
-// isEditCommand reports whether a Bash command appears to modify files (apply_patch, patch, sed -i, or output redirection).
-func isEditCommand(commandText string) bool {
-	return strings.Contains(commandText, "apply_patch") ||
-		strings.Contains(commandText, "applypatch") ||
-		strings.Contains(commandText, "sed -i") ||
-		strings.Contains(commandText, " > ") ||
-		strings.Contains(commandText, "cat >") ||
-		strings.Contains(commandText, "tee ")
 }
 
 // CompareReports compares matching models across baseline and candidate suite reports and returns per-model pass rates and changed task results.
@@ -770,6 +893,16 @@ func FormatReport(report SuiteReport) string {
 			taskResult.TaskID, verdict, taskResult.Steps, billed, cost,
 			fmt.Sprintf("%.1fs", float64(taskResult.ElapsedMS)/1000.0),
 			len(taskResult.UnexpectedFiles), taskResult.RereadsBeforeEdit, taskResult.GutterPatchFailures, taskResult.RepeatedAfterCut, taskResult.SessionCalls, taskResult.SessionScripts)
+	}
+	editCalls, withMore, repeatedChecks, rereads := 0, 0, 0, 0
+	for _, taskResult := range report.Results {
+		editCalls += taskResult.EditCalls
+		withMore += taskResult.EditCallsWithMore
+		repeatedChecks += taskResult.RepeatedChecks
+		rereads += taskResult.RereadsAfterEdit
+	}
+	if editCalls > 0 || rereads > 0 {
+		fmt.Fprintf(&builder, "Calls with an edit: %d. With another command after the edit: %d. Steps that repeated such a command: %d. Files read again after an edit: %d\n", editCalls, withMore, repeatedChecks, rereads)
 	}
 	if rightAnswers > 0 {
 		fmt.Fprintf(&builder, "Failed with a right answer: %d\n", rightAnswers)

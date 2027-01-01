@@ -85,34 +85,13 @@ func openedHeredocs(line string, quote *byte) []heredoc {
 		case strings.HasPrefix(rest, "<<<"):
 			index += 2
 		case strings.HasPrefix(rest, "<<") && arithmetic == 0:
-			position := index + 2
-			tabs := position < len(line) && line[position] == '-'
-			if tabs {
-				position++
-			}
-			for position < len(line) && (line[position] == ' ' || line[position] == '\t') {
-				position++
-			}
-			var delimiter byte
-			if position < len(line) && (line[position] == '\'' || line[position] == '"' || line[position] == '\\') {
-				delimiter = line[position]
-				position++
-			}
-			word := heredocWord.FindString(line[position:])
-			if word == "" {
+			document, length := readHeredoc(rest)
+			if length == 0 {
 				index++
 				continue
 			}
-			position += len(word)
-			if delimiter == '\'' || delimiter == '"' {
-				if position >= len(line) || line[position] != delimiter {
-					index++
-					continue
-				}
-				position++
-			}
-			opened = append(opened, heredoc{word: word, tabs: tabs})
-			index = position - 1
+			opened = append(opened, document)
+			index += length - 1
 		}
 	}
 	return opened
@@ -122,6 +101,35 @@ func openedHeredocs(line string, quote *byte) []heredoc {
 type heredoc struct {
 	word string
 	tabs bool
+}
+
+// readHeredoc reads the operator << at the start of text and the word after it. It returns the heredoc that they open and the number of bytes they take, which is zero when no word follows.
+func readHeredoc(text string) (heredoc, int) {
+	position := len("<<")
+	tabs := position < len(text) && text[position] == '-'
+	if tabs {
+		position++
+	}
+	for position < len(text) && (text[position] == ' ' || text[position] == '\t') {
+		position++
+	}
+	var delimiter byte
+	if position < len(text) && (text[position] == '\'' || text[position] == '"' || text[position] == '\\') {
+		delimiter = text[position]
+		position++
+	}
+	word := heredocWord.FindString(text[position:])
+	if word == "" {
+		return heredoc{}, 0
+	}
+	position += len(word)
+	if delimiter == '\'' || delimiter == '"' {
+		if position >= len(text) || text[position] != delimiter {
+			return heredoc{}, 0
+		}
+		position++
+	}
+	return heredoc{word: word, tabs: tabs}, position
 }
 
 // scanHeredocs reads text line by line and returns the heredocs still open at its end, starting from those already open before it. A line inside a heredoc can only close it; only lines outside one can open new ones.
