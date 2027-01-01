@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/baseurl"
@@ -17,6 +18,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/provider/openaiauth"
 	"github.com/RedKenrok/uio-coding-agent/internal/provider/transport"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // preparedRun is a run resolved from settings but not yet admitted: the admission to record and the plan, effort and endpoint that build its provider.
@@ -34,6 +36,8 @@ type preparedRun struct {
 	schema []byte
 	// autoModelNote is printed once on stderr when uio picked a default provider from available credentials because no model was explicitly configured.
 	autoModelNote string
+	// limitsNote is printed once on stderr when uio asked the server for the model's limits and has to assume them anyway.
+	limitsNote string
 	// carried is what the conversation keeps from its earlier prompts.
 	carried store.Carried
 	// keys holds the credentials that the run's providers resolved. Copies of the prepared run share it, so the Bash tool also knows those of a compaction request.
@@ -45,7 +49,7 @@ func prepareRun(ctx context.Context, dependencies Dependencies, overrides config
 	return prepareRunWithLookup(ctx, dependencies, overrides, conversation, run, true)
 }
 
-// prepareRunWithLookup resolves the model, limits and delegation policy of a run. allowModelLookup permits querying oiu's /v1/models endpoint when oiu is auto-selected and has no fresh cached listing yet; --dry-run sets it to false so previews never contact a provider.
+// prepareRunWithLookup resolves the model, limits and delegation policy of a run. allowModelLookup permits asking a server for its model list, when oiu is auto-selected or nothing states the limits of the chosen model, and no fresh list is saved; --dry-run sets it to false so previews never contact a provider.
 func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overrides config.Overrides, conversation store.Conversation, run core.Run, allowModelLookup bool) (preparedRun, error) {
 	admission := core.Admission{Run: run}
 	catalog, parent := dependencies.Catalog, dependencies.Parent
@@ -65,12 +69,13 @@ func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overri
 		}
 	}
 	PrimaryChoice(&catalog.Loaded, overrides, previousModel, previousEffort, carried.Subagents, conversation.ID, parent)
+	keys := &resolvedKeys{}
 	autoModelNote := ""
 	if parent == nil && previousModel == "" && overrides.Model == nil && !catalog.Present("model") {
 		chosenModel, reason, fromCredentials := config.ChooseDefaultModel(catalog.Loaded, openaiauth.HasCredentials(dependencies.DataDirectory))
 		if fromCredentials {
 			if chosenModel == config.OIUProviderName+"/" {
-				resolvedModel, err := resolveOIUDefaultModel(ctx, &catalog, allowModelLookup)
+				resolvedModel, err := resolveOIUDefaultModel(ctx, &catalog, keys, allowModelLookup)
 				if err != nil {
 					return preparedRun{}, err
 				}
@@ -81,6 +86,10 @@ func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overri
 			autoModelNote = fmt.Sprintf("uio: using %s (from %s); pin it with: uio settings set model %s", chosenModel, reason, chosenModel)
 		}
 	}
+	unknownLimits, unsaved := false, error(nil)
+	if allowModelLookup {
+		unknownLimits, unsaved = lookUpLimits(ctx, &catalog, keys)
+	}
 	effort := catalog.Effort
 	plan, err := catalog.Plan(catalog.Model, effort)
 	if err != nil {
@@ -88,6 +97,10 @@ func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overri
 			err = fmt.Errorf("%w; supply a supported --effort or start a fresh child", err)
 		}
 		return preparedRun{}, exitcode.With(core.ExitUsage, err)
+	}
+	limitsNote := ""
+	if unknownLimits {
+		limitsNote = unknownLimitsNote(plan, unsaved)
 	}
 	model, capability := plan.Model, plan.Capability
 	endpoint := catalog.Providers[plan.Provider]
@@ -131,11 +144,11 @@ func prepareRunWithLookup(ctx context.Context, dependencies Dependencies, overri
 	admission.OmitImages = capability.ImageInput != "supported"
 	admission.OmitDocuments = capability.PDFInput != "supported"
 	admission.ReplayFingerprint = catalog.ReplayFingerprint(model, capability)
-	return preparedRun{catalog: catalog, admission: admission, plan: plan, effort: effort, endpoint: endpoint, autoModelNote: autoModelNote, carried: carried, keys: &resolvedKeys{}}, nil
+	return preparedRun{catalog: catalog, admission: admission, plan: plan, effort: effort, endpoint: endpoint, autoModelNote: autoModelNote, limitsNote: limitsNote, carried: carried, keys: keys}, nil
 }
 
 // resolveOIUDefaultModel picks the first model served by oiu when oiu is auto-selected from discovery. It reuses a fresh cached listing when available and otherwise queries oiu's /v1/models endpoint and caches the result so deployed limits apply on the first prompt.
-func resolveOIUDefaultModel(ctx context.Context, catalog *models.Catalog, allowModelLookup bool) (string, error) {
+func resolveOIUDefaultModel(ctx context.Context, catalog *models.Catalog, keys *resolvedKeys, allowModelLookup bool) (string, error) {
 	listed := catalog.ListedModels(config.OIUProviderName)
 	if generation, saved := catalog.ListingObservation(config.OIUProviderName); saved && !generation.Stale(time.Now()) && len(listed) > 0 {
 		return config.OIUProviderName + "/" + listed[0], nil
@@ -146,26 +159,83 @@ func resolveOIUDefaultModel(ctx context.Context, catalog *models.Catalog, allowM
 		}
 		return config.OIUProviderName + "/(first-listed-model)", nil
 	}
-	endpoint := catalog.Providers[config.OIUProviderName]
-	key, err := config.ResolveAPIKey(ctx, config.OIUProviderName, endpoint)
+	key, err := keys.resolve(ctx, config.OIUProviderName, catalog.Providers[config.OIUProviderName])
 	if err != nil {
 		return "", exitcode.With(core.ExitProviderAccess, err)
 	}
-	generation, err := listing.Fetch(ctx, models.ProviderSource(config.OIUProviderName, endpoint), key, nil)
+	generation, _, err := fetchListing(ctx, catalog, config.OIUProviderName, key)
 	if err != nil {
 		return "", exitcode.With(core.ExitProviderRetry, err)
 	}
 	if len(generation.Models) == 0 {
 		return "", exitcode.With(core.ExitUsage, errors.New("oiu lists no models; load a model in oiu or pass --model"))
 	}
-	if catalog.Path != "" && models.ValidateProviderData(generation) == nil {
-		if writeErr := listing.Write(ctx, filepath.Dir(catalog.Path), generation, models.CatalogValidation()); writeErr == nil {
-			if reloaded, loadErr := models.Load(catalog.Loaded); loadErr == nil {
-				*catalog = reloaded
-			}
-		}
-	}
 	return config.OIUProviderName + "/" + generation.Models[0].ID, nil
+}
+
+// fetchListing downloads the model list of provider, saves it as "uio models" does and reloads catalog with it. unsaved says why a downloaded list could not be saved, after which catalog lacks it.
+func fetchListing(ctx context.Context, catalog *models.Catalog, provider, key string) (generation listing.Generation, unsaved, err error) {
+	generation, err = listing.Fetch(ctx, models.ProviderSource(provider, catalog.Providers[provider]), key, nil)
+	if err != nil || len(generation.Models) == 0 || catalog.Path == "" {
+		return generation, nil, err
+	}
+	if unsaved = models.ValidateProviderData(generation); unsaved != nil {
+		return generation, unsaved, nil
+	}
+	unsaved = listing.Write(ctx, filepath.Dir(catalog.Path), generation, models.CatalogValidation())
+	// Another process can have saved a newer list in the meantime, which refuses this one, so the saved list is read in both cases.
+	if reloaded, loadErr := models.Load(catalog.Loaded); loadErr == nil {
+		*catalog = reloaded
+	}
+	return generation, unsaved, nil
+}
+
+// limitsLookupTimeout bounds the request for the limits of a model, because the user waits for it before the prompt is sent. The longest list measured, one megabyte from OpenRouter, took 0.2 seconds.
+const limitsLookupTimeout = 2 * time.Second
+
+// lookUpLimits asks the server of the chosen model for its model list when uio would otherwise guess the model's limits, and reloads catalog with the answer. It never fails the run. It reports whether it asked and the limits stay unknown, and why a list could not be saved. A saved list, and a server without a usable one, both keep later prompts from asking again for as long as a list counts as current.
+func lookUpLimits(ctx context.Context, catalog *models.Catalog, keys *resolvedKeys) (unknown bool, unsaved error) {
+	// The run reports an unusable model name itself, with the effort that this call leaves out because only a record can allow one.
+	model, _, err := catalog.Resolve(catalog.Model, "")
+	if err != nil || !catalog.LacksLimits(model) {
+		return false, nil
+	}
+	provider, _, _ := strings.Cut(model, "/")
+	endpoint, folder := catalog.Providers[provider], filepath.Dir(catalog.Path)
+	source, now := models.ProviderSource(provider, endpoint), time.Now()
+	if generation, saved := catalog.ListingObservation(provider); saved && !generation.Stale(now) || catalog.Path != "" && listing.Refused(folder, source, now) {
+		return false, nil
+	}
+	key, err := keys.resolve(ctx, provider, endpoint)
+	if err != nil || key == "" && endpoint.KeyEnv != "" {
+		// The request of the run needs the same key and explains what is missing.
+		return false, nil
+	}
+	lookup, cancel := context.WithTimeout(ctx, limitsLookupTimeout)
+	defer cancel()
+	generation, unsaved, err := fetchListing(lookup, catalog, provider, key)
+	if ctx.Err() != nil || !catalog.LacksLimits(model) {
+		return false, nil
+	}
+	var temporary *listing.TemporaryError
+	if lasting := err != nil && !errors.As(err, &temporary) || err == nil && len(generation.Models) == 0; lasting && catalog.Path != "" {
+		// Without the file, the next prompt asks again, which is only slower.
+		_ = listing.RememberRefusal(folder, source)
+	}
+	return true, unsaved
+}
+
+// unknownLimitsNote names the limits that plan assumes after a lookup without a result. It leaves out a window that a setting caps, because that one is the user's choice.
+func unknownLimitsNote(plan models.RunPlan, unsaved error) string {
+	assumed := fmt.Sprintf("an output of %d tokens", plan.MaxOutput)
+	if plan.WindowAssumed {
+		assumed = fmt.Sprintf("a window of %d and %s", plan.Capability.Context, assumed)
+	}
+	reason := ""
+	if unsaved != nil {
+		reason = " (its model list could not be saved: " + textutil.Redact(unsaved.Error()) + ")"
+	}
+	return fmt.Sprintf("uio: the limits of %s are unknown%s, so uio assumes %s; correct them with context_window and max_output_tokens under [models.%q]", plan.Model, reason, assumed, plan.Model)
 }
 
 // checkFrozenTools refuses a conversation whose frozen tool schema this build cannot honor. Requests declare the schema even while tool access is revoked, so the check applies to every run that declares tools. Summary generation sends no tools and does not call it.

@@ -135,18 +135,25 @@ func Fetch(ctx context.Context, source Source, key string, supplied *http.Client
 		if err != nil {
 			// Explain returns the same value when it has nothing to add, so identity, not equivalence, tells the two apart.
 			if explained := address.Explain(err); explained != err { //nolint:errorlint
-				return generation, explained
+				return generation, &TemporaryError{explained}
 			}
-			return generation, transportFailure(err, key)
+			return generation, &TemporaryError{transportFailure(err, key)}
 		}
 		body, readErr := io.ReadAll(io.LimitReader(response.Body, int64(MaxBytes-total)+1))
 		closeErr := response.Body.Close()
 		total += len(body)
-		if response.StatusCode != http.StatusOK {
-			return generation, fmt.Errorf("model metadata HTTP %d", response.StatusCode)
+		if status := response.StatusCode; status != http.StatusOK {
+			failure := fmt.Errorf("model metadata HTTP %d", status)
+			if status == http.StatusNotFound || status == http.StatusMethodNotAllowed || status == http.StatusNotImplemented {
+				return generation, failure
+			}
+			return generation, &TemporaryError{failure}
 		}
-		if readErr != nil || closeErr != nil || total > MaxBytes {
-			return generation, errors.New("model metadata body failed or exceeds byte limit")
+		if (readErr != nil || closeErr != nil) && total <= MaxBytes {
+			return generation, &TemporaryError{errors.New("model metadata body failed")}
+		}
+		if total > MaxBytes {
+			return generation, errors.New("model metadata exceeds byte limit")
 		}
 		models, next, skipped, err := parse(body, source)
 		if err != nil {
@@ -325,6 +332,15 @@ func sameOriginRedirect(request *http.Request, via []*http.Request) error {
 	}
 	return nil
 }
+
+// TemporaryError reports a failure that can be gone at the next attempt, such as a server that is off or busy, or a wrong key. Any other error of Fetch means that the server has no list uio can use.
+type TemporaryError struct{ Err error }
+
+// Error gives the reason without the address or the key.
+func (temporary *TemporaryError) Error() string { return temporary.Err.Error() }
+
+// Unwrap exposes the reason to errors.Is and errors.As.
+func (temporary *TemporaryError) Unwrap() error { return temporary.Err }
 
 // transportFailure says why the listing could not be downloaded, such as a refused certificate, a failed name lookup or a proxy error, without the address, which can carry a credential, or the key.
 func transportFailure(err error, key string) error {

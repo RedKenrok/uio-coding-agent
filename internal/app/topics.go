@@ -99,7 +99,7 @@ Config folder: $XDG_CONFIG_HOME/uio, normally ~/.config/uio (also on macOS)
   config.toml            user settings; uio settings set writes here
   AGENTS.md              global instructions loaded before project AGENTS.md
   skills/                global skills, merged with the project's skills
-  provider-models-*.json saved model lists; uio models refresh writes them
+  provider-models-*.json saved model lists; uio models and prompts write them
 
 Project, found from the working directory up to the Git root:
   AGENTS.md              project instructions (uio help project)

@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -23,6 +24,34 @@ const secretFileBytes = 64 << 10
 type resolvedKeys struct {
 	mutex   sync.Mutex
 	secrets []textutil.Secret
+	// resolving lets one goroutine at a time resolve keys, so api_key_command runs once although the limits lookup, the run and its compactions all need the key.
+	resolving sync.Mutex
+	resolved  map[string]resolvedKey
+}
+
+// resolvedKey is the outcome of resolving the key of one provider.
+type resolvedKey struct {
+	value string
+	err   error
+}
+
+// resolve returns the API key of provider and records it. It runs api_key_command only the first time.
+func (keys *resolvedKeys) resolve(ctx context.Context, provider string, endpoint config.Endpoint) (string, error) {
+	if keys == nil {
+		return config.ResolveAPIKey(ctx, provider, endpoint)
+	}
+	keys.resolving.Lock()
+	defer keys.resolving.Unlock()
+	outcome, known := keys.resolved[provider]
+	if !known {
+		outcome.value, outcome.err = config.ResolveAPIKey(ctx, provider, endpoint)
+		if keys.resolved == nil {
+			keys.resolved = map[string]resolvedKey{}
+		}
+		keys.resolved[provider] = outcome
+		keys.add(provider+" API key", outcome.value)
+	}
+	return outcome.value, outcome.err
 }
 
 // add records a credential under the name that replaces it in output.

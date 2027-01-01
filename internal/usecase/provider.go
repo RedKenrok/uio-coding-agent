@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
@@ -60,15 +59,8 @@ func newProvider(dependencies Dependencies, catalog models.Catalog, run core.Run
 	}
 	if endpoint.KeyCommand != "" || (endpoint.KeyEnv == "" && endpoint.KeyFile != "") {
 		options.Key = ""
-		var once sync.Once
-		var resolved string
-		var resolveErr error
 		options.KeyFunc = func(resolveCtx context.Context) (string, error) {
-			once.Do(func() {
-				resolved, resolveErr = config.ResolveAPIKey(resolveCtx, providerName, endpoint)
-				prepared.keys.add(providerName+" API key", resolved)
-			})
-			return resolved, resolveErr
+			return prepared.keys.resolve(resolveCtx, providerName, endpoint)
 		}
 	}
 	if presentation := dependencies.Presentation; presentation != nil {

@@ -382,6 +382,11 @@ type chatCall struct {
 func newChatServer(t *testing.T, reply func(count int, model, last string) chatReply) *chatServer {
 	server := &chatServer{reply: reply}
 	server.server = httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodGet {
+			// uio asks for the limits of a model that the settings do not state. That is no request to the model, so it takes no reply of the script.
+			http.NotFound(responseWriter, request)
+			return
+		}
 		content, _ := io.ReadAll(request.Body)
 		var payload struct {
 			Model    string `json:"model"`
