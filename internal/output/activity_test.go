@@ -139,30 +139,30 @@ func TestToolsLevelShowsLiveStatusLine(t *testing.T) {
 func TestActivityDescription(t *testing.T) {
 	now := time.Now()
 	progress := &activity{started: now.Add(-1500 * time.Millisecond)}
-	if got := progress.describe(now, 80); got != "1.5s ." {
+	if got := progress.describe(now, 80); got != "2s ." {
 		t.Fatal(got)
 	}
 	progress.compacting = true
-	if got := progress.describe(now, 80); got != "1.5s compacting the history ." {
+	if got := progress.describe(now, 80); got != "2s compacting the history ." {
 		t.Fatal(got)
 	}
 	progress.compacting = false
 	progress.running = []runningCommand{{call: "1", text: "sleep 5"}, {call: "2", text: "uio --name helper task"}}
 	progress.frame = spinnerTicks
-	if got := progress.describe(now, 80); got != "1.5s .." {
+	if got := progress.describe(now, 80); got != "2s .." {
 		t.Fatal(got)
 	}
 	progress.subagents = []SubagentCommand{{Name: "helper", ParentCallID: "2", CallName: "bash", Command: "make"}}
-	if got := progress.describe(now, 80); got != "1.5s helper: make .." {
+	if got := progress.describe(now, 80); got != "2s helper: make .." {
 		t.Fatal(got)
 	}
 	// A narrow terminal cuts the command, not the spinner.
-	if got := progress.describe(now, 16); got != "1.5s helper: .." {
+	if got := progress.describe(now, 14); got != "2s helper: .." {
 		t.Fatal(got)
 	}
 	// A frame stays for several ticks, and the first one follows the last.
 	progress.subagents = nil
-	for frame, want := range map[int]string{spinnerTicks - 1: "1.5s .", 2 * spinnerTicks: "1.5s ...", 3 * spinnerTicks: "1.5s ."} {
+	for frame, want := range map[int]string{spinnerTicks - 1: "2s .", 2 * spinnerTicks: "2s ...", 3 * spinnerTicks: "2s ."} {
 		progress.frame = frame
 		if got := progress.describe(now, 80); got != want {
 			t.Fatal(frame, got)
@@ -223,7 +223,7 @@ func TestStatusLineKeepsItsPlace(t *testing.T) {
 	presentation := NewPresentation("terminal", slave, slave, true)
 	presentation.StartActivity("tools", true)
 	command := core.Command{Call: core.Call{ID: "1", Name: "bash"}, Count: 1, Text: "sleep 60"}
-	elapsed := regexp.MustCompile(`[0-9]+\.[0-9]s \.{1,3}`)
+	elapsed := regexp.MustCompile(`(?:[0-9]+m )?[0-9]+s \.{1,3}`)
 	var output string
 	check := func(name string, step func(), want ...string) {
 		t.Helper()
@@ -251,7 +251,7 @@ func TestStatusLineKeepsItsPlace(t *testing.T) {
 		presentation.CloseActivity()
 		_ = presentation.Answer("Done!\n")
 		_ = presentation.Summary("tools", 2, 67900*time.Millisecond, summaryFinished, Footer{Model: "chatgpt/gpt-6.3-astra", Effort: "medium", Usage: core.Usage{Input: 1400, Output: 66}}, "completed")
-	}, "", "Starting a pause.", "", "> sleep 60", "< exit 0 (no output, 60.1s)", "", "Done!", "", "67.9s 18:42 chatgpt/astra-6.3/medium turns 2 in 1.4k out 66")
+	}, "", "Starting a pause.", "", "> sleep 60", "< exit 0 (no output, 60.1s)", "", "Done!", "", "1m 8s 18:42 chatgpt/astra-6.3/medium turns 2 in 1.4k out 66")
 }
 
 // TestActivityTickAndStreamingKeepLineHidden protects streamed model text: while it streams, neither a tick nor a phase change may redraw the status line, because the text can end mid-line and the redraw would erase it.

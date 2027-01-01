@@ -181,10 +181,10 @@ func TestCompletionSummary(t *testing.T) {
 		want          string
 	}{
 		{"quiet", "completed", 3, &cost, ""},
-		{"compact", "completed", 3, &cost, "0.9s 18:42 anthropic/opus-5.6/high ↹3 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
-		{"tools", "failed", 1, nil, "failed 0.9s 18:42 anthropic/opus-5.6/high ↹1 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
-		{"tools", "cancelled", 0, nil, "cancelled 0.9s 18:42 anthropic/opus-5.6/high ↹0 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
-		{"verbose", "completed", 3, &cost, "Time: 0.9s\nFinished: 2027-01-01 18:42\nModel: anthropic/claude-opus-5-6\nEffort: high\nTurns: 3\nInput tokens: 500\nOutput tokens: 80\nCached tokens: 400\nCache hit rate: 80.0%\nCache write tokens: unknown\nBilled tokens: 180\nEstimated cost: <$0.001\nContext: 0.1% of 272k\n"},
+		{"compact", "completed", 3, &cost, "1s 18:42 anthropic/opus-5.6/high ↹3 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"tools", "failed", 1, nil, "failed 1s 18:42 anthropic/opus-5.6/high ↹1 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"tools", "cancelled", 0, nil, "cancelled 1s 18:42 anthropic/opus-5.6/high ↹0 ↑500 ↓80 ↻400/80.0% ○0.1%/272k\n"},
+		{"verbose", "completed", 3, &cost, "Time: 1s\nFinished: 2027-01-01 18:42\nModel: anthropic/claude-opus-5-6\nEffort: high\nTurns: 3\nInput tokens: 500\nOutput tokens: 80\nCached tokens: 400\nCache hit rate: 80.0%\nCache write tokens: unknown\nBilled tokens: 180\nEstimated cost: <$0.001\nContext: 0.1% of 272k\n"},
 	} {
 		reader, writer, err := os.Pipe()
 		if err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/exitcode"
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // usageRow is one settled model request: the input it carried, how much of that input the provider read from or wrote to its prompt cache, what it generated and how long that took. Counters the provider did not report stay null rather than zero, so a missing report never looks like a cache miss or a request without reasoning.
@@ -293,12 +294,12 @@ func partial(text string, missing int, known bool, word string) string {
 	return fmt.Sprintf("%s (+ %d %s)", text, missing, word)
 }
 
-// seconds writes a stored duration the way the completion summary writes a run's time.
+// seconds writes a stored duration with one decimal, because one model request can take less than a second.
 func seconds(milliseconds *int64) string {
 	if milliseconds == nil {
 		return "unknown"
 	}
-	return output.Elapsed(time.Duration(*milliseconds) * time.Millisecond)
+	return textutil.Duration(time.Duration(*milliseconds) * time.Millisecond)
 }
 
 // rate writes an output rate in tokens per second, or unknown.

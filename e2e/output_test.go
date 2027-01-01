@@ -155,7 +155,7 @@ func TestFooterRedirectedAndASCII(t *testing.T) {
 				}
 			}
 			// The footer is the first line that starts with the elapsed time, which varies with machine load, so only its format is checked.
-			elapsed := regexp.MustCompile(`(?m)^(Time: )?[0-9]+\.[0-9]s`)
+			elapsed := regexp.MustCompile(`(?m)^(Time: )?(?:[0-9]+m )?[0-9]+s`)
 			if start := elapsed.FindStringIndex(got); start != nil {
 				got = elapsed.ReplaceAllString(got[start[0]:], "${1}Ts")
 				got = regexp.MustCompile(`[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}`).ReplaceAllString(got, "DATE HH:MM")

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
-	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
 // Footer is what the completion summary reports about one run: the token counters and cost of the run answering the latest message, and how full the context window is after it. It is pure data so the formatting rules can be tested without a store or terminal.
@@ -224,7 +223,7 @@ func modelLabel(model, effort string) string {
 	return model
 }
 
-// Summary closes a run with one line: elapsed time, the time of day in the zone of finished, model, turns (model requests) and the footer's segments, such as "4.4s 18:42 chatgpt/astra-6.3/medium ↹1 ↑481 ↓5 ...". The parts that change least come first. A run that did not complete starts with its status, so an interrupted or failed run is not read as a normal one. The verbose level prints the same values as one labeled line each.
+// Summary closes a run with one line: elapsed time, the time of day in the zone of finished, model, turns (model requests) and the footer's segments, such as "4s 18:42 chatgpt/astra-6.3/medium ↹1 ↑481 ↓5 ...". The parts that change least come first. A run that did not complete starts with its status, so an interrupted or failed run is not read as a normal one. The verbose level prints the same values as one labeled line each.
 func (presentation *Presentation) Summary(level string, steps int, duration time.Duration, finished time.Time, footer Footer, status string) error {
 	if level == "quiet" {
 		return nil
@@ -280,8 +279,14 @@ func utf8Locale(getenv func(string) string) bool {
 	return false
 }
 
-// Elapsed writes a run's duration the way the completion summary does, such as "4.4s".
-func Elapsed(duration time.Duration) string { return textutil.Duration(duration) }
+// Elapsed writes a run's duration the way the completion summary does: rounded to whole seconds, with minutes from one minute on, such as "4s" or "2m 3s".
+func Elapsed(duration time.Duration) string {
+	seconds := int64(duration.Round(time.Second) / time.Second)
+	if seconds < 60 {
+		return fmt.Sprintf("%ds", seconds)
+	}
+	return fmt.Sprintf("%dm %ds", seconds/60, seconds%60)
+}
 
 // FooterCells are the footer's segments as table cells, for views that list several runs and must show the same numbers the summary printed when each run ended. A value the summary would leave out reads "unknown", because a table cell cannot simply disappear.
 type FooterCells struct {
