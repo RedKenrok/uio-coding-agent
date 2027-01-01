@@ -13,3 +13,4 @@ Helper programs and verification scripts used during development, testing, and r
 - `schemainfo/`, `upgrade-fixture.sh`: SQLite schema inspection and upgrade fixture checks.
 - `smoke.sh`: black-box smoke test against a compiled `uio` binary (`make smoke`).
 - `tokencount/`: token counting utility for prompt and compaction measurements.
+- `write-trace/`: library that counts what a process writes to disk, for `bench --write-trace`.

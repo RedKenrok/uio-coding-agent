@@ -36,6 +36,10 @@ type measurementControls struct {
 	godebug string
 	// seedAllArms rotates seed turns through the compared binaries, so state a build writes on its first invocation against a database is already present when its samples run, as it is after any earlier invocation of that build.
 	seedAllArms bool
+	// writeTrace is the compiled library of tools/write-trace, or empty to count no disk writes.
+	writeTrace string
+	// databaseCopy is the file that receives the database after the last sample, or empty to keep none. It holds synthetic content only.
+	databaseCopy string
 }
 
 // cacheResidency is the helper's report of how many database pages were resident in the operating system page cache before and after the control step. It lets the benchmark prove that a cold run really started cold.
