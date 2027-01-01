@@ -110,6 +110,23 @@ Outputs appear in the order in which the commands finished. These labels mark co
 
 `tools.output_tokens` bounds the output of each command, not of the call.
 
+### Edits in a list
+
+With `tools.check_order = "wait"`, a command that stands after an edit in the same list starts when that edit has ended, or after 5 seconds. So a test reads the new files:
+
+```json
+{"commands": ["sed -i '' 's/dbl/double/g' lib/math.sh", "sh ./test.sh"]}
+```
+
+- **What counts as an edit:** `apply_patch`, `git apply`, `patch`, `sed -i`, `perl -i`, `sd` and `tee`, also when `find` or `xargs` starts them, and output that goes to a file with `>` or `>>`. Options that only report, such as `git apply --check`, do not count. Edits by other programs, such as a formatter, are not recognised.
+- **What still runs at once:** the commands before the edit, lists without an edit, and the commands of other calls. But a script of [`bash_session`](#bash_session) still waits for the scripts before it, also when one of those waits for an edit.
+- **The limit of 5 seconds** is for commands that look like an edit but keep running, such as a server that writes to a log. The command after it may need that server.
+- **A failed edit** does not stop the commands after it. Use `&&` for that.
+- **Timeout:** the time limit of a command starts when the command starts.
+- **Early results:** a command that still waits is listed under `Not started yet, because an edit before them still runs; their results arrive automatically before a later request. Do not run them again:`.
+
+The setting is a trial. By default, all commands of a list start at once.
+
 ### When a call returns
 
 The last call of a turn waits up to 5 seconds for all of its commands to finish before returning early; earlier calls wait for every command to finish. When a command is still running after the 5-second grace window, the early result lists the other commands under `Still running; their results arrive automatically before a later request. Do not run them again or poll for them:`. Before each later request, uio sends the outputs that finished since then as one note. The note starts with `Results of commands that were still running when call <provider call ID> returned:`. Their labelled outputs follow.
@@ -274,7 +291,7 @@ Every command of `bash` starts in a fresh shell. The tool `bash_session` runs a 
 
 The exit code is that of the script. Results, labels and the history show the script as the model wrote it.
 
-- **Order.** The scripts of a run run one after another, in the order of the calls. A script also waits for one of an earlier call that still runs, and it runs after one that failed or reached its timeout. Commands of `bash` do not wait.
+- **Order.** The scripts of a run run one after another, in the order of the calls. A script also waits for one of an earlier call that still runs, and it runs after one that failed or reached its timeout. Commands of `bash` do not wait for scripts.
 - **Other forms.** uio also accepts the script as a JSON string, as the one string field of an object under another name, or as a `commands` list, which becomes one script per entry. `timeout_seconds` and `verbatim` may be missing, or sent as text. An empty script, or one with a NUL character, runs nothing.
 - **Options.** A script can start with an option of [the command](#the-command), with or without the name of the command, such as `--reset` or `bash_session --list`. What follows the option runs in the session as usual.
 - **A changed setting.** The declaration of a conversation stays as it is. When the tool is turned off later, a call gets `bash_session is turned off. Nothing ran.` with status `not_run`. When it is turned on later, start a new conversation with `uio clear`, so the model learns about the tool.
@@ -320,7 +337,7 @@ A call of the command that runs no script has exit code 2 and says why.
     - a `status` of `timed_out` or `output_limit` when uio stopped the command, or `deadline` with an `exit_code` of `null` when the run reached its deadline
     - `"minified":{"transforms":[{"name","version"}],"bytes","minified_bytes"}` when the excerpt of the command was minified
     - `"saved_output"` (such as `"$UIO_OUTPUT/4.txt"`) when the label names a file with the whole output. A file that the marker names appears only in the text.
-  - After the delivered commands, `commands` lists `{"index","label","running":true}` for each command that is still running.
+  - After the delivered commands, `commands` lists `{"index","label","running":true}` for each command that has not ended, also when it still waits for [an edit](#edits-in-a-list).
 - `notice` with `reason` `late_results` (no `call_id`) has these fields:
   - `text`: the note that the model read
   - `calls`: a list of payloads in the `tool_result` form, each with the commands of one call that finished since the delivery of its result

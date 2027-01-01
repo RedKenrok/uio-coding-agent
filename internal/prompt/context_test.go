@@ -106,6 +106,8 @@ func TestSystemPrompt(t *testing.T) {
 		"unknown folder":     {func(rules *Rules) { rules.Directory = "" }, strings.Replace(whole, " in /repo", "", 1)},
 		"checks":             {func(rules *Rules) { rules.Settings.Checks = []string{"make test"} }, whole + "\n" + ChecksGuidance([]string{"make test"})},
 		"patch envelope":     {func(rules *Rules) { rules.Settings.EditFormat = "apply_patch" }, strings.Replace(whole, ShellEditGuidance, EditGuidance("apply_patch"), 1)},
+		"check advice":       {func(rules *Rules) { rules.Settings.CheckAdvice = true }, strings.Replace(whole, "Do not edit one file from parallel commands.", "Put an edit and its check in one command, joined with &&.", 1)},
+		"patch and advice":   {func(rules *Rules) { rules.Settings.EditFormat, rules.Settings.CheckAdvice = "apply_patch", true }, strings.Replace(whole, ShellEditGuidance, EditGuidance("apply_patch")+" Put an edit and its check in one command, joined with &&.", 1)},
 		"search and replace": {func(rules *Rules) { rules.Settings.EditFormat = "search_replace" }, strings.Replace(whole, ShellEditGuidance, EditGuidance("search_replace"), 1)},
 	} {
 		rules := full

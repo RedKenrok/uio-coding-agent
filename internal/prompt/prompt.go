@@ -38,7 +38,7 @@ func (rules Rules) Text() string {
 		lines = append(lines, "Non-exhaustive list of available Bash commands: "+strings.Join(rules.Commands, ", ")+".")
 	}
 	primary := rules.Role == core.RolePrimary
-	optional := []string{FileGuidance(rules.Settings.Images, rules.Settings.PDFs), EditGuidance(rules.Settings.EditFormat), rules.Settings.Sandbox}
+	optional := []string{FileGuidance(rules.Settings.Images, rules.Settings.PDFs), editRules(rules.Settings), rules.Settings.Sandbox}
 	if primary {
 		optional = append(optional, Delegation(rules.Subagents))
 	}

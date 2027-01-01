@@ -37,6 +37,9 @@ func (Tool) Read(call core.Call) []string { return bashcall.Commands(call) }
 // InOrder lets every command start at once, because the child of this tool shares nothing.
 func (Tool) InOrder(core.Command) bool { return false }
 
+// Edits lets every command start at once, because the child of this tool changes no files.
+func (Tool) Edits(core.Command) bool { return false }
+
 // Launch starts the child and walks it through the same steps as a real tool: authorize the tracked process, pause at the injected crash points, release the child, wait for its answer and collect its output. Three pipes synchronize the processes: "proceed" tells the child to start, "liveness" shows the child that the parent is still alive (the child exits when it closes) and "ready" tells the parent that the child has written its output.
 func (Tool) Launch(ctx context.Context, run core.Run, _ core.Command, authorize func(core.Process) error, pause func(string) error) (core.Result, error) {
 	executable, operationErr := os.Executable()

@@ -88,6 +88,9 @@ func (budgetTool) Read(Call) []string { return []string{"true"} }
 // InOrder lets every command start at once.
 func (budgetTool) InOrder(Command) bool { return false }
 
+// Edits lets every command start at once.
+func (budgetTool) Edits(Command) bool { return false }
+
 // Launch completes without starting a process.
 func (budgetTool) Launch(context.Context, Run, Command, func(Process) error, func(string) error) (Result, error) {
 	return Result{Status: "completed"}, nil

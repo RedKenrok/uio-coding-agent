@@ -14,6 +14,9 @@ import (
 // DefaultEarlyGrace is how long an early-delivery Bash call waits for all commands to finish before returning early, so quick parallel commands return in one call while long commands still return early.
 const DefaultEarlyGrace = 5 * time.Second
 
+// EditWait is how long a command waits for the edits before it in its list. A command that looks like an edit can run for long, such as a server that writes to a log, and the command after it may need that server.
+const EditWait = DefaultEarlyGrace
+
 // batch runs the commands of one call at the same time. Every command runs in its own goroutine under the batch context, so canceling the batch stops all of them, and every goroutine sends exactly one outcome once its command has returned.
 type batch struct {
 	call     Call
@@ -25,6 +28,10 @@ type batch struct {
 	done map[int]bool
 	// began holds the commands that started after a wait and were not reported yet. It belongs to the same goroutine as open.
 	began []Command
+	// waiting marks the commands that have not started because an edit before them in the list still runs. It belongs to the same goroutine as open.
+	waiting map[int]bool
+	// edits holds the positions of the commands that hold back the later ones.
+	edits []int
 }
 
 // outcome is how one command of a batch ended: the exit it recorded, or the error that kept it from running. With began set, it only says that the command started after a wait, and its real outcome follows.
@@ -39,6 +46,47 @@ type turnstile struct {
 	// before is closed once the previous command of the queue has ended, and after once this one has.
 	before <-chan struct{}
 	after  chan struct{}
+	// edits are closed once the earlier commands of the same list that edit files have ended, and edited once this one has.
+	edits  []<-chan struct{}
+	edited chan struct{}
+}
+
+// waits reports whether the command cannot start at once.
+func (place turnstile) waits() bool { return place.before != nil || len(place.edits) > 0 }
+
+// wait returns once the previous command of the queue and the earlier edits have ended, or when ctx ends first. It waits at most limit for the edits.
+func (place turnstile) wait(ctx context.Context, limit time.Duration) {
+	if place.before != nil {
+		select {
+		case <-place.before:
+		case <-ctx.Done():
+			return
+		}
+	}
+	if len(place.edits) == 0 {
+		return
+	}
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	for _, ended := range place.edits {
+		select {
+		case <-ended:
+		case <-timer.C:
+			return
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// leave lets the commands go that wait for this one.
+func (place turnstile) leave() {
+	if place.after != nil {
+		close(place.after)
+	}
+	if place.edited != nil {
+		close(place.edited)
+	}
 }
 
 // enter gives a command its place in the run's queue when the tool wants it to run in order. The queue covers the whole run, because a call can return while its commands still run.
@@ -61,31 +109,37 @@ func (loop Loop) enter(state *runState, command Command) turnstile {
 // notStarted is what the model reads for a command that still waited for its turn at the run's deadline.
 const notStarted = "The run reached its deadline before this command started."
 
-// launch starts every command of a call. Each command records its own process before it may run, so recovery can stop or judge each one independently. A command that must run in order first waits for the previous one of the run, before its timeout starts.
+// launch starts every command of a call. Each command records its own process before it may run, so recovery can stop or judge each one independently. A command that must run in order first waits for the previous one of the run, and a command after an edit in the same list waits for that edit. Its timeout starts after the wait.
 func (loop Loop) launch(ctx context.Context, state *runState, call Call, commands []Command) *batch {
 	ctx, cancel := context.WithCancel(ctx)
 	run := state.run
 	// Two entries per command leave room for the start of a command that waited, so no goroutine blocks on a batch that nobody follows any more.
-	commandBatch := &batch{call: call, commands: commands, outcomes: make(chan outcome, 2*len(commands)), cancel: cancel, open: len(commands), done: map[int]bool{}}
+	commandBatch := &batch{call: call, commands: commands, outcomes: make(chan outcome, 2*len(commands)), cancel: cancel, open: len(commands), done: map[int]bool{}, waiting: map[int]bool{}}
 	places := make([]turnstile, len(commands))
+	var edits []<-chan struct{}
+	editWait := loop.EditWait
+	if editWait == 0 {
+		editWait = EditWait
+	}
 	for position, command := range commands {
-		places[position] = loop.enter(state, command)
-		if places[position].before == nil {
+		place := loop.enter(state, command)
+		place.edits = slices.Clone(edits)
+		if position < len(commands)-1 && loop.Tool.Edits(command) {
+			place.edited = make(chan struct{})
+			edits = append(edits, place.edited)
+			commandBatch.edits = append(commandBatch.edits, command.Index)
+		}
+		places[position] = place
+		commandBatch.waiting[command.Index] = len(place.edits) > 0
+		if !place.waits() {
 			loop.observer().ToolStarted(command)
 		}
 	}
 	for position, command := range commands {
 		go func() {
 			place := places[position]
-			if place.after != nil {
-				defer close(place.after)
-			}
-			if place.before != nil {
-				select {
-				case <-place.before:
-				case <-ctx.Done():
-				}
-			}
+			defer place.leave()
+			place.wait(ctx, editWait)
 			// This also covers a command without a wait: the end of the run stops the commands before it, which can free its place in the queue just before it enters.
 			if ctx.Err() != nil {
 				skipped := outcome{finished: Finished{Command: command}, err: ctx.Err()}
@@ -100,7 +154,7 @@ func (loop Loop) launch(ctx context.Context, state *runState, call Call, command
 				}
 				return
 			}
-			if place.before != nil {
+			if place.waits() {
 				commandBatch.outcomes <- outcome{finished: Finished{Command: command}, began: true}
 			}
 			result, err := loop.Tool.Launch(ctx, run, command, func(process Process) error { return loop.Store.StartTool(ctx, run, command, process) }, func(pointName string) error { return loop.Pause(ctx, pointName) })
@@ -187,6 +241,35 @@ func (commandBatch *batch) running() []Command {
 		}
 	}
 	return commands
+}
+
+// release reports whether a command stopped waiting for the edits before it since the last call: it started, or the last of those edits ended, so that it starts now.
+func (commandBatch *batch) release() bool {
+	released := false
+	for _, command := range commandBatch.commands {
+		if !commandBatch.waiting[command.Index] {
+			continue
+		}
+		started := commandBatch.done[command.Index] || slices.ContainsFunc(commandBatch.began, func(began Command) bool { return began.Index == command.Index })
+		held := slices.ContainsFunc(commandBatch.edits, func(edit int) bool { return edit < command.Index && !commandBatch.done[edit] })
+		if started || !held {
+			commandBatch.waiting[command.Index] = false
+			released = true
+		}
+	}
+	return released
+}
+
+// split divides the commands without an outcome into those that run and those that wait for an edit.
+func (commandBatch *batch) split() (running, waiting []Command) {
+	for _, command := range commandBatch.running() {
+		if commandBatch.waiting[command.Index] {
+			waiting = append(waiting, command)
+		} else {
+			running = append(running, command)
+		}
+	}
+	return running, waiting
 }
 
 // stop cancels the commands that still run and waits until each has returned, which stops their process groups. Their outcomes are dropped: the run is ending, and finalization records them from durable state.
@@ -390,9 +473,15 @@ func (loop Loop) runCall(ctx context.Context, state *runState, call Call, early 
 				}
 			}
 		}
+		// A check that waited gets the same grace as one that started at once. Otherwise its result would always miss the result of the call after a slow edit.
+		if commandBatch.release() && graceTimer != nil {
+			graceTimer.Reset(graceDuration)
+			graceExpired = false
+		}
 		var delivery *Delivery
 		if failed == nil && (commandBatch.open == 0 || (early && graceExpired && len(delivered)+len(exited) > 0)) {
-			delivery = &Delivery{Call: call, Finished: append(append([]Finished(nil), delivered...), exited...), Outstanding: commandBatch.running()}
+			running, waiting := commandBatch.split()
+			delivery = &Delivery{Call: call, Finished: append(append([]Finished(nil), delivered...), exited...), Outstanding: running, Waiting: waiting}
 		}
 		var recordErr error
 		if len(exited) > 0 || delivery != nil {

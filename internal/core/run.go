@@ -32,6 +32,8 @@ type Loop struct {
 	EarlyResults bool
 	// EarlyGrace is how long EarlyResults waits for all commands in a call to finish before returning early. Zero uses DefaultEarlyGrace (5 seconds); a negative value disables the grace window.
 	EarlyGrace time.Duration
+	// EditWait is how long a command waits for the edits before it in its list. Zero uses the constant EditWait (5 seconds).
+	EditWait time.Duration
 	// Interrupted is the finalize policy for declared tool calls that never recorded a result.
 	Interrupted func(started bool) Result
 	// Window is the model's context window in tokens; zero disables compaction.
