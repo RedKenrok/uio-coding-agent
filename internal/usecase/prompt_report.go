@@ -201,7 +201,7 @@ func reportRun(dependencies Dependencies, currentTurn turn, run core.Run, result
 			}
 		}
 		// The usage line is progress on stderr; a failed write must not lose the result that follows on stdout.
-		_ = dependencies.Presentation.Summary(catalog.Output.Verbosity, completed, time.Since(result.started), footer, endingLabel(result.ending))
+		_ = dependencies.Presentation.Summary(catalog.Output.Verbosity, completed, time.Since(result.started), time.Now(), footer, endingLabel(result.ending))
 	}
 	warnLongContext(dependencies, run, currentTurn.prepared.plan)
 	requests, err := conversationStore.Ledger(context.Background(), run.Conversation, run.ID)

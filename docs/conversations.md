@@ -152,6 +152,8 @@ uio usage cache
 
 uio keeps every request an exact extension of the previous one so providers reuse their prompt cache; forks reuse their parent's cache, and conversations in the same project share their opening project context. Switching tools off and on (`--tools=off`, `--tools`) keeps the cache. Changing model, provider or endpoint, compacting, or sending a new `--schema` starts a new cached prefix.
 
+A provider keeps the prompt cached only for a limited time after the last request, by default 5 minutes on Anthropic and 30 minutes on the OpenAI API. The last line of each run shows when it ended, so you can judge whether the next prompt is likely to reuse the cache. Local servers such as `oiu` have rules of their own.
+
 `uio status --requests [-c REF]` shows per-request input, cache read/write, read share, output tokens per second, cost and any miss reason (`first`, `rebuilt (CAUSE)`, `below_minimum`, `expired`, `schema`, `unexplained` or `unknown`). `uio usage cache` totals those reasons across all stored requests.
 
 Continue with [data and recovery](data-and-recovery.md) for undo, retention and purging.

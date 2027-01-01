@@ -150,7 +150,9 @@ func TestFooterCellsMatchTheLine(t *testing.T) {
 	if got := (Footer{Usage: core.Usage{Input: 10, Output: 2}}).Cells(); got.Cost != "unknown" || got.Input != "10" || got.Cache != "unknown" {
 		t.Fatalf("an unknown cost reads unknown: %+v", got)
 	}
-	if Elapsed(4440*time.Millisecond) != "4.4s" {
-		t.Fatal(Elapsed(4440 * time.Millisecond))
+	for duration, want := range map[time.Duration]string{400 * time.Millisecond: "0s", 4440 * time.Millisecond: "4s", 59400 * time.Millisecond: "59s", 59600 * time.Millisecond: "1m 0s", 123 * time.Second: "2m 3s", 63 * time.Minute: "63m 0s"} {
+		if got := Elapsed(duration); got != want {
+			t.Errorf("%v reads %q, want %q", duration, got, want)
+		}
 	}
 }

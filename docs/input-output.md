@@ -73,10 +73,10 @@ When stdout is redirected, stdout receives only the final answer once the run su
 At `tools` verbosity, each run ends with one completion line on stderr:
 
 ```text
-41.2s chatgpt/astra-6.3/medium ↹3 ↑178k ↓15k ↻3.0M/94.0% ◔32.1%/272k
+2m 3s 18:42 chatgpt/astra-6.3/medium ↹3 ↑178k ↓15k ↻3.0M/94.0% ◔32.1%/272k
 ```
 
-The segments show elapsed time, the model, completed turns (`↹`), uncached input (`↑`), output including reasoning (`↓`), cache reads and share (`↻`) and context fill (`◔` against the active window). Non-UTF-8 locales replace icons with ASCII words; `-v` prints one labelled row per value, with the full model name and the estimated cost; `-q` prints none.
+The segments show elapsed time in whole seconds, the local time at which the run ended, the model, completed turns (`↹`), uncached input (`↑`), output including reasoning (`↓`), cache reads and share (`↻`) and context fill (`◔` against the active window). Non-UTF-8 locales replace icons with ASCII words; `-v` prints one labelled row per value, with the full model name and the estimated cost; `-q` prints none. The end time helps you judge whether the provider can still have your [prompt cached](conversations.md#prompt-cache).
 
 The model reads `PROVIDER/MODEL/EFFORT`. The effort is left out when the provider chooses it. OpenAI and Anthropic models have a short form: `chatgpt/gpt-6.3-astra` shows as `chatgpt/astra-6.3`, and `anthropic/claude-opus-5-6` as `anthropic/opus-5.6`. Settings and `--model` need the full name. `uio status` shows the estimated cost of the whole conversation.
 
