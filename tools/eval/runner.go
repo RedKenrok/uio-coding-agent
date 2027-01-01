@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
+	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 	"github.com/RedKenrok/uio-coding-agent/internal/tools/bash/bashcall"
 )
 
@@ -36,15 +37,17 @@ type RunConfig struct {
 
 // TaskResult records the outcome and resource usage of one task run.
 type TaskResult struct {
-	TaskID              string   `json:"task_id"`
-	Commit              string   `json:"commit"`
-	Model               string   `json:"model"`
-	Build               string   `json:"build"`
-	Passed              bool     `json:"passed"`
-	ExitCode            int      `json:"exit_code"`
-	Status              string   `json:"status"`
-	Cause               string   `json:"cause,omitempty"`
-	CheckError          string   `json:"check_error,omitempty"`
+	TaskID     string `json:"task_id"`
+	Commit     string `json:"commit"`
+	Model      string `json:"model"`
+	Build      string `json:"build"`
+	Passed     bool   `json:"passed"`
+	ExitCode   int    `json:"exit_code"`
+	Status     string `json:"status"`
+	Cause      string `json:"cause,omitempty"`
+	CheckError string `json:"check_error,omitempty"`
+	// AnswerCorrect is the verdict on the answer alone, also when files outside the allowed set fail the task. It is nil when the task has no check of the answer, or when the run did not get that far.
+	AnswerCorrect       *bool    `json:"answer_correct,omitempty"`
 	Steps               int      `json:"steps"`
 	InputTokens         *int64   `json:"input_tokens"`
 	OutputTokens        *int64   `json:"output_tokens"`
@@ -98,6 +101,7 @@ type promptEnvelope struct {
 	ConversationID string          `json:"conversation_id"`
 	Status         string          `json:"status"`
 	Cause          string          `json:"cause"`
+	Message        string          `json:"message"`
 	Response       string          `json:"response"`
 	Output         json.RawMessage `json:"output"`
 	Steps          int             `json:"steps"`
@@ -186,21 +190,33 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 		arguments = append(arguments, "--set", setting)
 	}
 	conversationID := ""
+	// keepHistory saves the conversation so far and returns its events. A failed setup or compaction needs it most, because nothing else shows the cause.
+	keepHistory := func() ([]byte, error) {
+		if conversationID == "" {
+			return nil, nil
+		}
+		events := readHistoryEvents(ctx, config.Binary, repository, environment, conversationID)
+		if config.HistoryDirectory == "" {
+			return events, nil
+		}
+		return events, saveHistory(config.HistoryDirectory, label, config.Model, task.ID, events)
+	}
 	if task.SetupPrompt != "" {
 		setupArgs := buildPromptArgs(config.Model, "", arguments, false, "")
 		setupArgs = append(setupArgs, task.SetupPrompt)
 		setupEnvelope, setupCode, setupErr := invokeUIO(taskCtx, config.Binary, repository, environment, "", setupArgs)
 		result.Steps += setupEnvelope.Steps
 		addUsage(&result, setupEnvelope)
+		conversationID = setupEnvelope.ConversationID
 		if setupErr != nil || setupCode != 0 || setupEnvelope.ConversationID == "" {
 			result.ExitCode = setupCode
 			result.Status = setupEnvelope.Status
 			result.Cause = setupEnvelope.Cause
 			result.ElapsedMS = time.Since(started).Milliseconds()
-			result.CheckError = fmt.Sprintf("setup turn failed (exit %d): %v", setupCode, setupErr)
-			return result, nil
+			result.CheckError = failureText("setup turn", setupCode, setupErr, setupEnvelope)
+			_, err := keepHistory()
+			return result, err
 		}
-		conversationID = setupEnvelope.ConversationID
 		if task.CompactAfterSetup {
 			compactArgs := []string{"compact", "-c", conversationID, "--json"}
 			compactEnvelope, compactCode, compactErr := invokeUIO(taskCtx, config.Binary, repository, environment, "", compactArgs)
@@ -210,8 +226,9 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 				result.Status = compactEnvelope.Status
 				result.Cause = compactEnvelope.Cause
 				result.ElapsedMS = time.Since(started).Milliseconds()
-				result.CheckError = fmt.Sprintf("compaction failed (exit %d): %v", compactCode, compactErr)
-				return result, nil
+				result.CheckError = failureText("compaction", compactCode, compactErr, compactEnvelope)
+				_, err := keepHistory()
+				return result, err
 			}
 		}
 	}
@@ -230,11 +247,9 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 	}
 
 	if conversationID != "" {
-		events := readHistoryEvents(ctx, config.Binary, repository, environment, conversationID)
-		if config.HistoryDirectory != "" {
-			if err := saveHistory(config.HistoryDirectory, label, config.Model, task.ID, events); err != nil {
-				return result, err
-			}
+		events, err := keepHistory()
+		if err != nil {
+			return result, err
 		}
 		metrics := analyzeHistoryEvents(events)
 		result.RereadsBeforeEdit = metrics.rereadsBeforeEdit
@@ -258,6 +273,19 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 		result.CheckError = fmt.Sprintf("uio exited %d (%s)", exitCode, envelope.Cause)
 		return result, nil
 	}
+	var answerErr error
+	if task.CheckAnswer != nil {
+		answerErr = task.CheckAnswer(TaskOutput{
+			WorkDir:  repository,
+			ExitCode: exitCode,
+			Status:   envelope.Status,
+			Cause:    envelope.Cause,
+			Response: envelope.Response,
+			Output:   envelope.Output,
+		})
+		correct := answerErr == nil
+		result.AnswerCorrect = &correct
+	}
 	if len(result.UnexpectedFiles) > 0 {
 		result.CheckError = fmt.Sprintf("modified files outside allowed set: %s", strings.Join(result.UnexpectedFiles, ", "))
 		return result, nil
@@ -268,22 +296,27 @@ func runTask(ctx context.Context, config RunConfig, label string, task Task) (Ta
 			return result, nil
 		}
 	}
-	if task.CheckAnswer != nil {
-		checkErr := task.CheckAnswer(TaskOutput{
-			WorkDir:  repository,
-			ExitCode: exitCode,
-			Status:   envelope.Status,
-			Cause:    envelope.Cause,
-			Response: envelope.Response,
-			Output:   envelope.Output,
-		})
-		if checkErr != nil {
-			result.CheckError = checkErr.Error()
-			return result, nil
-		}
+	if answerErr != nil {
+		result.CheckError = answerErr.Error()
+		return result, nil
 	}
 	result.Passed = true
 	return result, nil
+}
+
+// failureText describes a step that uio could not finish, with the message uio gave for it. The message can quote a provider, so credentials are removed.
+func failureText(step string, exitCode int, err error, envelope promptEnvelope) string {
+	text := fmt.Sprintf("%s failed (exit %d)", step, exitCode)
+	if envelope.Cause != "" {
+		text += " " + envelope.Cause
+	}
+	if envelope.Message != "" {
+		return text + ": " + textutil.Redact(envelope.Message)
+	}
+	if err != nil {
+		return text + ": " + textutil.Redact(err.Error())
+	}
+	return text
 }
 
 // resolveBinaryPath turns a relative binary path into an absolute path so invoking uio from a temporary task directory always finds the binary.
@@ -337,6 +370,9 @@ func buildPromptArgs(model, conversationID string, extraArgs []string, hasSchema
 // invokeUIO runs binary in directory with stdin from /dev/null unless stdinText is nonempty, returning the decoded JSON envelope and process exit code.
 func invokeUIO(ctx context.Context, binary, directory string, environment []string, stdinText string, arguments []string) (promptEnvelope, int, error) {
 	command := exec.CommandContext(ctx, binary, arguments...)
+	// An interrupted uio still records its run and prints the envelope, which names the conversation to save. A kill would lose both.
+	command.Cancel = func() error { return command.Process.Signal(os.Interrupt) }
+	command.WaitDelay = 10 * time.Second
 	command.Dir = directory
 	command.Env = environment
 	if stdinText != "" {
@@ -713,11 +749,14 @@ func FormatReport(report SuiteReport) string {
 		rate = 100.0 * float64(report.Passed) / float64(report.Total)
 	}
 	fmt.Fprintf(&builder, "Build: %s  Model: %s  Pass rate: %d/%d (%.1f%%)\n", report.Build, report.Model, report.Passed, report.Total, rate)
+	rightAnswers := 0
 	builder.WriteString("Task                       Result  Steps  Billed  Cost      Time    Outside  Rereads  GutterFail  Repeats  Sessions  Fallback\n")
 	for _, taskResult := range report.Results {
 		verdict := "FAIL"
 		if taskResult.Passed {
 			verdict = "PASS"
+		} else if taskResult.AnswerCorrect != nil && *taskResult.AnswerCorrect {
+			rightAnswers++
 		}
 		billed := "-"
 		if taskResult.BilledTokens != nil {
@@ -731,6 +770,9 @@ func FormatReport(report SuiteReport) string {
 			taskResult.TaskID, verdict, taskResult.Steps, billed, cost,
 			fmt.Sprintf("%.1fs", float64(taskResult.ElapsedMS)/1000.0),
 			len(taskResult.UnexpectedFiles), taskResult.RereadsBeforeEdit, taskResult.GutterPatchFailures, taskResult.RepeatedAfterCut, taskResult.SessionCalls, taskResult.SessionScripts)
+	}
+	if rightAnswers > 0 {
+		fmt.Fprintf(&builder, "Failed with a right answer: %d\n", rightAnswers)
 	}
 	return builder.String()
 }
