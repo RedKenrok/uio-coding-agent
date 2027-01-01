@@ -34,6 +34,7 @@ func Compact(ctx context.Context, dependencies Dependencies, conversation store.
 		if err = checkFrozenTools(ctx, dependencies.Store, prepared.admission.Run, conversation.ID); err != nil {
 			return err
 		}
+		emitLimitsNote(dependencies, prepared)
 		return compactNow(ctx, dependencies, heldLease, prepared, core.CompactManualCause, focus)
 	}
 	err := withLease(ctx, dependencies, conversation.ID, true, attempt)

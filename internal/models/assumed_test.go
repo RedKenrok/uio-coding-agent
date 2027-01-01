@@ -48,6 +48,12 @@ context_window = 100000
 			t.Errorf("%s: context %d, output %d, assumed %t", testCase.model, plan.Capability.Context, plan.Capability.Output, plan.WindowAssumed)
 		}
 	}
+	// Only a server whose limits uio guesses without knowing the service is worth asking.
+	for model, want := range map[string]bool{"local/unlisted": true, "openrouter/vendor/unlisted": true, "local/stated": false, "anthropic/unlisted": false, "proxy/unlisted": false, "chatgpt/unlisted": false, FakeModel: false} {
+		if got := catalog.LacksLimits(model); got != want {
+			t.Errorf("%s: lacks limits %t", model, got)
+		}
+	}
 	catalog.Limits.MaxContext = 200000
 	if plan, err := catalog.Plan("chatgpt/unlisted", ""); err != nil || plan.Capability.Context != 200000 || plan.WindowAssumed {
 		t.Fatal("a window capped by the settings is not an assumption", plan, err)

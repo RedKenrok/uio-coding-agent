@@ -68,7 +68,7 @@ tool_support = 'unsupported'        # 'supported', 'unsupported' or 'unknown'
 
 ## Listed context limits
 
-`uio models` reads `max_model_len` (vLLM, oMLX), `context_length` or `context_window` and optional `capabilities` (`vision`, `tools`, `reasoning`) from `/models` responses (`model_listing = 'standard'`, `'anthropic'`, `'gemini'`, `'openrouter'` or `'disabled'`). Servers like llama.cpp and Ollama do not report an active serving window, so configure it explicitly (configured values always win over listed values). Without it, uio assumes 65,536 tokens. A server that was started with less may refuse a long request or silently drop its start:
+`uio models` reads `max_model_len` (vLLM, oMLX), `context_length` or `context_window` and optional `capabilities` (`vision`, `tools`, `reasoning`) from `/models` responses (`model_listing = 'standard'`, `'anthropic'`, `'gemini'`, `'openrouter'` or `'disabled'`). Servers like llama.cpp and Ollama do not report an active serving window, so configure it explicitly (configured values always win over listed values). Without it, uio assumes 65,536 tokens and 4,096 output tokens. A prompt reads the same list when you choose a model whose limits nothing states, so you do not have to run `uio models` first. A server that was started with less may refuse a long request or silently drop its start:
 
 ```sh
 uio settings set 'models."local/MODEL".context_window' 32768

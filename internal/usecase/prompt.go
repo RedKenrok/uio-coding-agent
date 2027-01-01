@@ -409,7 +409,15 @@ func configureTurnContext(dependencies Dependencies, currentTurn *turn, admissio
 	currentTurn.message.Context = store.TurnContext{Settings: settings}
 }
 
-// emitTurnNotices writes stderr metadata notices about the turn: the start values that still apply, a credential-selected default model and omitted earlier media.
+// emitLimitsNote writes the limits that uio assumes on stderr, when preparing the run could not find them out.
+func emitLimitsNote(dependencies Dependencies, prepared preparedRun) {
+	if dependencies.Presentation == nil || dependencies.JSON || prepared.catalog.Quiet() || prepared.limitsNote == "" {
+		return
+	}
+	_ = dependencies.Presentation.Line(output.Metadata, prepared.limitsNote)
+}
+
+// emitTurnNotices writes stderr metadata notices about the turn: the start values that still apply, a credential-selected default model, assumed model limits and omitted earlier media.
 func emitTurnNotices(dependencies Dependencies, currentTurn turn, run core.Run) {
 	catalog, plan, autoModelNote := currentTurn.catalog, currentTurn.prepared.plan, currentTurn.prepared.autoModelNote
 	if dependencies.Presentation == nil || dependencies.JSON || catalog.Quiet() {
@@ -418,6 +426,7 @@ func emitTurnNotices(dependencies Dependencies, currentTurn turn, run core.Run) 
 	if autoModelNote != "" {
 		_ = dependencies.Presentation.Line(output.Metadata, autoModelNote)
 	}
+	emitLimitsNote(dependencies, currentTurn.prepared)
 	if notice := startNotice(catalog, currentTurn.prepared.carried); notice != "" {
 		_ = dependencies.Presentation.Line(output.Metadata, notice)
 	}

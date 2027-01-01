@@ -335,13 +335,15 @@ A fetch uses the configured authentication. Validation comes before publication.
 
 Each global private cache is `provider-models-<source SHA-256>.json`. The identity includes the provider, the normalised URL, the protocol and the API, subscription, routed or custom profile. Credentials are excluded. A cache is fresh for 24 hours. Stale generations stay usable with their provenance.
 
+**Lookup before a run.** `lookUpLimits` in `internal/usecase/prepare.go` fetches the list when `Catalog.LacksLimits` reports that uio would guess the limits of the chosen model. This holds for every endpoint except the services in `hostedLimits` and providers with `model_listing = 'disabled'`. A saved list that is still fresh, `--dry-run` and a missing key all prevent the request. The request may take 2 seconds, not counting `api_key_command`, whose key the run uses again. It never fails the run. When the server has no usable list, an empty file with the suffix `.refused` keeps prompts from asking again for 24 hours. A failure that can be temporary (`listing.TemporaryError`) leaves no file. Examples are a server that is off or too slow, a wrong key, and a status such as 429 or 503. `uio models` ignores that file.
+
 Reads follow these rules:
 
 - A read creates no files.
 - A read never follows a final symlink and never blocks on a FIFO.
 - A read rejects files that are oversized, not private or not regular.
 - A corrupt cache falls back without repair. Remove the rejected cache before you refresh it.
-- Files of any other name are not read. An example is the binary `.catalog` files of earlier alpha builds. The next refresh writes the JSON file.
+- Files of any other name are not read, except that the time of a `.refused` file is checked. An example is the binary `.catalog` files of earlier alpha builds. The next refresh writes the JSON file.
 
 Publication uses these safeguards:
 

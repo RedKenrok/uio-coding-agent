@@ -294,6 +294,39 @@ func Write(ctx context.Context, folder string, generation Generation, validation
 	return syncDirectory(resolved)
 }
 
+// refusalPath names the empty file that remembers that a source gave no usable list.
+func refusalPath(folder string, source Source) string {
+	return Path(folder, source) + ".refused"
+}
+
+// RememberRefusal records that source answered without a usable list, so that prompts do not ask it again for as long as a list would count as current. The file holds nothing, and its modification time says when.
+func RememberRefusal(folder string, source Source) error {
+	if err := os.MkdirAll(folder, 0700); err != nil {
+		return err
+	}
+	resolved, err := resolveCacheFolder(folder)
+	if err != nil {
+		return err
+	}
+	path := refusalPath(resolved, source)
+	descriptor, err := unix.Open(path, unix.O_WRONLY|unix.O_CREAT|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0600)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	return errors.Join(unix.Close(descriptor), os.Chtimes(path, now, now))
+}
+
+// Refused reports whether RememberRefusal recorded source less than FreshFor ago.
+func Refused(folder string, source Source, now time.Time) bool {
+	resolved, err := resolveCacheFolder(folder)
+	if err != nil {
+		return false
+	}
+	info, err := os.Lstat(refusalPath(resolved, source))
+	return err == nil && info.Mode().IsRegular() && now.Sub(info.ModTime()) <= FreshFor
+}
+
 // syncDirectory makes a rename in folder durable, so a crash cannot bring back the previous cache after Write reported success.
 func syncDirectory(folder string) error {
 	directory, err := os.Open(folder)
