@@ -32,6 +32,8 @@ type ContextSettings struct {
 	MaxOutput      int    `json:"max_output_tokens"`
 	// EditFormat is the apply_patch format the model is shown first, or "none" when tools.apply_patch is false; a change is announced with guidance for the new format.
 	EditFormat string `json:"edit_format,omitempty"`
+	// CheckAdvice is set when the edit guidance tells the model to join an edit and its check; see tools.check_order. A change is not announced.
+	CheckAdvice bool `json:"check_advice,omitempty"`
 	// Images is set when the model reads images, and PDFs when it reads PDF documents; a change to true is announced with how to look at one.
 	Images bool `json:"images,omitempty"`
 	PDFs   bool `json:"pdfs,omitempty"`

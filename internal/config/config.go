@@ -231,6 +231,8 @@ type Settings struct {
 		ParallelResults string `toml:"-"`
 		// MinifyOutput controls how Bash rewrites output the model will not edit, such as pretty-printed JSON, into fewer tokens: "auto", "lossless" or "off". The full output is stored either way.
 		MinifyOutput string `toml:"minify_output"`
+		// CheckOrder is "parallel", "advice" or "wait": how uio deals with a command that stands after an edit in the same list. It is a trial, which ends when one of the three is chosen.
+		CheckOrder string `toml:"check_order"`
 		// TimeoutSeconds bounds a command when the model asks for no other timeout.
 		TimeoutSeconds int `toml:"timeout_seconds"`
 		// MaxParallel bounds the command list of one Bash call. Conversations freeze the value of their first message in the tool schema; a later run enforces its own value.
@@ -312,6 +314,7 @@ func Defaults() Settings {
 	settings.Sandbox.Network = "off"
 	settings.Tools.BashSession = true
 	settings.Tools.MinifyOutput = "auto"
+	settings.Tools.CheckOrder = "parallel"
 	settings.Output.Verbosity = "tools"
 	settings.Output.Theme = "terminal"
 	settings.Retention = Retention{InactiveDays: 30, DeletedDays: 7}

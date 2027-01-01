@@ -134,6 +134,7 @@ func newTool(dependencies Dependencies, prepared preparedRun, linkDirectory, wor
 		ModelTokens:   catalog.Tools.OutputTokens,
 		Tokenizer:     tokens.Family(prepared.plan.Capability.Tokenizer),
 		TotalBytes:    limits.ToolTotal,
+		WaitForEdits:  catalog.Tools.CheckOrder == "wait",
 		Minify:        catalog.Tools.MinifyOutput,
 		Images:        prepared.plan.Capability.ImageInput == "supported",
 		PDFs:          prepared.plan.Capability.PDFInput == "supported",

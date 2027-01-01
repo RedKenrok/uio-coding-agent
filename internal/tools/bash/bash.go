@@ -53,6 +53,8 @@ type Tool struct {
 	ModelTokens int
 	Tokenizer   tokens.Family
 	TotalBytes  int64
+	// WaitForEdits makes the later commands of a list wait until a command that edits files has ended; see tools.check_order.
+	WaitForEdits bool
 	// Minify controls output rewriting ("auto", "lossless", "off"); see minify.go.
 	Minify string
 	// Images is set when the model reads images, and PDFs when it reads PDF documents: whole files of that kind in an output only then reach the model as files.
@@ -267,6 +269,11 @@ func (tool Tool) Commands(call core.Call) ([]string, error) {
 
 // Read is the lenient reading of a call, for a call that will not run: whatever commands its arguments name, in any shape a model sends them, or nil. Commands is the strict reading that execution uses.
 func (Tool) Read(call core.Call) []string { return bashcall.Commands(call) }
+
+// Edits reports whether the later commands of a list must wait for this one. Only the text of the command is read, so an edit by another program, such as a formatter, is missed and runs next to the others.
+func (tool Tool) Edits(command core.Command) bool {
+	return tool.WaitForEdits && bashcall.Edits(command.Text)
+}
 
 // InOrder reports whether a command uses the session of the run, whose scripts must see the state that the one before left. A command that only mentions the name counts too: that costs it some waiting, while a missed call would run at a random moment.
 func (tool Tool) InOrder(command core.Command) bool {

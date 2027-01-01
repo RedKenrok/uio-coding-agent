@@ -75,6 +75,9 @@ var NetworkModes = []string{"off", "proxy", "on"}
 // MinifyModes are the values of tools.minify_output: auto (lossless plus lossy fit transforms when over limit), lossless (only lossless transforms) or off.
 var MinifyModes = []string{"auto", "lossless", "off"}
 
+// CheckOrders are the values of tools.check_order: start every command of a list at once, also advise the model to join an edit and its check, or let the commands after an edit wait for it.
+var CheckOrders = []string{"parallel", "advice", "wait"}
+
 // VerbosityLevels orders output.verbosity from least to most progress output.
 var VerbosityLevels = []string{"quiet", "tools", "verbose"}
 
@@ -357,6 +360,15 @@ var scalars = []Entry{
 		Scope:   "run",
 		Details: "When false, a new conversation does not declare the tool. In an older one, a call to it runs nothing and says why.",
 		value:   func(settings *Settings) any { return settings.Tools.BashSession },
+	},
+	{
+		Key:     "tools.check_order",
+		Summary: "Trial: what happens to a command that stands after an edit in the same list.",
+		Type:    "string",
+		Scope:   "run",
+		Allowed: CheckOrders,
+		Details: "parallel starts all commands of a list at once; advice also tells the model, in a new conversation, to join an edit and its check with &&; wait starts the commands after an edit when the edit has ended, or after 5 seconds. This setting is a trial and will be removed once one behavior is chosen.",
+		value:   func(settings *Settings) any { return settings.Tools.CheckOrder },
 	},
 	{Key: "tools.enabled", Environment: "UIO_TOOLS", Summary: "Gives the model the Bash tool; false is the same as --tools=off.", Type: "boolean", Scope: "run", value: func(settings *Settings) any { return settings.Tools.Enabled }},
 	{

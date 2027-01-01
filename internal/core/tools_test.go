@@ -62,7 +62,15 @@ func (store *listStore) FinishCommands(_ context.Context, _ Run, finished []Fini
 		for _, outstanding := range delivery.Outstanding {
 			running = append(running, fmt.Sprint(outstanding.Index))
 		}
-		store.add("result " + indexes(delivery.Finished) + " running " + strings.Join(running, ","))
+		line := "result " + indexes(delivery.Finished) + " running " + strings.Join(running, ",")
+		if len(delivery.Waiting) > 0 {
+			var waiting []string
+			for _, command := range delivery.Waiting {
+				waiting = append(waiting, fmt.Sprint(command.Index))
+			}
+			line += " waiting " + strings.Join(waiting, ",")
+		}
+		store.add(line)
 	}
 	return nil
 }
@@ -140,6 +148,9 @@ func (tool *gateTool) Read(call Call) []string { return listed(call) }
 func (tool *gateTool) InOrder(command Command) bool {
 	return strings.HasPrefix(command.Text, "session")
 }
+
+// Edits holds back the later commands of a list after a command whose text starts with "edit".
+func (tool *gateTool) Edits(command Command) bool { return strings.HasPrefix(command.Text, "edit") }
 
 // listed reads the commands array of a call's arguments, the one shape the test calls use, or nil.
 func listed(call Call) []string {
@@ -478,6 +489,96 @@ func TestOrderHoldsAcrossCalls(t *testing.T) {
 	}
 }
 
+// TestCommandsWaitForEarlierEdits protects a check that stands after an edit: it starts when every earlier edit of its list has ended, also when an edit failed, while the commands before the edit run at once. The next call does not wait for an edit that still runs.
+func TestCommandsWaitForEarlierEdits(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("plain", "edit one", "edit two", "check", "check two"), listCall("next")}}, exitOneTool{tool}, true)
+	loop.Limits.MaxCommands = 5
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 9), context.Background(), Run{Tools: true}); done <- code }()
+	awaitRunning(t, tool, 2)
+	nothingStarts(t, tool)
+	tool.release("plain")
+	awaitText(t, tool, "next")
+	awaitLine(t, store, "result 0 running 1 waiting 2,3,4", 1)
+	tool.release("edit one")
+	awaitText(t, tool, "edit two")
+	nothingStarts(t, tool)
+	tool.release("edit two")
+	awaitRunning(t, tool, 2)
+	tool.release("check")
+	tool.release("check two")
+	tool.release("next")
+	if code := <-done; code != ExitSuccess {
+		t.Fatal(code)
+	}
+}
+
+// TestEditHoldsBackForALimitedTime protects a command that needs the one before it to keep running, such as a request to a server that writes to a log: it starts when the wait ends.
+func TestEditHoldsBackForALimitedTime(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("edit server", "request")}}, tool, true)
+	loop.EditWait = 40 * time.Millisecond
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); done <- code }()
+	awaitText(t, tool, "edit server")
+	awaitText(t, tool, "request")
+	tool.release("request")
+	awaitLine(t, store, "result 1 running 0", 1)
+	tool.release("edit server")
+	if code := <-done; code != ExitSuccess {
+		t.Fatal(code)
+	}
+}
+
+// TestCheckAfterASlowEditGetsItsOwnGrace protects the result of a quick check after an edit that took longer than the grace window: both stand in the result of the call.
+func TestCheckAfterASlowEditGetsItsOwnGrace(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("edit", "check")}}, tool, true)
+	loop.EarlyGrace = 100 * time.Millisecond
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 5), context.Background(), Run{Tools: true}); done <- code }()
+	awaitText(t, tool, "edit")
+	time.Sleep(150 * time.Millisecond)
+	tool.release("edit")
+	awaitText(t, tool, "check")
+	tool.release("check")
+	if code := <-done; code != ExitSuccess {
+		t.Fatal(code)
+	}
+	awaitLine(t, store, "result 0,1 running ", 1)
+}
+
+// exitOneTool is a gate tool whose commands end with exit 1.
+type exitOneTool struct{ *gateTool }
+
+// Launch turns the result of the command into a failure.
+func (tool exitOneTool) Launch(ctx context.Context, run Run, command Command, authorize func(Process) error, pause func(string) error) (Result, error) {
+	result, err := tool.gateTool.Launch(ctx, run, command, authorize, pause)
+	result.ExitCode = 1
+	return result, err
+}
+
+// TestInterruptionDropsCommandsAfterAnEdit protects the end of a run while a command waits for an edit: the run ends and the command never starts.
+func TestInterruptionDropsCommandsAfterAnEdit(t *testing.T) {
+	store, tool := &listStore{}, newGateTool()
+	loop := listLoop(store, &listProvider{turns: []Turn{listCall("edit one", "edit two", "check")}}, tool, true)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan int)
+	go func() { code, _ := runCode(withSteps(loop, 5), ctx, Run{Tools: true}); done <- code }()
+	awaitText(t, tool, "edit one")
+	cancel()
+	select {
+	case code := <-done:
+		if code != ExitInterrupted || store.started != 1 {
+			t.Fatal(code, store.started)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("waiting commands kept the run alive")
+	}
+	nothingStarts(t, tool)
+}
+
 // TestInterruptionDropsWaitingCommands protects the end of a run while commands wait for their turn, in the same call and in a later one: the run ends and none of them starts.
 func TestInterruptionDropsWaitingCommands(t *testing.T) {
 	for _, early := range []bool{false, true} {
@@ -610,6 +711,10 @@ func TestDeliveryLabelsResults(t *testing.T) {
 	}
 	if !strings.Contains(event.Result.Output, "FAIL full\n") || event.Result.ExitCode != 1 || event.Result.Status != ToolUnknown || event.ProviderID != "wire" || len(event.Commands) != 3 || !event.Commands[2].Running {
 		t.Fatal(event)
+	}
+	waiting := Delivery{Call: call, Outstanding: commands[:1], Waiting: commands[1:2]}.Event("wire")
+	if want := stillRunning + "[1/3] go test ./internal/...\n" + notStartedYet + "[2/3] sleep 5 ...\n"; waiting.Result.ModelOutput != want {
+		t.Fatalf("%q", waiting.Result.ModelOutput)
 	}
 	single := Delivery{Call: call, Finished: []Finished{{Command: call.CommandList([]string{"pwd"})[0], Result: Result{Status: ToolCompleted, Output: "/tmp\n", DurationMS: 30}}}}
 	if got := single.Event("wire").Result.ModelOutput; got != "$ pwd (exit 0, 0.0s)\n/tmp\n" {

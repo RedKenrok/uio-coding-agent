@@ -101,7 +101,7 @@ Delegate with uio, giving all needed context and separate files or worktrees: ui
 - The other lines are the tool rules (`prompt.Rules.Text`). A line that does not apply is left out. The first grant of tools and the notice of `uio fork --here` render the same rules.
 - Without tools, `You have no tool access.` takes the place of the tool rules. The tools stay declared.
 - No line names `bash_session`. Its [declaration](../reference/bash-tool.md) says all that the model needs. The command of the same name is not mentioned anywhere, because it only catches a call through Bash.
-- The line on editing is `prompt.ShellEditGuidance` on `git apply`, `sed` and `patch`, or, when `tools.apply_patch` is `true`, the sketch of the model's `apply_patch` edit format (`apply_patch` or `search_replace`). A prompt never holds both.
+- The line on editing is `prompt.ShellEditGuidance` on `git apply`, `sed` and `patch`, or, when `tools.apply_patch` is `true`, the sketch of the model's `apply_patch` edit format (`apply_patch` or `search_replace`). A prompt never holds both. With `tools.check_order = "advice"`, `prompt.CheckAdvice` replaces the sentence about parallel edits, or follows the `apply_patch` sketch.
 - Only a main agent gets the line on delegation, and after it the line on [project checks](#project-checks) when there are any.
 
 A conversation keeps the system prompt and first message it was stored with, also when a newer uio words them differently.

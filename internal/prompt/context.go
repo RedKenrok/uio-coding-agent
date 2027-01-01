@@ -11,6 +11,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/applypatch"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/session"
+	"github.com/RedKenrok/uio-coding-agent/internal/store"
 )
 
 // SharedGuidance is the general behavior guidance that opens every system prompt. Its last sentence ranks the notices of later messages above the system prompt, which is frozen while settings can change.
@@ -134,6 +135,24 @@ func EditGuidance(format string) string {
 
 // ShellEditGuidance tells a model without apply_patch how to edit files with the commands of macOS. Each part covers a failure that looks like success or that models run into: git apply --recount accepts the wrong line counts models write but misreads a second file, sed exits 0 when nothing matches and rejects the GNU form of -i, and patch without -N reverts a patch that is already applied, because stdin is empty and its question defaults to yes.
 const ShellEditGuidance = "Edit several lines with git apply --recount <<'EOF', then --- a/PATH, +++ b/PATH and @@ -1,3 +1,3 @@ hunks with unchanged lines around each change, one file per patch. It writes nothing unless every hunk fits. Do not edit one file from parallel commands. macOS sed needs an empty backup suffix to edit in place: sed -i '' 's/old/new/' FILE. It exits 0 when nothing matched, so check the result. Run patch with -N, or it reverts a patch that is already applied."
+
+// parallelEditWarning is the sentence of ShellEditGuidance that CheckAdvice replaces.
+const parallelEditWarning = "Do not edit one file from parallel commands."
+
+// CheckAdvice tells the model how to run a check after an edit, because the commands of one list start at the same time.
+const CheckAdvice = "Put an edit and its check in one command, joined with &&."
+
+// editRules is the edit guidance of a conversation, with CheckAdvice when the settings ask for it. The advice replaces the warning about parallel edits, or follows the text when that has no such warning.
+func editRules(settings store.ContextSettings) string {
+	guidance := EditGuidance(settings.EditFormat)
+	if !settings.CheckAdvice || guidance == "" {
+		return guidance
+	}
+	if strings.Contains(guidance, parallelEditWarning) {
+		return strings.Replace(guidance, parallelEditWarning, CheckAdvice, 1)
+	}
+	return guidance + " " + CheckAdvice
+}
 
 // InstructionsRefresh builds the additive notice appended after history by "uio status --refresh". It states that the refreshed AGENTS.md files replace the ones captured earlier in the conversation, so the cached prefix stays untouched.
 func InstructionsRefresh(directory string, files []session.InstructionFile) string {

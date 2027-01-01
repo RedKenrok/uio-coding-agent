@@ -59,6 +59,8 @@ type Delivery struct {
 	Call        Call
 	Finished    []Finished
 	Outstanding []Command
+	// Waiting are the commands that have not started, because an edit before them in the list still runs.
+	Waiting []Command
 }
 
 // CommandStatus records one command of a delivery without its output, which the combined result already holds. Running marks a command that had not finished when it was delivered.
@@ -91,6 +93,9 @@ func (status CommandStatus) MarshalJSON() ([]byte, error) {
 
 // stillRunning tells the model why some labels have no output yet. Without it a model tends to run the same commands again or poll for their output.
 const stillRunning = "Still running; their results arrive automatically before a later request. Do not run them again or poll for them:\n"
+
+// notStartedYet tells the model that a command waits for an edit, so that it does not read a slow start as a slow command.
+const notStartedYet = "Not started yet, because an edit before them still runs; their results arrive automatically before a later request. Do not run them again:\n"
 
 // Event builds the durable payload of a delivery. The labeled text is composed once here and stored, so every later request replays exactly the same bytes for it.
 func (delivery Delivery) Event(providerID string) ToolResultEvent {
@@ -135,15 +140,20 @@ func (delivery Delivery) Event(providerID string) ToolResultEvent {
 	if notRun {
 		result.Status = ToolNotRun
 	}
-	if len(delivery.Outstanding) > 0 {
-		var running strings.Builder
-		running.WriteString(stillRunning)
-		for _, outstanding := range delivery.Outstanding {
-			running.WriteString(outstanding.Label() + "\n")
-			commands = append(commands, CommandStatus{Index: outstanding.Index, Label: outstanding.Label(), Running: true})
+	for _, unfinished := range []struct {
+		heading  string
+		commands []Command
+	}{{stillRunning, delivery.Outstanding}, {notStartedYet, delivery.Waiting}} {
+		if len(unfinished.commands) == 0 {
+			continue
 		}
-		output.WriteString(running.String())
-		model.WriteString(running.String())
+		text := unfinished.heading
+		for _, command := range unfinished.commands {
+			text += command.Label() + "\n"
+			commands = append(commands, CommandStatus{Index: command.Index, Label: command.Label(), Running: true})
+		}
+		output.WriteString(text)
+		model.WriteString(text)
 	}
 	result.Output, result.ModelOutput = output.String(), model.String()
 	return ToolResultEvent{CallID: delivery.Call.ID, ProviderID: providerID, Result: result, Commands: commands}

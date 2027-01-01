@@ -254,6 +254,11 @@ func TestSessionCommand(t *testing.T) {
 			t.Error(text)
 		}
 	}
+	for text, want := range map[string]bool{"cat file": false, "sed -i '' s/a/b/ file": true} {
+		if (Tool{WaitForEdits: true}).Edits(command("bash", text)) != want || (Tool{}).Edits(command("bash", text)) {
+			t.Error("edits:", text)
+		}
+	}
 	if !sessionTool.InOrder(command("bash_session", "ls")) {
 		t.Error("a script of the tool does not wait for its turn")
 	}
