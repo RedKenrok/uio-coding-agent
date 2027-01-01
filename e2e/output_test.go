@@ -363,7 +363,7 @@ func TestThemeDoesNotChangeRequestsOrSavedText(t *testing.T) {
 			}
 		}
 		texts = append(texts, strings.Join(storedText, "\x00"))
-		rows, err := fixture.database().Query(`SELECT s.role,s.replay_json FROM request_segments s JOIN projection_epochs p ON p.id=s.epoch_id WHERE p.conversation_id=? AND s.role IN ('assistant','tool_results') ORDER BY p.id,s.ordinal`, id)
+		rows, err := fixture.database().Query(`SELECT s.role,CASE s.replay_json WHEN '' THEN json_extract(e.payload_json,'$.replay') ELSE s.replay_json END FROM request_segments s JOIN projection_epochs p ON p.id=s.epoch_id LEFT JOIN events e ON e.id=s.source_event_id WHERE p.conversation_id=? AND s.role IN ('assistant','tool_results') ORDER BY p.id,s.ordinal`, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -428,7 +428,7 @@ func TestThemeDoesNotChangeRequestsOrSavedText(t *testing.T) {
 	assertPrefix(t, originalRequest, fakeProvider.requests[0])
 	fakeProvider.mutex.Unlock()
 	database := fixture.database()
-	rows, err := database.Query(`SELECT s.replay_json FROM request_segments s JOIN projection_epochs p ON p.id=s.epoch_id WHERE p.conversation_id=? AND s.role IN ('assistant','tool_results') ORDER BY p.id,s.ordinal`, id)
+	rows, err := database.Query(`SELECT CASE s.replay_json WHEN '' THEN json_extract(e.payload_json,'$.replay') ELSE s.replay_json END FROM request_segments s JOIN projection_epochs p ON p.id=s.epoch_id LEFT JOIN events e ON e.id=s.source_event_id WHERE p.conversation_id=? AND s.role IN ('assistant','tool_results') ORDER BY p.id,s.ordinal`, id)
 	if err != nil {
 		t.Fatal(err)
 	}

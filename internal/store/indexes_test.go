@@ -50,6 +50,7 @@ func TestFrequentQueriesUseIndexes(t *testing.T) {
 		"tool owners": {toolOwnersQuery, []any{"boot"}},
 		"root policy": {rootPolicyQuery, []any{"run"}},
 		"open run":    {openRunQuery, []any{"boot", 1}},
+		"history":     {`SELECT payload_json FROM events WHERE conversation_id=? AND id<=? ORDER BY id`, []any{"conversation", 1}},
 	} {
 		details, err := queryAll(context.Background(), store.DB, "EXPLAIN QUERY PLAN "+query.text, func(rows *sql.Rows) (string, error) {
 			var id, parent, unused int
@@ -60,8 +61,8 @@ func TestFrequentQueriesUseIndexes(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		for _, detail := range details {
-			if strings.HasPrefix(detail, "SCAN ") {
-				t.Errorf("%s scans a table: %s", name, detail)
+			if strings.HasPrefix(detail, "SCAN ") || strings.Contains(detail, "TEMP B-TREE") {
+				t.Errorf("%s scans or sorts a table: %s", name, detail)
 			}
 		}
 	}

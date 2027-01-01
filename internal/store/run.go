@@ -201,7 +201,7 @@ func event(ctx context.Context, connection *sql.Conn, run core.Run, kind core.Ev
 	return result.LastInsertId()
 }
 
-// segment appends one rendered segment to an epoch, numbering it after the existing ones. source is the event the segment was rendered from, or 0 for the frozen prompt segments.
+// segment appends one rendered segment to an epoch, numbering it after the existing ones. eventID is the event the segment was rendered from, or 0 for the frozen prompt segments. A response that its event holds byte for byte is not stored again: the segment then stays empty, and ownSegments reads the event.
 func segment(ctx context.Context, connection *sql.Conn, epoch, eventID int64, role core.SegmentRole, replay []byte) error {
 	if !json.Valid(replay) {
 		return errors.New("invalid replay JSON")
@@ -209,6 +209,19 @@ func segment(ctx context.Context, connection *sql.Conn, epoch, eventID int64, ro
 	var source any
 	if eventID != 0 {
 		source = eventID
+	}
+	if eventID != 0 && role == core.SegmentAssistant {
+		var payload []byte
+		if err := connection.QueryRowContext(ctx, `SELECT payload_json FROM events WHERE id=?`, eventID).Scan(&payload); err != nil {
+			return err
+		}
+		stored, err := payloadReplay(payload)
+		if err != nil {
+			return err
+		}
+		if string(stored) == textJSON(replay) {
+			replay = nil
+		}
 	}
 	_, err := connection.ExecContext(ctx, `INSERT INTO request_segments(epoch_id,ordinal,source_event_id,role,replay_json) SELECT ?,coalesce(max(ordinal)+1,0),?,?,? FROM request_segments WHERE epoch_id=?`, epoch, source, role, textJSON(replay), epoch)
 	return err

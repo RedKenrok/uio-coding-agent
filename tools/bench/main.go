@@ -950,7 +950,8 @@ func inspectSeed(path string) (storageInfo, error) {
 	if err = database.QueryRow(`PRAGMA freelist_count`).Scan(&info.FreePages); err != nil {
 		return info, err
 	}
-	rows, err := database.Query(`SELECT epoch_id,ordinal,role,replay_json FROM request_segments ORDER BY epoch_id,ordinal`)
+	// An empty segment stands for the replay in its event, so the hash covers that text and stays comparable with a build that stores it twice.
+	rows, err := database.Query(`SELECT s.epoch_id,s.ordinal,s.role,s.replay_json,CASE s.replay_json WHEN '' THEN e.payload_json ELSE '{}' END FROM request_segments s LEFT JOIN events e ON e.id=s.source_event_id ORDER BY s.epoch_id,s.ordinal`)
 	if err != nil {
 		return info, err
 	}
@@ -958,9 +959,18 @@ func inspectSeed(path string) (storageInfo, error) {
 	hash := sha256.New()
 	for rows.Next() {
 		var epoch, ordinal int64
-		var role, replay string
-		if err := rows.Scan(&epoch, &ordinal, &role, &replay); err != nil {
+		var role, replay, payload string
+		if err := rows.Scan(&epoch, &ordinal, &role, &replay, &payload); err != nil {
 			return info, err
+		}
+		if replay == "" {
+			var turn struct {
+				Replay json.RawMessage `json:"replay"`
+			}
+			if err := json.Unmarshal([]byte(payload), &turn); err != nil {
+				return info, err
+			}
+			replay = string(turn.Replay)
 		}
 		if err := json.NewEncoder(hash).Encode([]any{epoch, ordinal, role, replay}); err != nil {
 			return info, err

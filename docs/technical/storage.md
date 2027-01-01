@@ -312,7 +312,7 @@ A database without a `min_reader` row was written at or before the floor, and it
 
 **Upgrade steps.** `internal/store/migrations.go` lists one `migration` per schema version after the floor. A migration is a Go function that receives the open write transaction, so a step can also rewrite data such as event payloads. A step that an older uio would misread sets `RaisesReader`. This raises `min_reader` to the version of the step. An additive step (a new table, a column with a default, an index) leaves `min_reader` alone, so the release before can still open the database. `schema.sql` stays the full current schema. New databases are created from it.
 
-Schema 32 starts the supported line. Schema 33 adds the table `compaction_requests`, which hands a summary from `uio agent compact` to the agent's run ([details](compaction.md#compaction-the-agent-asks-for)). The step is additive. The alpha builds before it have schemas without upgrade steps too. Their databases are refused with the removal command.
+Schema 32 starts the supported line. Schema 33 adds the table `compaction_requests`, which hands a summary from `uio agent compact` to the agent's run ([details](compaction.md#compaction-the-agent-asks-for)). The step is additive. Schema 34 lets a segment refer to the response in its event, and drops an index that repeated the one of `UNIQUE (conversation_id, id)`. An uio that supports only schema 33 would send an empty segment, so this step raises `min_reader`. Existing segments keep their bytes. The alpha builds before it have schemas without upgrade steps too. Their databases are refused with the removal command.
 
 **Running an upgrade.** `store.migrate` works in this order:
 
@@ -341,8 +341,9 @@ A process starts with an empty SQLite page cache. So every page that a query tou
 - Agent detection looks up an unfinished run owned by each ancestor process. It does this twice: once while reading the pinned settings and once after the settings are loaded. The partial index `runs_open` covers only unfinished runs, so the lookup does not scan every run.
 - The search for supervisors that still run on this boot (`ToolOwners`) uses the partial index `tool_processes_authorized`. It covers only commands that are still authorised.
 - The limits of the root run come from the `runs` row. Every subagent request and tool launch checks them inside its write transaction (`rootPolicy`). `max_steps` and `tools` are copied to the row at admission, and the trigger `runs_admission_immutable` keeps them as admitted.
+- The history of a conversation is read in order through the automatic index of `UNIQUE (conversation_id, id)` on `events`.
 
-`TestFrequentQueriesUseIndexes` checks the plans of these queries with `EXPLAIN QUERY PLAN` and fails on any `SCAN`.
+`TestFrequentQueriesUseIndexes` checks the plans of these queries with `EXPLAIN QUERY PLAN` and fails on any `SCAN` or sort.
 
 With this index, an invocation after 1000 turns reads about 160 pages before its request instead of about 1700. After 100 turns, it reads about 110 instead of 260. These counts are upper bounds, because they were measured with one more indexed admission query than admission makes.
 
@@ -355,7 +356,7 @@ Opening keeps its `BEGIN IMMEDIATE` schema check, and SQLite keeps its default p
 ### Store invariants
 
 - Every write that belongs to a run validates the lease token of the caller inside its transaction. Releasing a lease deletes only the row with that token.
-- A completed `assistant_turn`, its `tool_calls` rows and its request segment are committed together. Local call IDs are unique within a run. The payload keeps the call IDs of the provider, and they are mapped back per assistant turn. Duplicate provider IDs within one turn are rejected.
+- A completed `assistant_turn`, its `tool_calls` rows and its request segment are committed together. The segment stays empty when the event holds the same bytes in `$.replay`, so a response is stored once. `segment` compares the bytes when it writes, and a response that differs keeps its own copy. `ownSegments` reads the event of an empty segment and decodes it in Go, because `json_extract` can write JSON in another form. Local call IDs are unique within a run. The payload keeps the call IDs of the provider, and they are mapped back per assistant turn. Duplicate provider IDs within one turn are rejected.
 - `run_started` and `user_message` are committed together, so a turn is admitted completely or not at all.
 - The terminal event, the `finished_at_ms` of the run and the lease release are committed together.
 - `work_dir`, `prompt_hash` and `context_hash` are set in the same transaction as the first `user_message` of the conversation. They never change afterwards, and they are NULL until then. A fork copies the values of its parent. A trigger enforces both rules: structural links never change, and these three values are written once.
