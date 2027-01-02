@@ -11,10 +11,10 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 )
 
-// errIdle is the cancellation cause the idle watch gives an attempt's context, so a failed read can tell silence from the run's own cancellation.
+// errIdle is the cancellation cause the idle watch gives an attempt's context, so a failed read can tell a request without output from the run's own cancellation.
 var errIdle = errors.New("provider idle")
 
-// idleWatch cancels an attempt's context when no byte arrived for the idle limit. Every read that returns bytes starts the limit again.
+// idleWatch cancels an attempt's context when the model sent no output for the idle limit. Only output starts the limit again, because a broken connection can keep sending keepalive messages.
 type idleWatch struct {
 	context context.Context
 	limit   time.Duration
@@ -30,8 +30,8 @@ func watchIdle(ctx context.Context, cancel context.CancelCauseFunc, limit time.D
 	return watch
 }
 
-// reset starts the limit again after the provider sent bytes.
-func (watch *idleWatch) reset() {
+// progress starts the limit again after the model sent output: text, reasoning or a part of a tool call.
+func (watch *idleWatch) progress() {
 	watch.timer.Reset(watch.limit)
 }
 
@@ -43,28 +43,25 @@ func (watch *idleWatch) stop() {
 	})
 }
 
-// fired reports whether the attempt ended because the provider stayed silent.
+// fired reports whether the attempt ended because the model sent no output.
 func (watch *idleWatch) fired() bool {
 	return errors.Is(context.Cause(watch.context), errIdle)
 }
 
-// err is the provider failure of a silent attempt. A stalled connection is the provider's or the network's fault, so it carries the cause that scripts retry.
+// err is the provider failure of an attempt without output. A stalled connection is the provider's or the network's fault, so it carries the cause that scripts retry.
 func (watch *idleWatch) err() error {
-	return &core.ProviderError{Cause: core.CauseProviderUnavailable, Err: fmt.Errorf("provider sent nothing for %s", watch.limit)}
+	return &core.ProviderError{Cause: core.CauseProviderUnavailable, Err: fmt.Errorf("provider sent no output for %s", watch.limit)}
 }
 
-// idleBody restarts the idle limit on every read that returns bytes. A read that the limit interrupted, or that failed because the connection broke, is reported as a provider failure, so a dropped connection is not mistaken for a fault in uio.
+// idleBody gives a failed read its cause. A read that the idle limit interrupted, or that failed because the connection broke, is reported as a provider failure, so a dropped connection is not mistaken for a fault in uio.
 type idleBody struct {
 	io.ReadCloser
 	watch *idleWatch
 }
 
-// Read reads from the response body and restarts the idle limit when bytes arrived.
+// Read reads from the response body and types the error of a read that failed.
 func (body *idleBody) Read(buffer []byte) (int, error) {
 	count, err := body.ReadCloser.Read(buffer)
-	if count > 0 {
-		body.watch.reset()
-	}
 	if err == nil || err == io.EOF {
 		return count, err
 	}

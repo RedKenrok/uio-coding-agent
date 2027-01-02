@@ -57,7 +57,7 @@ func TestFlagErrors(t *testing.T) {
 		{[]string{"list", "--name", "a"}, "invalid options for list"},
 		{[]string{"list", "--at", "3"}, "--at requires fork"},
 		{[]string{"list", "extra"}, "invalid arguments for list"},
-		{[]string{"--max-steps", "0", "x"}, "--max-steps must be positive"},
+		{[]string{"--max-steps", "-1", "x"}, "--max-steps must be a whole number from 0"},
 		{[]string{"-q", "--verbose", "x"}, "conflicting verbosity selections"},
 		{[]string{"pick", "--at", "1", "--at", "2"}, "duplicate --at"},
 		{[]string{"list", "--", "x"}, "prompt must be one argument"},

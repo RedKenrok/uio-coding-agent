@@ -83,7 +83,8 @@ prompt only on a later one:
   --network             let sandboxed commands use the proxy network (use
                         --network=on for full access)
   --max-steps N, --max-tokens N, --timeout SECONDS
-                        bound each prompt
+                        bound each prompt; 0 means no limit, which is the
+                        default
   -q, --quiet           show only the final answer
   -v, --verbose         show full commands, their output and timings
   --set KEY=VALUE       override one setting (repeatable), for example
@@ -374,11 +375,11 @@ stays in the history, so the model sees what it already did.
 Without --repeat, retry only sends a prompt whose run failed, stopped or was
 interrupted before it ran anything. It keeps stricter limits of the earlier
 run: no tools, fewer steps, fewer tokens, a shorter timeout and less network.
---tools and --network give access back for this run. Extra access that a flag
-gave to the earlier run alone is not renewed. The values that the conversation
-started with apply as for a prompt, and flags of a retry never change them. It
-never undoes files or reruns old tool calls. To change the model or the input,
-send a new prompt instead.
+--tools, --network and the limit flags lift these for this run. Extra access
+that a flag gave to the earlier run alone is not renewed. The values that the
+conversation started with apply as for a prompt, and flags of a retry never
+change them. It never undoes files or reruns old tool calls. To change the
+model or the input, send a new prompt instead.
 ```
 
 ### `compact`
@@ -914,12 +915,12 @@ Without `--repeat`, retry only sends a prompt whose run failed, stopped or was c
 The new run uses the conversation's model, the current settings, the values that the conversation [started with](../configuration.md#how-long-a-flag-counts) and the flags of the retry. A retry never sets or changes start values. It keeps each restriction of the earlier run that is stricter:
 
 - No tools.
-- Fewer steps.
+- Fewer steps, or a step limit where the settings have none.
 - A lower `limits.max_tokens`.
 - A shorter `limits.timeout_seconds`.
 - A stricter `sandbox.network`.
 
-Only a flag of the retry gives access back: `--tools` for tools, and `--network` or `--set sandbox.network=MODE` for the network. Extra access that a flag gave to the earlier run alone is not renewed. `uio settings` labels these values with the source `retry`. `--model`, `--effort`, the subagent choices, `--set` for these four settings, `--schema`, `--file`, `--edit`, `--references` and a prompt argument exit 2, because they would change the model or the input. Send a new prompt for that.
+A limit that was only the built-in default of the earlier run does not count as a restriction. Only a flag of the retry lifts a restriction: `--tools` for tools, `--network` or `--set sandbox.network=MODE` for the network, and `--max-steps`, `--max-tokens` or `--timeout` for that limit, with 0 for no limit. Extra access that a flag gave to the earlier run alone is not renewed. `uio settings` labels these values with the source `retry`. `--model`, `--effort`, the subagent choices, `--set` for these four settings, `--schema`, `--file`, `--edit`, `--references` and a prompt argument exit 2, because they would change the model or the input. Send a new prompt for that.
 
 Some cases fail before any request:
 
@@ -1009,7 +1010,7 @@ The next prompt of the conversation tells the model about each undo and redo sin
 
 These rules apply to prompt options:
 
-- Prompt numeric options are positive integers, at most 2147483647.
+- `--max-steps`, `--max-tokens` and `--timeout` take a whole number from 0 to 2147483647. 0 means no limit. In a subagent, the limits of its root run still apply.
 - Files are repeatable.
 - `-c`, `--new` and `--name` are mutually exclusive.
 - Explicit contradictory verbosity selections fail.

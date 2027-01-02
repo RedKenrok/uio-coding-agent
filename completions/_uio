@@ -87,9 +87,9 @@ _uio() {
         '--subagent-model[starting subagent provider/model]:model:_uio_complete_models' \
         '--subagent-effort[starting subagent reasoning effort]:level:(none minimal low medium high xhigh max)' \
         '--schema[answer with one JSON value matching this JSON Schema file or inline schema]:file:_files' \
-        '--max-steps[step limit]:n:' \
-        '--max-tokens[billed token limit]:n:' \
-        '--timeout[run timeout]:seconds:' \
+        '--max-steps[step limit, 0 for none]:n:' \
+        '--max-tokens[billed token limit, 0 for none]:n:' \
+        '--timeout[run timeout, 0 for none]:seconds:' \
         '--wait[wait for a busy conversation up to SECONDS (default 60)]' \
         '--output[write the final answer to FILE on success]:file:_files' \
         '--dry-run[report without changing anything]' \
@@ -270,9 +270,9 @@ _uio() {
         '--tools[turn Bash on, whatever the settings or the start of the conversation say (or --tools=off to turn it off)]' \
         '*--set[override a setting without changing the settings files (repeatable)]:key=value:' \
         '--network[let sandboxed commands use the proxy network (or --network=on for full access)]' \
-        '--max-steps[step limit]:n:' \
-        '--max-tokens[billed token limit]:n:' \
-        '--timeout[run timeout]:seconds:' \
+        '--max-steps[step limit, 0 for none]:n:' \
+        '--max-tokens[billed token limit, 0 for none]:n:' \
+        '--timeout[run timeout, 0 for none]:seconds:' \
         '--json[write JSON]' \
         '--json-stream[write one JSON event per line while the run works]' \
         '*:argument:'
@@ -433,9 +433,9 @@ _uio() {
         '--effort[reasoning effort]:level:(none minimal low medium high xhigh max)' \
         '--subagent-model[starting subagent provider/model]:model:_uio_complete_models' \
         '--subagent-effort[starting subagent reasoning effort]:level:(none minimal low medium high xhigh max)' \
-        '--max-steps[step limit]:n:' \
-        '--max-tokens[billed token limit]:n:' \
-        '--timeout[run timeout]:seconds:' \
+        '--max-steps[step limit, 0 for none]:n:' \
+        '--max-tokens[billed token limit, 0 for none]:n:' \
+        '--timeout[run timeout, 0 for none]:seconds:' \
         '1:action:(describe get set unset)' \
         '2:key:_uio_complete_settings'
       ;;

@@ -81,6 +81,11 @@ func keptSubagents(earlier *store.SubagentFlags, overrides config.Overrides) *st
 	return &kept
 }
 
+// stricter reports whether limit bounds a run more than current does. Zero means no limit, for both.
+func stricter(limit, current int64) bool {
+	return limit > 0 && (current == 0 || current > limit)
+}
+
 // RootRestrictions keeps a child within its root run: it is quiet unless a flag of this prompt or of its first prompt asks otherwise, cannot re-enable tools, and cannot take more steps or tokens than the root allows.
 func RootRestrictions(loaded *config.Loaded, parent *store.Parent) {
 	if parent == nil {
@@ -94,11 +99,11 @@ func RootRestrictions(loaded *config.Loaded, parent *store.Parent) {
 		loaded.Tools.Enabled = false
 		loaded.Mark("tools.enabled", "root_run", parent.Run)
 	}
-	if parent.MaxSteps > 0 && loaded.Limits.MaxSteps > parent.MaxSteps {
+	if stricter(int64(parent.MaxSteps), int64(loaded.Limits.MaxSteps)) {
 		loaded.Limits.MaxSteps = parent.MaxSteps
 		loaded.Mark("limits.max_steps", "root_run", parent.Run)
 	}
-	if loaded.Limits.TokenBudget == 0 || loaded.Limits.TokenBudget > parent.Budget {
+	if stricter(parent.Budget, loaded.Limits.TokenBudget) {
 		loaded.Limits.TokenBudget = parent.Budget
 		loaded.Mark("limits.max_tokens", "root_run", parent.Run)
 	}

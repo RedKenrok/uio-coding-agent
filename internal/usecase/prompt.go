@@ -175,20 +175,47 @@ func remainingUntil(deadlineMS int64, current time.Time, limit time.Duration) ti
 	return remaining
 }
 
+// runDeadline returns when a run with the given timeout must end: the stored deadline in Unix milliseconds and the time left until then. They are zero and nil when neither the timeout nor the root run sets a limit. A subagent never outlives the deadline of its root run.
+func runDeadline(timeoutSeconds int, parent *store.Parent, current time.Time) (deadlineMS int64, remaining *time.Duration) {
+	timeout := time.Duration(timeoutSeconds) * time.Second
+	if timeout > 0 {
+		deadlineMS, remaining = current.Add(timeout).UnixMilli(), &timeout
+	}
+	if parent == nil || parent.Deadline == 0 {
+		return deadlineMS, remaining
+	}
+	if remaining == nil {
+		left := max(0, time.UnixMilli(parent.Deadline).Sub(current))
+		return parent.Deadline, &left
+	}
+	left := remainingUntil(parent.Deadline, current, timeout)
+	return min(deadlineMS, parent.Deadline), &left
+}
+
+// timeoutSeconds returns the time that a run with the given timeout gets in whole seconds, rounded up and at least one, or zero when it has no limit.
+func timeoutSeconds(configured int, parent *store.Parent, current time.Time) int {
+	_, remaining := runDeadline(configured, parent, current)
+	if remaining == nil {
+		return 0
+	}
+	return max(1, int((*remaining+time.Second-1)/time.Second))
+}
+
+// withRunTimeout returns a context that ends after remaining, or only when it is cancelled if remaining is nil. Context timeouts use the monotonic clock inside this process, so wall-clock jumps cannot end a run early or extend it.
+func withRunTimeout(ctx context.Context, remaining *time.Duration) (context.Context, context.CancelFunc) {
+	if remaining == nil {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, *remaining)
+}
+
 // runTurn admits the turn, which hands the lease to the run, and runs the agent loop.
 func runTurn(ctx context.Context, dependencies Dependencies, request PromptRequest, heldLease *lease, currentTurn turn) error {
 	conversationStore, catalog, parent := dependencies.Store, currentTurn.catalog, dependencies.Parent
 	admission, plan := currentTurn.prepared.admission, currentTurn.prepared.plan
-	timeout := time.Duration(catalog.Limits.RunTimeout) * time.Second
-	nowTime := time.Now()
-	admission.DeadlineMS = nowTime.Add(timeout).UnixMilli()
-	runTimeout := timeout
-	if parent != nil {
-		admission.DeadlineMS = min(admission.DeadlineMS, parent.Deadline)
-		runTimeout = remainingUntil(parent.Deadline, nowTime, timeout)
-	}
-	// Context timeouts use the monotonic clock inside this process so wall-clock jumps cannot end a run early or extend it.
-	runContext, cancelRun := context.WithTimeout(ctx, runTimeout)
+	deadlineMS, runTimeout := runDeadline(catalog.Limits.RunTimeout, parent, time.Now())
+	admission.DeadlineMS = deadlineMS
+	runContext, cancelRun := withRunTimeout(ctx, runTimeout)
 	defer cancelRun()
 	admissionDone := measure.Begin(ctx, "admission")
 	run, err := admitTurn(runContext, dependencies, admission, heldLease.owner, &currentTurn, runTimeout)
@@ -325,7 +352,7 @@ func runTurn(ctx context.Context, dependencies Dependencies, request PromptReque
 }
 
 // admitTurn records the message, composed from the conversation's latest message and the run's settings, and freezes the system prompt of a new conversation. Both reads of the conversation happen under the lease the run already holds. The text is rendered inside the admitting transaction, because a subagent's token cap is only fixed there and a changed cap is announced in the text.
-func admitTurn(ctx context.Context, dependencies Dependencies, admission core.Admission, owner procinfo.Identity, currentTurn *turn, runTimeout time.Duration) (core.Run, error) {
+func admitTurn(ctx context.Context, dependencies Dependencies, admission core.Admission, owner procinfo.Identity, currentTurn *turn, runTimeout *time.Duration) (core.Run, error) {
 	conversationStore, tools := dependencies.Store, currentTurn.catalog.Tools.Enabled
 	previous, recordedDirectory, err := conversationStore.AdmissionState(ctx, admission.Conversation)
 	if err != nil {
@@ -391,7 +418,7 @@ func recordBash(ctx context.Context, currentTurn *turn, previous *store.Message)
 }
 
 // configureTurnContext records the settings of the turn in its message, for the model to read and for later turns to compare with.
-func configureTurnContext(dependencies Dependencies, currentTurn *turn, admission core.Admission, runTimeout time.Duration) {
+func configureTurnContext(dependencies Dependencies, currentTurn *turn, admission core.Admission, runTimeout *time.Duration) {
 	catalog, plan := currentTurn.catalog, currentTurn.prepared.plan
 	settings := store.ContextSettings{
 		Model: admission.Model, Effort: admission.Effort, MaxSteps: admission.MaxSteps,
@@ -403,8 +430,8 @@ func configureTurnContext(dependencies Dependencies, currentTurn *turn, admissio
 	if dependencies.Parent == nil && catalog.Tools.Enabled {
 		settings.Checks = catalog.Checks.Commands
 	}
-	if dependencies.Parent != nil {
-		settings.RunTimeout = min(catalog.Limits.RunTimeout, int((runTimeout+time.Second-1)/time.Second))
+	if dependencies.Parent != nil && runTimeout != nil {
+		settings.RunTimeout = int((*runTimeout + time.Second - 1) / time.Second)
 	}
 	currentTurn.message.Context = store.TurnContext{Settings: settings}
 }

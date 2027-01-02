@@ -522,13 +522,13 @@ func (tool Tool) await(ctx context.Context, run string, group int, timeout time.
 			}
 			return core.ToolDeadline, nil
 		case <-deadline.C:
-			// A subagent has its own deadline and the run's, and its answer is what the parent waits for, so the command timeout only stops the call once no subagent in it is still at work.
+			// A subagent is bounded by its own limits and those of the run, and its answer is what the parent waits for, so the command timeout only stops the call once no subagent in it is still at work.
 			if tool.Delegating != nil && tool.Delegating(ctx, run, group) {
 				delegated = true
 				deadline.Reset(delegationRecheck)
 				continue
 			}
-			// The time of the subagent used up the timeout, so the work that follows it gets the full timeout again. The run's deadline still bounds a command that runs one subagent after another.
+			// The time of the subagent used up the timeout, so the work that follows it gets the full timeout again. The run's deadline, if it has one, and the shared token pool of the subagents still bound a command that runs one subagent after another.
 			if delegated {
 				delegated = false
 				deadline.Reset(timeout)

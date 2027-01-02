@@ -51,7 +51,7 @@ uio status                                 # Started with: --max-steps 5 --tools
 
 - **A flag in the middle column counts once on a later prompt.** The prompt after it has the value of the start again. To change the value for good, start a new conversation.
 - **A value from the start wins over the settings files,** also when a file becomes stricter later. From the second prompt on, uio names these values on stderr, except with `--json` or in quiet mode. `uio status` lists them, and `uio settings -c REF` shows which values in the files they hide.
-- **Limits count for each prompt.** With `--max-steps 5` at the start, every prompt gets 5 steps.
+- **Limits count for each prompt.** With `--max-steps 5` at the start, every prompt gets 5 steps. Without a flag or a setting, a prompt has no limit. The value 0 also means no limit, so `--timeout 0` lifts a limit of the settings.
 - **The subagent model and effort stick only when a flag chose them.** Otherwise they follow the settings files, and without a setting they follow the main model. `--subagent-model ""` chooses the main model.
 - **The first prompt that uio stores is the start,** also when it fails or is cancelled later. `--dry-run` and a prompt that uio refuses set nothing. `uio clear`, `--new` and a new `--name` begin again.
 - **A [fork](conversations.md#branch-switch-projects-and-compare-models) inherits** the values from the point of the fork. With `--here` it keeps only the model and effort choices, and its first prompt sets new start values. So a network grant does not move to another project.

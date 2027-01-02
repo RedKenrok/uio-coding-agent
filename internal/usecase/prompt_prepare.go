@@ -83,7 +83,7 @@ func prepareTurn(ctx context.Context, dependencies Dependencies, request PromptR
 		if !parent.Tools {
 			catalog.Mark("tools.enabled", "root_run", parent.Run)
 		}
-		if catalog.Limits.MaxSteps == parent.MaxSteps {
+		if parent.MaxSteps > 0 && catalog.Limits.MaxSteps == parent.MaxSteps {
 			catalog.Mark("limits.max_steps", "root_run", parent.Run)
 		}
 		if catalog.Limits.TokenBudget == parent.Budget {

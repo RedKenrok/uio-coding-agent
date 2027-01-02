@@ -65,7 +65,7 @@ func projectConfig(t *testing.T, directory, text string) string {
 // TestSettingsOfflinePreviewAndWrites protects the settings commands. Reading settings needs no storage, set and unset write the project file and survive a round trip, an invalid edit leaves the file unchanged, a write changes only the lines of its keys, setting the current value writes nothing, and no lock file appears beside the settings file.
 func TestSettingsOfflinePreviewAndWrites(t *testing.T) {
 	fixture := setup(t)
-	path := projectConfig(t, fixture.workingDirectory, "[limits]\nmax_steps = 50 # explicit default\n[output]\nverbosity = 'quiet'\n")
+	path := projectConfig(t, fixture.workingDirectory, "[limits]\nmax_steps = 50 # explicit value\n[output]\nverbosity = 'quiet'\n")
 	output, _ := fixture.runReal(0, "settings", "get", "limits.max_steps", "--json")
 	result := settingResult(t, output)
 	if result.Selection != "preview" || result.Project.Path != path || len(result.Settings) != 1 || result.Settings[0].Source.Kind != "project_config" {
@@ -83,7 +83,7 @@ func TestSettingsOfflinePreviewAndWrites(t *testing.T) {
 	fixture.runReal(0, "settings", "unset", "--scope", "project", "limits.max_steps")
 	output, _ = fixture.runReal(0, "settings", "get", "limits.max_steps", "--json")
 	result = settingResult(t, output)
-	if result.Settings[0].Value != float64(50) || result.Settings[0].Source.Kind != "builtin" {
+	if result.Settings[0].Value != float64(0) || result.Settings[0].Source.Kind != "builtin" {
 		t.Fatal(output)
 	}
 	content, _ := os.ReadFile(path)
@@ -151,7 +151,7 @@ func TestPinnedProjectRereadAndAbsence(t *testing.T) {
 	projectConfig(t, other, "[limits]\nmax_steps = 9\n")
 	output, _ = fixture.runReal(0, "settings", "get", "limits.max_steps", "--conversation", id, "--json")
 	result = settingResult(t, output)
-	if result.Project.Path != "" || result.Settings[0].Value != float64(50) {
+	if result.Project.Path != "" || result.Settings[0].Value != float64(0) {
 		t.Fatal(output)
 	}
 }
@@ -296,7 +296,7 @@ func TestProjectRecordWriteInheritsRequiredUserFields(t *testing.T) {
 	path := filepath.Join(fixture.workingDirectory, ".agents", "uio.toml")
 	old, _ := os.ReadFile(path)
 	fixture.runReal(2, "settings", "set", "--scope", "project", "effort", "garbage")
-	fixture.runReal(2, "settings", "set", "--scope", "project", "limits.max_steps", "0")
+	fixture.runReal(2, "settings", "set", "--scope", "project", "limits.max_steps", "-1")
 	content, _ := os.ReadFile(path)
 	if string(old) != string(content) {
 		t.Fatal("invalid edit changed file", string(content))

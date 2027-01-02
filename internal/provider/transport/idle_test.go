@@ -6,73 +6,65 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
+	"github.com/RedKenrok/uio-coding-agent/internal/provider/sse"
 )
 
-// TestSlowStreamCompletesAndSilentStreamFails protects long answers: a stream that keeps sending completes however long it takes in total, while one that stops sending fails after the idle limit as a provider failure, before the headers or within the body.
-func TestSlowStreamCompletesAndSilentStreamFails(t *testing.T) {
+// TestOnlyOutputKeepsARequestAlive protects long answers and endless runs: a request whose model keeps sending output completes however long it takes in total, while one without output fails after the idle limit as a provider failure. That holds before the headers, within a silent body, and for a broken connection that still sends keepalive comments.
+func TestOnlyOutputKeepsARequestAlive(t *testing.T) {
 	if Client(nil).Timeout != 0 {
 		t.Fatal("the provider client must have no total timeout")
 	}
 	const idle = 300 * time.Millisecond
-	release := make(chan struct{})
-	defer close(release)
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		_, _ = io.Copy(io.Discard, request.Body)
 		if request.URL.Path == "/silent-headers" {
-			select {
-			case <-release:
-			case <-request.Context().Done():
-			}
+			<-request.Context().Done()
 			return
 		}
 		writer.WriteHeader(http.StatusOK)
-		for index := range 10 {
+		for index := 0; index < 10 || request.URL.Path != "/working"; index++ {
+			line := "data: {}\n\n"
 			if request.URL.Path == "/silent-body" && index == 2 {
-				select {
-				case <-release:
-				case <-request.Context().Done():
-				}
+				<-request.Context().Done()
 				return
 			}
-			_, _ = io.WriteString(writer, "data: {}\n\n")
+			if request.URL.Path == "/keepalives" {
+				line = ": keepalive\n\n"
+			}
+			if _, err := io.WriteString(writer, line); err != nil || request.Context().Err() != nil {
+				return
+			}
 			writer.(http.Flusher).Flush()
 			time.Sleep(idle / 3)
 		}
 	}))
 	defer server.Close()
 	options := Options{URL: server.URL, Idle: idle}
-	ctx := context.Background()
-
+	run := func(path string) error {
+		_, err := options.Run(context.Background(), Dialect{Path: path}, core.Request{}, func() ([]byte, error) { return []byte(`{}`), nil }, func(string) {}, func(body io.Reader, delta func(string)) (core.Turn, error) {
+			return core.Turn{}, sse.Read(body, 1<<20, func([]byte) error {
+				delta("")
+				return nil
+			})
+		})
+		return err
+	}
 	started := time.Now()
-	response, err := options.Send(ctx, Dialect{Path: "/slow"}, core.Request{}, []byte(`{}`))
-	if err != nil {
-		t.Fatal(err)
+	if err := run("/working"); err != nil {
+		t.Fatal("output must keep a slow answer alive", err)
 	}
-	if _, err = io.ReadAll(response.Body); err != nil {
-		t.Fatal("a stream that keeps sending must complete", err)
-	}
-	_ = response.Body.Close()
 	if elapsed := time.Since(started); elapsed < 2*idle {
 		t.Fatal("the stream must take longer than the idle limit for this test to mean anything", elapsed)
 	}
-
-	var failure *core.ProviderError
-	response, err = options.Send(ctx, Dialect{Path: "/silent-body"}, core.Request{}, []byte(`{}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = io.ReadAll(response.Body)
-	_ = response.Body.Close()
-	if !errors.As(err, &failure) || failure.Cause != core.CauseProviderUnavailable {
-		t.Fatalf("a silent body must fail as a provider failure: %v", err)
-	}
-
-	_, err = options.Send(ctx, Dialect{Path: "/silent-headers"}, core.Request{}, []byte(`{}`))
-	if !errors.As(err, &failure) || failure.Cause != core.CauseProviderUnavailable {
-		t.Fatalf("missing headers must fail as a provider failure: %v", err)
+	for _, path := range []string{"/silent-headers", "/silent-body", "/keepalives"} {
+		var failure *core.ProviderError
+		if err := run(path); !errors.As(err, &failure) || failure.Cause != core.CauseProviderUnavailable || !strings.Contains(err.Error(), "sent no output for 300ms") {
+			t.Errorf("%s must fail as a provider failure: %v", path, err)
+		}
 	}
 }

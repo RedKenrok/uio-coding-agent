@@ -4,14 +4,14 @@
   "type": "integer",
   "unit": "",
   "applies_to": "run",
-  "configured": {"builtin": 50, "user_config": null, "project_config": 50},
+  "configured": {"builtin": 0, "user_config": null, "project_config": 50},
   "effective_value": 50,
   "source": {"kind": "project_config", "path": "PROJECT/uio.toml", "key": "limits.max_steps"},
   "allowed_values": null,
-  "minimum": 1,
+  "minimum": 0,
   "maximum": 2147483647,
   "writable": true,
-  "summary": "Most provider requests one prompt may make.",
+  "summary": "Most provider requests one prompt may make; 0 means no limit.",
   "details": "",
   "record_missing": false
 }

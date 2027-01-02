@@ -517,6 +517,40 @@ func TestSubagentFollowupUsesCurrentRootSettings(t *testing.T) {
 	assertTreeFinished(fixture)
 }
 
+// TestRunsWithoutLimits protects the default of a prompt: the run and its subagent have no step limit and no deadline, and both finish. A limit of the settings applies to both, and a flag with 0 lifts it for that prompt.
+func TestRunsWithoutLimits(t *testing.T) {
+	fixture := setup(t)
+	fakeProvider := delegateRecorder(t, fmt.Sprintf("%q agent usage; %q --name worker 'child task'", binary, binary))
+	fakeProvider.configure(fixture, "")
+	limited := func() (steps, deadlines int) {
+		t.Helper()
+		if err := fixture.database().QueryRow(`SELECT coalesce(sum(max_steps>0),0),count(deadline_ms) FROM (SELECT * FROM runs ORDER BY rowid DESC LIMIT 2)`).Scan(&steps, &deadlines); err != nil {
+			t.Fatal(err)
+		}
+		return steps, deadlines
+	}
+	fixture.runReal(0, "--trust", "without limits")
+	if steps, deadlines := limited(); steps != 0 || deadlines != 0 {
+		t.Fatal(steps, deadlines)
+	}
+	if output := latestToolOutput(fixture); !strings.Contains(output, "no step limit, no time limit") || !strings.Contains(output, "child done") {
+		t.Fatal(output)
+	}
+	fixture.run(0, "settings", "set", "limits.max_steps", "20")
+	fixture.run(0, "settings", "set", "limits.timeout_seconds", "600")
+	fixture.runReal(0, "limits of the settings")
+	if steps, deadlines := limited(); steps != 2 || deadlines != 2 {
+		t.Fatal(steps, deadlines)
+	}
+	fixture.runReal(0, "--max-steps", "0", "--timeout", "0", "lifted once")
+	var steps int
+	var deadline *int64
+	if err := fixture.database().QueryRow(`SELECT max_steps,deadline_ms FROM runs WHERE role='primary' ORDER BY rowid DESC LIMIT 1`).Scan(&steps, &deadline); err != nil || steps != 0 || deadline != nil {
+		t.Fatal(steps, deadline, err)
+	}
+	assertTreeFinished(fixture)
+}
+
 // A primary agent reads uio's text written for it: help that lists only what it may run, refusals that point back to that help, and failed subagent runs whose advice it can follow instead of commands it would be refused.
 func TestPrimaryAgentReadsAgentText(t *testing.T) {
 	fixture := setup(t)

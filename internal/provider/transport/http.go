@@ -46,7 +46,7 @@ type Options struct {
 	ContextWindow int64
 	// Density estimates the tokens of request bytes for the model's tokenizer.
 	Density core.Density
-	// Idle is how long a request may go without a byte from the provider before the attempt fails; zero uses IdleTimeout.
+	// Idle is how long a request may go without output from the model before the attempt fails; zero uses IdleTimeout.
 	Idle time.Duration
 	// Tools is the run's tool access. It only reserves context headroom for tool output; whether a request declares tools follows from its projection segments.
 	Tools bool
@@ -77,10 +77,10 @@ func (options Options) EffortValue() string {
 	return options.Effort
 }
 
-// IdleTimeout is how long a provider may stay silent, before the response headers or between two reads of the body, before the attempt counts as broken. A total timeout would cut off long answers that stream steadily, so only silence is limited, and the run's deadline bounds the whole request. It is longer than the slowest first byte seen from a provider, 389 seconds from Gemini with high effort.
-const IdleTimeout = 7 * time.Minute
+// IdleTimeout is how long an attempt may go without output from the model before it counts as broken, from the moment the request is sent. A total timeout would cut off long answers that stream steadily. Keepalive messages do not count as output, because a broken connection can keep sending them. A model can think for long without showing it, so the limit is far above the slowest first output seen, 389 seconds from Gemini with high effort.
+const IdleTimeout = 30 * time.Minute
 
-// Client returns the HTTP client for provider requests. A service redirect is not an authorized destination for credentials or conversation contents, so redirects are never followed. The client has no total timeout, because an answer may stream for longer than any fixed limit; Send limits silence instead.
+// Client returns the HTTP client for provider requests. A service redirect is not an authorized destination for credentials or conversation contents, so redirects are never followed. The client has no total timeout, because an answer may stream for longer than any fixed limit; the time without output is limited instead.
 func Client(supplied *http.Client) *http.Client {
 	client := http.Client{}
 	if supplied != nil {
@@ -159,6 +159,7 @@ func (options Options) Run(ctx context.Context, dialect Dialect, request core.Re
 		output := false
 		turn, err := stream(sent.response.Body, func(text string) {
 			output = true
+			sent.watch.progress()
 			delta(text)
 		})
 		// The operation's result is already determined; closing this handle is cleanup only.
@@ -243,11 +244,12 @@ func (options Options) Send(ctx context.Context, dialect Dialect, request core.R
 	return sent.response, err
 }
 
-// sentRequest is a successful response together with the attempt that got it: its index, counted from 0, and its journal ID.
+// sentRequest is a successful response together with the attempt that got it: its index, counted from 0, its journal ID and the watch that output restarts.
 type sentRequest struct {
 	response *http.Response
 	attempt  int
 	id       int64
+	watch    *idleWatch
 }
 
 // sendPrepared posts a prepared streaming request body starting at the attempt with index first, so a retry after a failed stream continues the numbering and stays within core.PhysicalAttempts, which budgets reserve up front.
@@ -278,7 +280,7 @@ func (options Options) sendPrepared(ctx context.Context, dialect Dialect, reques
 	journal := request.Attempts
 	// failedResponse ends the loop with an error once the last of core.PhysicalAttempts failed, so it needs no condition of its own.
 	for attempt := first; ; attempt++ {
-		// Each attempt has its own context, which the idle watch cancels when the provider stays silent.
+		// Each attempt has its own context, which the idle watch cancels when the model sends no output.
 		attemptContext, cancelAttempt := context.WithCancelCause(ctx)
 		watch := watchIdle(attemptContext, cancelAttempt, idle)
 		bodyReader := body.open(attemptContext)
@@ -355,7 +357,7 @@ func (options Options) sendPrepared(ctx context.Context, dialect Dialect, reques
 				_ = response.Body.Close()
 				return sentRequest{}, err
 			}
-			return sentRequest{response: response, attempt: attempt, id: attemptID}, nil
+			return sentRequest{response: response, attempt: attempt, id: attemptID, watch: watch}, nil
 		}
 		errorBody, _ := io.ReadAll(io.LimitReader(response.Body, 65536))
 		// The operation's result is already determined; closing this handle is cleanup only.

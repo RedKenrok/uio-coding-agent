@@ -67,7 +67,7 @@ type Loop struct {
 
 // LoopLimits bounds one run of the loop. Admission decides the steps and the token limit, the model's plan the output ceiling and the settings the command list, and the loop reads them all from here.
 type LoopLimits struct {
-	// MaxSteps is the most model requests the run may make.
+	// MaxSteps is the most model requests the run may make; zero leaves the run unbounded.
 	MaxSteps int
 	// TokenLimit is the billed token limit; zero leaves the run unbounded.
 	TokenLimit int64
@@ -277,7 +277,7 @@ func (loop Loop) Run(ctx context.Context, run Run) (ending Ending, err error) {
 			return ending, err
 		}
 	}
-	for step := 0; step < loop.Limits.MaxSteps; {
+	for step := 0; loop.Limits.MaxSteps == 0 || step < loop.Limits.MaxSteps; {
 		if err = loop.deliverLate(ctx, state, false); err != nil {
 			return ending, err
 		}

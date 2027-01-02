@@ -7,7 +7,9 @@ uio --tools=off "explain this pasted code"
 uio --max-steps 10 --max-tokens 20000 --timeout 120 "investigate this failure"
 ```
 
-Defaults: 50 steps, 30-minute run timeout, 300-second tool timeout and 8192 tokens of model-visible output per command (`tools.output_tokens`, keeping the first quarter and last three quarters around an omission marker). uio keeps at most 256 KiB of the output of a command in memory, and stores only what the model read. The hard command output cap is 16 MiB. Hitting a step, token, time or context limit stops cleanly with exit 4.
+A prompt has no step, token or time limit by default: it runs until the model is done. `limits.max_steps`, `limits.max_tokens` and `limits.timeout_seconds` in the settings set a limit for every prompt, and the flags above set one for a [conversation or a single prompt](configuration.md#how-long-a-flag-counts). The value 0 means no limit, so `--max-steps 0` lifts a limit of the settings. Ctrl+C stops a run at any time. A single model request still ends when the model sends no output for 30 minutes.
+
+Each command does have limits: a 300-second tool timeout and 8192 tokens of model-visible output per command (`tools.output_tokens`, keeping the first quarter and last three quarters around an omission marker). uio keeps at most 256 KiB of the output of a command in memory, and stores only what the model read. The hard command output cap is 16 MiB. Hitting a step, token, time or context limit stops cleanly with exit 4.
 
 ## When the model repeats itself
 

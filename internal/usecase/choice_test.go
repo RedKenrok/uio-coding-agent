@@ -50,6 +50,14 @@ func TestRootRestrictionsHoldStartValues(t *testing.T) {
 	if loaded.Tools.Enabled || loaded.Limits.MaxSteps != 10 || loaded.Limits.TokenBudget != 1000 || loaded.Output.Verbosity != "verbose" || loaded.Origins["tools.enabled"].Kind != "root_run" {
 		t.Fatalf("%+v %+v %+v", loaded.Tools, loaded.Limits, loaded.Output)
 	}
+	// A subagent without a step limit of its own gets that of the root run, and has none when the root run has none.
+	for _, limit := range []int{10, 0} {
+		loaded = config.Loaded{Settings: config.Defaults()}
+		RootRestrictions(&loaded, &store.Parent{Run: "root", MaxSteps: limit, Budget: 1000})
+		if loaded.Limits.MaxSteps != limit {
+			t.Fatal(limit, loaded.Limits.MaxSteps)
+		}
+	}
 	loaded = config.Loaded{Settings: config.Defaults()}
 	loaded.Output.Verbosity = "verbose"
 	RootRestrictions(&loaded, &store.Parent{Run: "root", Tools: true})

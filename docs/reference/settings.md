@@ -62,8 +62,8 @@ attempts = 2                           # failures sent back to the model before 
 timeout_seconds = 600                  # for each check
 
 [limits]
-max_steps = 50
-timeout_seconds = 1800
+max_steps = 0                          # 0 means no limit
+timeout_seconds = 0                    # 0 means no limit
 max_tokens = 0                         # billed tokens per primary run; 0 means no limit
 max_output_tokens = 32768              # capped by the model's capability record
 max_context_tokens = 272000            # window a run uses, capped by the model's own; compaction starts at 85%
@@ -98,9 +98,9 @@ Generated from the settings registry. Values describe a new conversation without
 | `input.references` | boolean | `false` | run | Attach @path file references in prompts without passing --references. |
 | `limits.max_context_tokens` | integer | `272000` | run | Largest context window a run uses, capped by the model's own; compaction starts at 85% of it. |
 | `limits.max_output_tokens` | integer | `32768` | run | Most tokens the model may write in one response, capped by the model's own limit. |
-| `limits.max_steps` | integer | `50` | run | Most provider requests one prompt may make. |
-| `limits.max_tokens` | integer | `0` | run | Billed tokens one primary run may use before it stops. |
-| `limits.timeout_seconds` | integer | `1800` | run | Longest one prompt may run, including every request and command. |
+| `limits.max_steps` | integer | `0` | run | Most provider requests one prompt may make; 0 means no limit. |
+| `limits.max_tokens` | integer | `0` | run | Billed tokens one primary run may use before it stops; 0 means no limit. |
+| `limits.timeout_seconds` | integer | `0` | run | Longest one prompt may run, including every request and command; 0 means no limit. |
 | `model` | string | `openai/gpt-6-sol` | conversation | Model for new conversations, written as provider/model. |
 | `output.reasoning_summary` | boolean | `false` | run | Requests a readable summary of the model's reasoning. |
 | `output.theme` | string | `terminal` | invocation | Colors of terminal output. |

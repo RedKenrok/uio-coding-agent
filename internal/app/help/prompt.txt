@@ -25,7 +25,8 @@ prompt only on a later one:
   --network             let sandboxed commands use the proxy network (use
                         --network=on for full access)
   --max-steps N, --max-tokens N, --timeout SECONDS
-                        bound each prompt
+                        bound each prompt; 0 means no limit, which is the
+                        default
   -q, --quiet           show only the final answer
   -v, --verbose         show full commands, their output and timings
   --set KEY=VALUE       override one setting (repeatable), for example

@@ -140,7 +140,7 @@ func AgentContext(ctx context.Context, runs Runs, processes Processes, self int,
 	}
 	parent.Call = found.Call
 	parent.Scope = parent.Conversation
-	if parent.Role != core.RolePrimary || parent.Budget <= 0 || parent.MaxSubagents <= 0 || parent.Model == "" || parent.Deadline <= 0 || parent.MaxSteps <= 0 {
+	if parent.Role != core.RolePrimary || parent.Budget <= 0 || parent.MaxSubagents <= 0 || parent.Model == "" {
 		return nil, errors.New("parent budget metadata is missing")
 	}
 	if hint != "" && hint != parent.Conversation+":"+parent.Run+":"+parent.Call {

@@ -45,7 +45,14 @@ func handleAgent(invocation *invocation) error {
 			if budget.Billed != nil {
 				billed = fmt.Sprint(*budget.Billed)
 			}
-			text := fmt.Sprintf("Run %s: %d of %d steps used, %s remaining\nBilled tokens: %s, remaining: %s, pending requests: %d\n", budget.Run, budget.Steps, budget.StepLimit, textutil.Duration(time.Duration(budget.TimeLeft)*time.Millisecond), billed, remaining, budget.Pending)
+			steps, left := fmt.Sprintf("%d steps used, no step limit", budget.Steps), "no time limit"
+			if budget.StepLimit != nil {
+				steps = fmt.Sprintf("%d of %d steps used", budget.Steps, *budget.StepLimit)
+			}
+			if budget.TimeLeft != nil {
+				left = textutil.Duration(time.Duration(*budget.TimeLeft)*time.Millisecond) + " remaining"
+			}
+			text := fmt.Sprintf("Run %s: %s, %s\nBilled tokens: %s, remaining: %s, pending requests: %d\n", budget.Run, steps, left, billed, remaining, budget.Pending)
 			if budget.ChildBudget != nil {
 				text += fmt.Sprintf("Children: %d/%d slots available, %d/%d tokens available after reservations\n", budget.Slots, budget.ChildLimit, budget.ChildLeft, budget.ChildTokens)
 			}
