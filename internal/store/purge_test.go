@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
@@ -60,6 +61,52 @@ func TestPurgeGroupAndForkRefusal(t *testing.T) {
 	var secure int
 	if err = store.DB.QueryRow(`PRAGMA secure_delete`).Scan(&secure); err != nil || secure != 1 {
 		t.Fatal("secure_delete is off, so freed content could survive on disk", secure, err)
+	}
+}
+
+// BenchmarkPurgeManyCommands deletes a conversation of one run with 1,000 turns of five commands each, so it shows the lookups between events and tool calls.
+func BenchmarkPurgeManyCommands(b *testing.B) {
+	ctx := context.Background()
+	for range b.N {
+		b.StopTimer()
+		store, conversation, run := setup(b)
+		err := store.transaction(ctx, func(connection *sql.Conn) error {
+			event := func(kind string, call any) (int64, error) {
+				result, err := connection.ExecContext(ctx, `INSERT INTO events(key,conversation_id,run_id,kind,call_id,created_at_ms,payload_json) VALUES (lower(hex(randomblob(16))),?,?,?,?,0,'{}')`, conversation.ID, run.ID, kind, call)
+				if err != nil {
+					return 0, err
+				}
+				return result.LastInsertId()
+			}
+			for turn := range 1000 {
+				assistant, err := event("assistant_turn", nil)
+				if err != nil {
+					return err
+				}
+				for ordinal := range 5 {
+					call := fmt.Sprintf("bench-%d-%d", turn, ordinal)
+					if _, err = connection.ExecContext(ctx, `INSERT INTO tool_calls(conversation_id,run_id,call_id,assistant_event_id,ordinal) VALUES (?,?,?,?,?)`, conversation.ID, run.ID, call, assistant, ordinal); err != nil {
+						return err
+					}
+					for _, kind := range []string{"tool_started", "tool_result"} {
+						if _, err = event(kind, call); err != nil {
+							return err
+						}
+					}
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.StartTimer()
+		if err := store.transaction(ctx, func(connection *sql.Conn) error {
+			_, err := deleteGroup(ctx, connection, []string{conversation.ID})
+			return err
+		}); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 

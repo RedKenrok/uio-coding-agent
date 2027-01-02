@@ -2,6 +2,10 @@
 -- have no CHECK of the list: SQLite can only change a CHECK by copying the whole table, so
 -- the Go types that write them define the values. CHECKs that never grow, such as
 -- non-negative counts and which columns belong together, stay here.
+--
+-- A commit writes a page of every table and index that it changes. So the tables that most runs
+-- write often and that have no integer key are WITHOUT ROWID, which keeps the rows in the index of
+-- the primary key, and their indexes leave out the rows whose column is NULL.
 
 -- Frozen system prompt and neutral tool schemas. A conversation keeps its
 -- row for life, so a uio upgrade never changes an existing prefix.
@@ -111,7 +115,7 @@ CREATE TABLE runs (
     CHECK (role = 'subagent' OR root_run_id IS NULL),
     CHECK ((status IS NULL) = (finished_at_ms IS NULL))
 );
-CREATE INDEX runs_root ON runs(root_run_id);
+CREATE INDEX runs_root ON runs(root_run_id) WHERE root_run_id IS NOT NULL;
 -- Subagent admission trusts these limits of the root run, so a later write must not raise them.
 CREATE TRIGGER runs_admission_immutable BEFORE UPDATE ON runs
 WHEN NEW.max_steps IS NOT OLD.max_steps OR NEW.tools IS NOT OLD.tools
@@ -166,14 +170,18 @@ CREATE TABLE events (
     settings_digest TEXT REFERENCES settings_snapshots(digest),
     CHECK ((kind IN ('tool_started','tool_result')) = (call_id IS NOT NULL)),
     UNIQUE (conversation_id, id),
-    UNIQUE (conversation_id, run_id, id),
     FOREIGN KEY (conversation_id, run_id) REFERENCES runs(conversation_id, id),
     FOREIGN KEY (conversation_id, run_id, call_id)
         REFERENCES tool_calls(conversation_id, run_id, call_id)
 );
 
+-- Deleting a tool call looks up the events that refer to it, which are its starts and its result.
+CREATE INDEX events_call ON events(conversation_id, run_id, call_id) WHERE call_id IS NOT NULL;
 CREATE UNIQUE INDEX events_one_result ON events(conversation_id, run_id, call_id)
     WHERE kind = 'tool_result';
+-- SQLite uses this index only for a query that repeats its whole condition. So a lookup of one
+-- kind by conversation and run names that kind and adds the list as well. Without the list it
+-- reads every event of the conversation.
 CREATE UNIQUE INDEX events_one_marker ON events(conversation_id, run_id, kind)
     WHERE kind IN ('run_started','user_message','run_finished');
 -- Every rebuild starts at the latest compaction marker, so finding it reads no event rows.
@@ -191,14 +199,14 @@ CREATE TABLE tool_calls (
     ordinal             INTEGER NOT NULL CHECK (ordinal >= 0),
     PRIMARY KEY (conversation_id, run_id, call_id),
     UNIQUE (assistant_event_id, ordinal),
-    FOREIGN KEY (conversation_id, run_id, assistant_event_id)
-        REFERENCES events(conversation_id, run_id, id)
-);
+    FOREIGN KEY (assistant_event_id) REFERENCES events(id)
+) WITHOUT ROWID;
 CREATE TRIGGER tool_calls_immutable BEFORE UPDATE ON tool_calls
 BEGIN SELECT RAISE(ABORT, 'tool declarations are immutable'); END;
 CREATE TRIGGER tool_calls_assistant BEFORE INSERT ON tool_calls
 WHEN NOT EXISTS (SELECT 1 FROM events WHERE id = NEW.assistant_event_id
-                 AND kind = 'assistant_turn')
+                 AND conversation_id = NEW.conversation_id
+                 AND run_id = NEW.run_id AND kind = 'assistant_turn')
 BEGIN SELECT RAISE(ABORT, 'call must belong to a completed assistant turn'); END;
 
 CREATE TRIGGER run_finished_requires_results BEFORE INSERT ON events
@@ -212,11 +220,13 @@ WHEN NEW.kind = 'run_finished' AND EXISTS (
 BEGIN SELECT RAISE(ABORT, 'pending tool calls'); END;
 CREATE TRIGGER events_run_already_finished BEFORE INSERT ON events
 WHEN EXISTS (SELECT 1 FROM events WHERE conversation_id = NEW.conversation_id
-             AND run_id = NEW.run_id AND kind = 'run_finished')
+             AND run_id = NEW.run_id AND kind = 'run_finished'
+             AND kind IN ('run_started','user_message','run_finished'))
 BEGIN SELECT RAISE(ABORT, 'run already finished'); END;
 CREATE TRIGGER tool_calls_run_already_finished BEFORE INSERT ON tool_calls
 WHEN EXISTS (SELECT 1 FROM events WHERE conversation_id = NEW.conversation_id
-             AND run_id = NEW.run_id AND kind = 'run_finished')
+             AND run_id = NEW.run_id AND kind = 'run_finished'
+             AND kind IN ('run_started','user_message','run_finished'))
 BEGIN SELECT RAISE(ABORT, 'run already finished'); END;
 CREATE TRIGGER forks_at_run_boundary BEFORE INSERT ON conversations
 WHEN NEW.origin = 'fork' AND NEW.fork_event_id IS NOT NULL
@@ -248,7 +258,7 @@ CREATE TABLE tool_processes (
     PRIMARY KEY (conversation_id, run_id, call_id, command_index),
     FOREIGN KEY (conversation_id, run_id, call_id)
         REFERENCES tool_calls(conversation_id, run_id, call_id)
-);
+) WITHOUT ROWID;
 -- Every invocation looks for supervisors that still run on this boot. Few commands are
 -- authorized at a time, so the partial index stays small.
 CREATE INDEX tool_processes_authorized ON tool_processes(boot_id) WHERE state = 'authorized';
@@ -296,7 +306,7 @@ CREATE TABLE request_segments (
     role             TEXT NOT NULL,
     replay_json      TEXT NOT NULL,
     PRIMARY KEY (epoch_id, ordinal)
-);
+) WITHOUT ROWID;
 CREATE TRIGGER request_segments_immutable BEFORE UPDATE ON request_segments
 BEGIN SELECT RAISE(ABORT, 'request segments are immutable'); END;
 
@@ -341,7 +351,7 @@ CREATE TABLE provider_requests (
 CREATE INDEX provider_requests_run ON provider_requests(run_id);
 CREATE INDEX provider_requests_epoch ON provider_requests(epoch_id, id);
 CREATE INDEX provider_requests_conversation ON provider_requests(conversation_id);
-CREATE INDEX provider_requests_event ON provider_requests(event_id);
+CREATE INDEX provider_requests_event ON provider_requests(event_id) WHERE event_id IS NOT NULL;
 
 CREATE TABLE provider_attempts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -398,14 +408,14 @@ BEGIN SELECT RAISE(ABORT, 'attachments are append-only'); END;
 -- run_id is NULL for maintenance leases (fork, delete, restore, cleanup).
 CREATE TABLE leases (
     conversation_id  TEXT PRIMARY KEY REFERENCES conversations(id),
-    token            TEXT NOT NULL UNIQUE,
+    token            TEXT NOT NULL,
     run_id           TEXT,
     owner_boot_id    TEXT NOT NULL,
     owner_pid        INTEGER NOT NULL,
     owner_start_us   INTEGER NOT NULL,
     acquired_at_ms   INTEGER NOT NULL,
     FOREIGN KEY (conversation_id, run_id) REFERENCES runs(conversation_id, id)
-);
+) WITHOUT ROWID;
 
 -- Directories the user confirmed. A directory is trusted when it
 -- or any ancestor is listed; paths are stored resolved (symlinks followed).
@@ -472,13 +482,13 @@ CREATE INDEX file_restores_conversation ON file_restores(conversation_id, notifi
 
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
-CREATE INDEX events_settings ON events(settings_digest);
+CREATE INDEX events_settings ON events(settings_digest) WHERE settings_digest IS NOT NULL;
 
 -- SQLite checks a foreign key on delete by looking up the rows that point at the deleted row.
 -- Without an index on the referencing column, every deleted event scans the whole table, so a
 -- purge takes time that grows with the square of the history.
 CREATE INDEX conversations_prompt ON conversations(prompt_hash);
-CREATE INDEX tool_processes_delivered ON tool_processes(delivered_event_id);
+CREATE INDEX tool_processes_delivered ON tool_processes(delivered_event_id) WHERE delivered_event_id IS NOT NULL;
 CREATE INDEX request_segments_source ON request_segments(source_event_id);
 CREATE INDEX projection_epochs_reset ON projection_epochs(reset_event_id);
 CREATE INDEX projection_epochs_inherit ON projection_epochs(inherit_epoch_id);

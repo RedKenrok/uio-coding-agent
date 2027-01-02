@@ -36,6 +36,8 @@ type migration struct {
 var migrations = []migration{
 	{Version: 33, Apply: addCompactionRequests},
 	{Version: 34, RaisesReader: true, Apply: referResponses},
+	// An older uio sorts tool_processes by rowid, which that table no longer has.
+	{Version: 35, RaisesReader: true, Rebuild: true, Apply: reduceIndexPages},
 }
 
 // addCompactionRequests creates the table that hands a summary an agent wrote with "uio agent compact" to its run.

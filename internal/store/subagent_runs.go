@@ -53,7 +53,7 @@ func (store *Store) RunningSubagentCommands(ctx context.Context, root string) ([
 		JOIN tool_calls tc ON tc.conversation_id=tp.conversation_id AND tc.run_id=tp.run_id AND tc.call_id=tp.call_id
 		JOIN events e ON e.id=tc.assistant_event_id
 		WHERE r.root_run_id=? AND r.finished_at_ms IS NULL AND tp.state='authorized'
-		ORDER BY tp.updated_at_ms DESC, tp.rowid DESC`, func(rows *sql.Rows) (rawRow, error) {
+		ORDER BY tp.updated_at_ms DESC, tc.assistant_event_id DESC, tc.ordinal DESC, tp.command_index DESC`, func(rows *sql.Rows) (rawRow, error) {
 		var row rawRow
 		err := rows.Scan(&row.conversationID, &row.name, &row.parentCallID, &row.commandIndex, &row.ordinal, &row.payload)
 		return row, err

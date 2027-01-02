@@ -123,7 +123,7 @@ func (store *Store) LookupRun(ctx context.Context, runPrefix, conversationID, sc
 	if scanErr := store.DB.QueryRowContext(ctx, `SELECT
 		max(CASE kind WHEN 'run_started' THEN created_at_ms END),
 		max(CASE kind WHEN 'run_finished' THEN created_at_ms END)
-		FROM events WHERE conversation_id=? AND run_id=? AND kind IN ('run_started','run_finished')`,
+		FROM events WHERE conversation_id=? AND run_id=? AND kind IN ('run_started','run_finished') AND kind IN ('run_started','user_message','run_finished')`,
 		selected.conversationID, selected.runID).Scan(&startedAt, &finishedEvent); scanErr != nil && !errors.Is(scanErr, sql.ErrNoRows) {
 		return RunLookup{}, scanErr
 	}
@@ -136,7 +136,8 @@ func (store *Store) LookupRun(ctx context.Context, runPrefix, conversationID, sc
 	// Check whether a final assistant answer was stored for this run.
 	var lastTurnPayload sql.NullString
 	if scanErr := store.DB.QueryRowContext(ctx, `SELECT payload_json FROM events
-		WHERE conversation_id=? AND run_id=? AND kind='assistant_turn'
+		WHERE conversation_id=?1 AND run_id=?2 AND kind='assistant_turn'
+		AND id>(SELECT id FROM events WHERE conversation_id=?1 AND run_id=?2 AND kind='run_started' AND kind IN ('run_started','user_message','run_finished'))
 		ORDER BY id DESC LIMIT 1`, selected.conversationID, selected.runID).Scan(&lastTurnPayload); scanErr == nil && lastTurnPayload.Valid {
 		var turn core.Turn
 		if json.Unmarshal([]byte(lastTurnPayload.String), &turn) == nil && turn.Text != "" && len(turn.Calls) == 0 {
@@ -223,7 +224,7 @@ func (store *Store) lookupRunFileCoverage(ctx context.Context, conversationID, r
 			return "none", false, nil
 		}
 		var toolCount int
-		if scanErr := store.DB.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE conversation_id=? AND run_id=? AND kind='tool_started'`,
+		if scanErr := store.DB.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE conversation_id=?1 AND run_id=?2 AND kind='tool_started' AND id>(SELECT id FROM events WHERE conversation_id=?1 AND run_id=?2 AND kind='run_started' AND kind IN ('run_started','user_message','run_finished'))`,
 			conversationID, runID).Scan(&toolCount); scanErr == nil && toolCount == 0 && hasEnding {
 			return "none", false, nil
 		}
@@ -247,6 +248,7 @@ const activeRunsQuery = `SELECT r.conversation_id,coalesce(c.name,''),coalesce(c
 	(SELECT count(*) FROM provider_requests WHERE run_id=r.id AND finished_at_ms IS NOT NULL),
 	CASE WHEN EXISTS (SELECT 1 FROM provider_requests WHERE run_id=r.id AND status='pending') THEN 'provider'
 	WHEN EXISTS (SELECT 1 FROM events s WHERE s.conversation_id=r.conversation_id AND s.run_id=r.id AND s.kind='tool_started'
+		AND s.id>(SELECT b.id FROM events b WHERE b.conversation_id=r.conversation_id AND b.run_id=r.id AND b.kind='run_started' AND b.kind IN ('run_started','user_message','run_finished'))
 		AND NOT EXISTS (SELECT 1 FROM events e WHERE e.conversation_id=s.conversation_id AND e.run_id=s.run_id AND e.call_id=s.call_id AND e.kind='tool_result')) THEN 'tool'
 	ELSE 'unknown' END
 FROM runs r INDEXED BY runs_open

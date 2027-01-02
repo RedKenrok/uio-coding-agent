@@ -371,7 +371,7 @@ func (retention retentionConnection) RunLinks(ctx context.Context) ([]RetentionR
 		JOIN runs root ON root.id=r.root_run_id
 		WHERE r.finished_at_ms IS NULL OR root.finished_at_ms IS NULL OR NOT EXISTS(SELECT 1
 		FROM events e
-		WHERE e.conversation_id=r.conversation_id AND e.run_id=r.id AND e.kind='run_started' AND json_extract(e.payload_json,'$.root_run_id')=r.root_run_id)`, func(rows *sql.Rows) (RetentionRunLink, error) {
+		WHERE e.conversation_id=r.conversation_id AND e.run_id=r.id AND e.kind='run_started' AND e.kind IN ('run_started','user_message','run_finished') AND json_extract(e.payload_json,'$.root_run_id')=r.root_run_id)`, func(rows *sql.Rows) (RetentionRunLink, error) {
 		var link RetentionRunLink
 		err := rows.Scan(&link.Root, &link.Child, &link.Active)
 		return link, err
@@ -471,7 +471,7 @@ func (retention retentionConnection) Candidate(ctx context.Context, root string)
 			FROM runs
 			WHERE conversation_id IN (` + marks + `)) AND r.conversation_id NOT IN (` + marks + `) AND (r.finished_at_ms IS NULL OR NOT EXISTS(SELECT 1
 			FROM events e
-			WHERE e.conversation_id=r.conversation_id AND e.run_id=r.id AND e.kind='run_started' AND json_extract(e.payload_json,'$.root_run_id')=r.root_run_id))`, twice},
+			WHERE e.conversation_id=r.conversation_id AND e.run_id=r.id AND e.kind='run_started' AND e.kind IN ('run_started','user_message','run_finished') AND json_extract(e.payload_json,'$.root_run_id')=r.root_run_id))`, twice},
 	} {
 		var count int
 		if err = retention.connection.QueryRowContext(ctx, protection.query, protection.arguments...).Scan(&count); err != nil {

@@ -41,16 +41,15 @@ func (store *Store) RetrySource(ctx context.Context, conversation string) (*Retr
 	var started int64
 	var tools int
 	var host sql.NullString
-	err = store.DB.QueryRowContext(ctx, `SELECT r.provider, r.model, r.endpoint_host, r.status, r.cause, r.tools, r.max_steps, e.created_at_ms
-		FROM runs r JOIN events e ON e.run_id=r.id AND e.kind='run_started' WHERE r.id=?`, source.RunID).Scan(&source.Provider, &source.Model, &host, &status, &cause, &tools, &source.MaxSteps, &started)
+	// The run can belong to a parent of a fork. Its conversation and its first event limit the lookups below to the events of the run.
+	var payload, conversationID string
+	var startedEvent int64
+	err = store.DB.QueryRowContext(ctx, `SELECT r.provider, r.model, r.endpoint_host, r.status, r.cause, r.tools, r.max_steps, e.created_at_ms, e.payload_json, e.id, r.conversation_id
+		FROM runs r JOIN events e ON e.conversation_id=r.conversation_id AND e.run_id=r.id AND e.kind='run_started' AND e.kind IN ('run_started','user_message','run_finished') WHERE r.id=?`, source.RunID).Scan(&source.Provider, &source.Model, &host, &status, &cause, &tools, &source.MaxSteps, &started, &payload, &startedEvent, &conversationID)
 	if err != nil {
 		return nil, err
 	}
 	source.Status, source.Cause, source.Tools, source.Started, source.EndpointHost = status.String, cause.String, tools == 1, time.UnixMilli(started), host.String
-	var payload string
-	if err = store.DB.QueryRowContext(ctx, `SELECT payload_json FROM events WHERE run_id=? AND kind='run_started'`, source.RunID).Scan(&payload); err != nil {
-		return nil, err
-	}
 	var startedPayload struct {
 		Schema json.RawMessage `json:"schema"`
 	}
@@ -59,15 +58,15 @@ func (store *Store) RetrySource(ctx context.Context, conversation string) (*Retr
 	}
 	source.Schema = startedPayload.Schema
 	err = store.DB.QueryRowContext(ctx, `SELECT
-		EXISTS(SELECT 1 FROM tool_processes WHERE run_id=?) OR EXISTS(SELECT 1 FROM events WHERE run_id=? AND kind='tool_started'),
-		EXISTS(SELECT 1 FROM runs WHERE root_run_id=?),
-		EXISTS(SELECT 1 FROM events WHERE run_id=? AND kind='notice' AND json_extract(payload_json,'$.reason')=?)`,
-		source.RunID, source.RunID, source.RunID, source.RunID, string(core.NoticeRunRecovered)).Scan(&source.Commands, &source.Subagents, &source.Recovered)
+		EXISTS(SELECT 1 FROM tool_processes WHERE conversation_id=?1 AND run_id=?2) OR EXISTS(SELECT 1 FROM events WHERE conversation_id=?1 AND run_id=?2 AND id>?3 AND kind='tool_started'),
+		EXISTS(SELECT 1 FROM runs WHERE root_run_id=?2),
+		EXISTS(SELECT 1 FROM events WHERE conversation_id=?1 AND run_id=?2 AND id>?3 AND kind='notice' AND json_extract(payload_json,'$.reason')=?4)`,
+		conversationID, source.RunID, startedEvent, string(core.NoticeRunRecovered)).Scan(&source.Commands, &source.Subagents, &source.Recovered)
 	if err != nil {
 		return nil, err
 	}
 	var finished sql.NullString
-	err = store.DB.QueryRowContext(ctx, `SELECT payload_json FROM events WHERE run_id=? AND kind='run_finished'`, source.RunID).Scan(&finished)
+	err = store.DB.QueryRowContext(ctx, `SELECT payload_json FROM events WHERE conversation_id=? AND run_id=? AND kind='run_finished' AND kind IN ('run_started','user_message','run_finished')`, conversationID, source.RunID).Scan(&finished)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
