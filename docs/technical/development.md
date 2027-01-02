@@ -101,7 +101,7 @@ Nothing proposes newer versions automatically, so check the modules in `go.mod` 
 
 ### Verification
 
-`make test` builds `bin/uio-test` separately from `bin/uio` and runs permanent unit, compiled-binary e2e and process probes with bundled SQLite. Subprocess tests use temporary `UIO_DATA_DIR` values and fake providers or local recording endpoints. Tests cover routing, leases, trust, interruption, process supervision, replay, all four provider protocols, forks, maintenance, subagents and budgets. `go test -race -tags sqlite_omit_load_extension ./...` and `go vet -tags sqlite_omit_load_extension ./...` cover races and static checks. `make vulnerabilities` runs `govulncheck` (Go's check for known vulnerabilities in the code uio actually calls).
+`make test` first runs `make test-scripts`, which checks the script for stacked pull requests on a throwaway repository. Then it builds `bin/uio-test` separately from `bin/uio` and runs permanent unit, compiled-binary e2e and process probes with bundled SQLite. Subprocess tests use temporary `UIO_DATA_DIR` values and fake providers or local recording endpoints. Tests cover routing, leases, trust, interruption, process supervision, replay, all four provider protocols, forks, maintenance, subagents and budgets. `go test -race -tags sqlite_omit_load_extension ./...` and `go vet -tags sqlite_omit_load_extension ./...` cover races and static checks. `make vulnerabilities` runs `govulncheck` (Go's check for known vulnerabilities in the code uio actually calls).
 
 `make check` runs all of these. `make hooks` turns on the Git hook in `.githooks/pre-commit`, which runs `make lint`, `make vet` and `make test-unit` before each commit. The hook leaves out the e2e tests, because a slow hook invites people to skip it.
 

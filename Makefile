@@ -9,8 +9,13 @@ dev:
 
 # The tests drive the real binary through hooks that only a build with the uio_test tag contains, such as UIO_TEST_PAUSE and the fake tool. Release targets never set the tag. Running ./e2e after unit and tool packages avoids APFS fsync and memory contention and surfaces unit failures sooner.
 TEST_PARALLEL ?= 4
-test: test-unit
+test: test-scripts test-unit
 	UIO_TEST_BINARY='$(CURDIR)/bin/uio-test' go test -count=1 -tags '$(TAGS)' ./e2e
+
+# Checks the script for stacked pull requests on a throwaway repository.
+.PHONY: test-scripts
+test-scripts:
+	sh tools/test-update-stack.sh
 
 # The Git hook runs only these, because the e2e tests take about a minute more.
 .PHONY: test-unit
