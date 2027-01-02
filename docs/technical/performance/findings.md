@@ -71,21 +71,22 @@ uio writes far more to the drive than it keeps. Measured on an Apple M6 with the
 
 | Invocation | Starts with | Written | Of which the database | Database growth | Commits | Flushes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Prompt without tools | an empty data folder | 1,008 KB | 1,008 KB | 336 KB | 10 | 28 |
-| Prompt without tools | 1 turn | 382 KB | 382 KB | 8 KB | 6 | 10 |
-| Prompt without tools | 100 turns | 428 KB | 428 KB | 12 KB | 6 | 10 |
-| One short command (`tools`) | 1 turn | 684 KB | 683 KB | 16 KB | 15 | 19 |
-| One command with 256 KiB of output (`tool-large`) | 1 turn | 1,061 KB | 798 KB | 66 KB | 15 | 19 |
-| Ten requests with 11 commands (`task`) | 1 turn | 2,789 KB | 2,594 KB | 78 KB | 59 | 63 |
+| Prompt without tools | an empty data folder | 1,000 KB | 1,000 KB | 332 KB | 10 | 28 |
+| Prompt without tools | 1 turn | 374 KB | 374 KB | 4 KB | 6 | 10 |
+| Prompt without tools | 100 turns | 436 KB | 436 KB | 12 KB | 6 | 10 |
+| One short command (`tools`) | 1 turn | 675 KB | 675 KB | 12 KB | 15 | 19 |
+| One command with 256 KiB of output (`tool-large`) | 1 turn | 1,053 KB | 790 KB | 61 KB | 15 | 19 |
+| Ten requests with 11 commands (`task`) | 1 turn | 2,781 KB | 2,586 KB | 74 KB | 59 | 63 |
 | Manual compaction | 3 turns | 362 KB | 362 KB | 0 | 6 | 10 |
 | Fork | 1 turn | 144 KB | 144 KB | 0 | 3 | 7 |
 
 The other three protocols differ by at most 5% in the rows for a prompt and for commands. A prompt after 100 turns varies between invocations by about 3%.
 
-- **Why so much:** SQLite writes whole pages of 4 KiB. Each commit writes every page that it changed to the WAL (the file that SQLite writes changes to first), also when an earlier commit of the same run wrote that page already. When uio exits, SQLite copies the last version of each page into the database. A prompt without tools after 1 turn adds about 1.3 KB of events, and writes 60 pages to the WAL and 33 to the database.
+- **Why so much:** SQLite writes whole pages of 4 KiB. Each commit writes every page that it changed to the WAL (the file that SQLite writes changes to first), also when an earlier commit of the same run wrote that page already. When uio exits, SQLite copies the last version of each page into the database. A prompt without tools after 1 turn adds about 1.3 KB of events, and writes 59 pages to the WAL and 32 to the database.
 - **Long output:** the store keeps only the excerpt that the model read. Storing the full capture of up to 256 KiB as well would write about 510 KB more for the long output and 400 KB more for the ten requests. The database would grow by about 258 KB and 197 KB more. The time of an invocation is the same in both cases, apart from a few milliseconds that lie within the noise.
 - **Indexes cost a page per commit:** every event changes a page of each index on `events`, so one index that is not needed adds 16 KB to a prompt without tools and about 145 KB to the ten requests.
 - **Responses:** a request segment refers to the response in its event. After 1,000 short turns, this keeps 37 KB of segments out of the database with Chat Completions and 86 KB with Responses. It hardly changes the bytes written. Reading the responses from their events adds about 0.2 ms after 100 turns and about 1 ms after 1,000 turns.
+- **Settings:** a snapshot names each source once, with the settings that came from it. Naming the source for every setting would make a snapshot with one settings file 4.1 KB instead of 2.5 KB, and would write 8 KB more for a prompt with new settings.
 - **Flushes that are no commit:** SQLite also flushes when it starts the WAL, and when it copies the pages into the database on exit.
 - **Snapshots for undo** add about 35 KB in the first run with commands in a project. The table leaves this out, because later runs find the same Git objects and write about 3 KB.
 - **Commands that only read**, such as `uio last`, `uio history`, `uio status` and `uio search`, commit nothing and write no data. They only create the side files of the database.
@@ -93,7 +94,7 @@ The other three protocols differ by at most 5% in the rows for a prompt and for 
 
 ### Tool results, forks and storage growth
 
-A tool result of 256 KiB adds about 20 ms to a native invocation. A fork copies no events or segments and takes about 13 to 17 ms. A normal invocation after 100 turns grows the database file by 12 to 16 KiB, and its new replay segments are 49 to 74 bytes, depending on the protocol, because the response is stored only in its event. Measure again with the `tools`, `tool-large`, `fork` and `epoch` operations of `bench` and `--storage-growth`.
+A tool result of 256 KiB adds about 20 ms to a native invocation. A fork copies no events or segments and takes about 13 to 17 ms. A normal invocation after 100 turns grows the database file by 8 to 12 KiB, and its new replay segments are 49 to 74 bytes, depending on the protocol, because the response is stored only in its event. Measure again with the `tools`, `tool-large`, `fork` and `epoch` operations of `bench` and `--storage-growth`.
 
 ### Durable bookkeeping, shared settings and summary semantics
 
