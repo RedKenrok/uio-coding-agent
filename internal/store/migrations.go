@@ -37,6 +37,7 @@ type migration struct {
 // migrations lists every step after FloorSchema, in order, one per schema version. A step receives the open write transaction and must not commit. schema.sql stays the full current schema, which new databases are created from in one go; TestMigratedSchemaMatchesFreshSchema checks that the floor fixture plus these steps ends in the same schema.
 var migrations = []migration{
 	{Version: 33, Apply: addCompactionRequests},
+	{Version: 34, RaisesReader: true, Apply: referResponses},
 }
 
 // addCompactionRequests creates the table that hands a summary an agent wrote with "uio agent compact" to its run.
@@ -47,6 +48,12 @@ func addCompactionRequests(ctx context.Context, connection *sql.Conn) error {
     summary          TEXT NOT NULL,
     requested_at_ms  INTEGER NOT NULL
 )`)
+	return err
+}
+
+// referResponses marks the schema in which a segment can leave the bytes of a response to its event, which an older uio would send as an empty message. Existing segments keep their bytes. The step also drops an index that repeats the one of UNIQUE (conversation_id, id).
+func referResponses(ctx context.Context, connection *sql.Conn) error {
+	_, err := connection.ExecContext(ctx, `DROP INDEX events_conversation`)
 	return err
 }
 

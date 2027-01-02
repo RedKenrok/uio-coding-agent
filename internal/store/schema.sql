@@ -172,7 +172,6 @@ CREATE TABLE events (
         REFERENCES tool_calls(conversation_id, run_id, call_id)
 );
 
-CREATE INDEX events_conversation ON events(conversation_id, id);
 CREATE UNIQUE INDEX events_one_result ON events(conversation_id, run_id, call_id)
     WHERE kind = 'tool_result';
 CREATE UNIQUE INDEX events_one_marker ON events(conversation_id, run_id, kind)
@@ -288,7 +287,8 @@ CREATE TRIGGER projection_epochs_immutable BEFORE UPDATE ON projection_epochs
 BEGIN SELECT RAISE(ABORT, 'epochs are immutable'); END;
 
 -- The exact JSON sent for each part of the request, rendered once when its
--- event is appended and replayed unchanged for the rest of the epoch.
+-- event is appended and replayed unchanged for the rest of the epoch. An empty
+-- replay_json means the bytes of $.replay in the payload of the source event.
 CREATE TABLE request_segments (
     epoch_id         INTEGER NOT NULL REFERENCES projection_epochs(id),
     ordinal          INTEGER NOT NULL CHECK (ordinal >= 0),

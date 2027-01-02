@@ -59,11 +59,28 @@ func inheritedSegments(ctx context.Context, querier reader, epoch int64) ([]stor
 
 // ownSegments returns the segments epoch stored itself, from ordinal from on. Ordinals count up from 0 without gaps, because each segment is appended with the next one.
 func ownSegments(ctx context.Context, querier reader, epoch, from int64) ([]storedSegment, error) {
-	return queryAll(ctx, querier, `SELECT source_event_id,role,replay_json FROM request_segments WHERE epoch_id=? AND ordinal>=? ORDER BY ordinal`, func(rows *sql.Rows) (storedSegment, error) {
+	return queryAll(ctx, querier, `SELECT s.source_event_id,s.role,s.replay_json,CASE s.replay_json WHEN '' THEN e.payload_json END FROM request_segments s LEFT JOIN events e ON e.id=s.source_event_id WHERE s.epoch_id=? AND s.ordinal>=? ORDER BY s.ordinal`, func(rows *sql.Rows) (storedSegment, error) {
 		var segment storedSegment
-		err := rows.Scan(&segment.source, &segment.role, &segment.bytes)
+		var payload sql.NullString
+		if err := rows.Scan(&segment.source, &segment.role, &segment.bytes, &payload); err != nil || segment.bytes != "" {
+			return segment, err
+		}
+		replay, err := payloadReplay([]byte(payload.String))
+		if err == nil && len(replay) == 0 {
+			err = errors.New("a request segment refers to an event without a replay")
+		}
+		segment.bytes = string(replay)
 		return segment, err
 	}, epoch, from)
+}
+
+// payloadReplay returns the provider replay in the payload of an assistant turn, or nothing for a payload without one. It decodes in Go, because json_extract may write the JSON in another form, and one changed byte loses the prompt cache of the provider.
+func payloadReplay(payload []byte) (json.RawMessage, error) {
+	var turn struct {
+		Replay json.RawMessage `json:"replay"`
+	}
+	err := json.Unmarshal(payload, &turn)
+	return turn.Replay, err
 }
 
 // history returns a conversation's events in order, including those it inherits through a fork, with each user message's shared settings expanded. With replay, it returns what a rebuilt epoch renders instead: after a compaction, the latest context_compacted marker stands for every event before it, so the history starts with the marker, followed by the steps it kept verbatim and the events after it. A fork inherits its parent's history through its boundary, so a fork at a run before the marker inherits the uncompacted history and a fork after it inherits the compacted one.

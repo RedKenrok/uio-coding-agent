@@ -51,7 +51,7 @@ func inspectClosedSeed(path string) (storageInfo, error) {
 		{"unfinished runs", `SELECT count(*) FROM runs r WHERE finished_at_ms IS NULL OR NOT EXISTS (SELECT 1 FROM events e WHERE e.run_id=r.id AND e.kind='run_finished') OR NOT EXISTS (SELECT 1 FROM events e WHERE e.run_id=r.id AND e.kind='run_started')`},
 		{"unresolved tool calls", `SELECT count(*) FROM tool_calls t WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.run_id=t.run_id AND e.call_id=t.call_id AND e.kind='tool_result')`},
 		{"invalid event JSON", `SELECT count(*) FROM events WHERE NOT json_valid(payload_json)`},
-		{"invalid replay JSON", `SELECT count(*) FROM request_segments WHERE NOT json_valid(replay_json)`},
+		{"invalid replay JSON", `SELECT count(*) FROM request_segments WHERE replay_json<>'' AND NOT json_valid(replay_json)`},
 		{"segment ordinal gaps", `SELECT count(*) FROM (SELECT epoch_id FROM request_segments GROUP BY epoch_id HAVING min(ordinal)<>0 OR count(*)<>max(ordinal)+1)`},
 	}
 	for _, check := range checks {

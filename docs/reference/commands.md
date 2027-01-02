@@ -133,7 +133,7 @@ Flags accept `--name=value`, attached short values (`-cREF`, `-fPATH`) and group
 
 The global options are `help`, `--help` and `--version`. Every command except `help` and `apply_patch` accepts `--json`; see [JSON](json.md). `-c`, `--new` and `--name` are mutually exclusive. A subagent may select stricter limits. It cannot raise its root's limits or re-enable tools its root disabled.
 
-`--version --verbose` prints the linked SQLite version, Go runtime, target architecture, source revision, database schema, renderer and tool schema versions. It does not open the database. The current database schema is version 33, the tool schema is version 3 and the renderer is version 2.
+`--version --verbose` prints the linked SQLite version, Go runtime, target architecture, source revision, database schema, renderer and tool schema versions. It does not open the database. The current database schema is version 34, the tool schema is version 3 and the renderer is version 2.
 
 ### Attachment selection
 
