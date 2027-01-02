@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -42,6 +43,13 @@ func delegationCheck(request *delegate.Request, limits delegate.Limits) (checkEr
 	options, err := cli.Parse(request.Arguments, grammar(commandTable))
 	if err != nil {
 		return exitcode.With(core.ExitUsage, err)
+	}
+	if options.Trust {
+		return errors.New("--trust is not available from the shell sandbox, because only the user can trust a folder; leave it out")
+	}
+	// uio would write the file outside the sandbox. The path alone cannot be judged, because a command can put a link there after the check.
+	if options.Output != "" {
+		return errors.New("--output is not available from the shell sandbox; redirect the standard output to the file instead")
 	}
 	if options.Overrides.Network != "" && networkRank(options.Overrides.Network) > networkRank(limits.Network) {
 		return fmt.Errorf("--network=%s is not available from the shell sandbox, because this run's commands only have sandbox.network = %q", options.Overrides.Network, limits.Network)
@@ -165,6 +173,8 @@ var delegatedInputs struct {
 	active bool
 	files  []*os.File
 	schema *os.File
+	// reach are the folders that the caller's commands can change. It is never nil in a delegated process, so a value that cannot be read allows no folder.
+	reach []string
 }
 
 // consumeDelegatedInputs binds this process to the working directory and pre-opened input descriptors passed by the supervisor, then removes the transport variables from the environment.
@@ -173,14 +183,19 @@ func consumeDelegatedInputs() func() {
 	cwdValue := os.Getenv(delegate.BoundDirVariable)
 	schemaValue := os.Getenv(delegate.BoundSchemaVariable)
 	filesValue := os.Getenv(delegate.BoundFilesVariable)
+	reachValue := os.Getenv(delegate.BoundReachVariable)
 	_ = os.Unsetenv(delegate.BoundMarkerVariable)
 	_ = os.Unsetenv(delegate.BoundDirVariable)
 	_ = os.Unsetenv(delegate.BoundSchemaVariable)
 	_ = os.Unsetenv(delegate.BoundFilesVariable)
+	_ = os.Unsetenv(delegate.BoundReachVariable)
 	if marker != "1" {
 		return func() {}
 	}
 	delegatedInputs.active = true
+	if err := json.Unmarshal([]byte(reachValue), &delegatedInputs.reach); err != nil || delegatedInputs.reach == nil {
+		delegatedInputs.reach = []string{}
+	}
 	if cwdFD, err := strconv.Atoi(cwdValue); err == nil && cwdFD >= 3 {
 		unix.CloseOnExec(cwdFD)
 		_ = unix.Fchdir(cwdFD)
@@ -209,6 +224,7 @@ func consumeDelegatedInputs() func() {
 			}
 		}
 		delegatedInputs.files = nil
+		delegatedInputs.reach = nil
 		delegatedInputs.active = false
 	}
 }

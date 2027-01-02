@@ -30,6 +30,8 @@ type Dependencies struct {
 	Presentation *output.Presentation
 	// Parent is the verified run whose Bash tool started this process, or nil when a person runs uio. A use case words its advice and limits for that reader.
 	Parent *store.Parent
+	// Reach are the folders that the sandboxed command which started this process can change, or nil when no sandboxed command did. The project of a prompt must lie in one of them.
+	Reach []string
 	// DataDirectory holds the subscription sign-in that a provider refreshes and the apply_patch links of a run's Bash commands.
 	DataDirectory string
 	// Pause waits at a named crash boundary when a test selected one; nil never waits.

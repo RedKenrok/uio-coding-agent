@@ -1089,7 +1089,11 @@ func Internal(command []string, check func(*delegate.Request, delegate.Limits) e
 			started.Dir = request.Directory
 			started.Env = append(os.Environ(), request.Environment...)
 			if !delegated.Unlimited {
-				started.Env = append(started.Env, delegate.BoundMarkerVariable+"=1")
+				reach, err := json.Marshal(delegated.Limits.Write)
+				if err != nil {
+					return nil, err
+				}
+				started.Env = append(started.Env, delegate.BoundMarkerVariable+"=1", delegate.BoundReachVariable+"="+string(reach))
 				if request.BoundDir != nil {
 					descriptor := 3 + len(started.ExtraFiles)
 					started.ExtraFiles = append(started.ExtraFiles, request.BoundDir)

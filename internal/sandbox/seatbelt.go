@@ -94,6 +94,8 @@ func Profile(policy Policy) (string, []string) {
 	// A literal rule covers the folder itself and not what is inside it, so Git can still write its objects and index while the folder cannot be renamed or removed.
 	rule("deny", "file-write*", "PINNED", "literal", protections.Pinned)
 	rule("deny", "file-write*", "MISSING", "literal", protections.Missing)
+	// uio finds these folders by their path again in the next run. A link that a command put in the place of one would open whatever it leads to.
+	rule("deny", "file-write-unlink file-write-create", "ROOT", "literal", rootsInPlace(policy.WriteRoots))
 	rule("deny", "file-write*", "NESTED", "regex", nestedRegexes(policy.HiddenRoots, protections))
 	// Allow Unix domain sockets exclusively inside the private temporary folders so test suites and headless browsers work while host sockets (/var/run/docker.sock, $SSH_AUTH_SOCK) stay blocked.
 	if policy.Temporary != "" {
@@ -183,6 +185,22 @@ const networkProfile = `(allow network-outbound (remote ip))
   (global-name "com.apple.SystemConfiguration.DNSConfiguration")
   (global-name "com.apple.SystemConfiguration.configd"))
 `
+
+// rootsInPlace are the writable roots, and the folders between one root and another that contains it, which could be moved together with the root.
+func rootsInPlace(roots []string) []string {
+	var paths []string
+	for _, root := range roots {
+		for path := root; path == root || slices.ContainsFunc(roots, func(other string) bool { return Inside(path, []string{other}) }); path = filepath.Dir(path) {
+			if !slices.Contains(paths, path) {
+				paths = append(paths, path)
+			}
+			if path == filepath.Dir(path) {
+				break
+			}
+		}
+	}
+	return paths
+}
 
 // hiddenRegexes is hiddenRegex for every root and pattern.
 func hiddenRegexes(roots, patterns []string) []string {

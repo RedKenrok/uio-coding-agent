@@ -36,6 +36,8 @@ type trustRequest struct {
 	Discovery    *session.Context
 	Loosened     []string
 	Sandboxed    bool
+	// Delegated is set when a sandboxed command started this process. It cannot use --trust.
+	Delegated bool
 }
 
 // confirm makes sure the user trusts what request names, asking on the terminal unless --trust answered up front. A settings file is trusted per content, not per folder: a repository can change it in a later pull, and a command can write one into a subfolder of a trusted directory. The question lists what the agent will read and what the settings file loosens, since those guide its commands.
@@ -79,10 +81,14 @@ func confirm(ctx context.Context, conversationStore *store.Store, presentation *
 func ask(ctx context.Context, presentation *output.Presentation, request trustRequest, directory bool) error {
 	terminal, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
 	if err != nil {
-		if directory {
-			return fmt.Errorf("directory %s is not trusted; use --trust or confirm from a terminal", request.Directory)
+		advice := "use --trust or confirm from a terminal"
+		if request.Delegated {
+			advice = "ask the user to run uio there once and confirm"
 		}
-		return fmt.Errorf("settings file %s is new or changed since it was trusted; use --trust or confirm from a terminal", request.SettingsPath)
+		if directory {
+			return fmt.Errorf("directory %s is not trusted; %s", request.Directory, advice)
+		}
+		return fmt.Errorf("settings file %s is new or changed since it was trusted; %s", request.SettingsPath, advice)
 	}
 	// The operation's result is already determined; closing this handle is cleanup only.
 	defer func() { _ = terminal.Close() }()

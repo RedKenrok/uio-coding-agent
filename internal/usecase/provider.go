@@ -243,6 +243,8 @@ func shellSandbox(dependencies Dependencies, catalog models.Catalog, run core.Ru
 		if err == nil {
 			options := settings.Options(run.WorkDir, dependencies.DataDirectory)
 			options.Run, options.Output, options.Executable, options.LinkDirectory, options.ProxyPort = run.ID, outputFolder, executable, linkDirectory, proxyPort
+			options.Reach = dependencies.Reach
+			options.OtherProjects = OtherProjects(dependencies)
 			options.ProviderKeyEnvs = keyVariables(catalog.Settings)
 			options.UserPassEnvExact = catalog.UserPassEnv()
 			policy, err = sandbox.Build(options)
