@@ -68,10 +68,13 @@ func (store *Store) Carried(ctx context.Context, id string) (Carried, error) {
 	return carried, nil
 }
 
-// OpenRead opens an existing database read-only. It never initializes storage or performs recovery, so inspecting settings cannot change or repair anything.
+// OpenRead opens an existing database read-only. It never initializes storage or recovers a run, so inspecting settings cannot change anything. Only the pages of a rewrite that a crash interrupted are restored first, because nothing can read the database before that.
 func OpenRead(ctx context.Context, directory string, options Options) (*Store, error) {
 	path := filepath.Join(directory, "uio.db")
 	if err := securePath(path, 0600, false); err != nil {
+		return nil, err
+	}
+	if err := restoreInterrupted(ctx, path); err != nil {
 		return nil, err
 	}
 	databaseURL := url.URL{Scheme: "file", Path: path}

@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -203,6 +204,43 @@ func TestPurgeNamesTheUpgradeCopy(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(output), &result); err != nil || result.UpgradeCopy.Path != upgradeCopy {
 		t.Fatal(output, err)
+	}
+}
+
+// TestCleanupRewritesLargePages checks that a manual cleanup gives a database with the pages of an older uio small pages, keeps its conversations, and reports the size that the file then has.
+func TestCleanupRewritesLargePages(t *testing.T) {
+	fixture := setup(t)
+	fixture.run(0, "--name", "kept", "--trust", "remember this")
+	path := filepath.Join(fixture.dataDirectory, "uio.db")
+	database, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	database.SetMaxOpenConns(1)
+	for _, statement := range []string{`PRAGMA journal_mode=DELETE`, `PRAGMA page_size=4096`, `VACUUM`, `PRAGMA journal_mode=WAL`} {
+		if _, err = database.Exec(statement); err != nil {
+			t.Fatal(statement, err)
+		}
+	}
+	if err = database.Close(); err != nil {
+		t.Fatal(err)
+	}
+	output, _ := fixture.run(0, "cleanup", "--json")
+	var result struct {
+		BytesAfter int64 `json:"bytes_after"`
+	}
+	if err = json.Unmarshal([]byte(output), &result); err != nil {
+		t.Fatal(err, output)
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Size() != result.BytesAfter {
+		t.Fatal("the reported size is not the size of the file", result.BytesAfter, info, err)
+	}
+	if size := rowsOf(fixture, `PRAGMA page_size`); size != 1024 {
+		t.Fatal("the pages are still", size)
+	}
+	if output, _ = fixture.run(0, "history", "-c", "kept"); !strings.Contains(output, "remember this") {
+		t.Fatal(output)
 	}
 }
 

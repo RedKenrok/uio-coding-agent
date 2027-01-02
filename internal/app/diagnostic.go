@@ -6,7 +6,7 @@ import "github.com/RedKenrok/uio-coding-agent/internal/store"
 func diagnostic(err error) string {
 	switch store.Classify(err) {
 	case store.FaultCorrupt:
-		return "database is corrupt or is not a SQLite database. Stop uio, preserve uio.db and its -wal and -shm files, and restore a verified backup. See docs/data-and-recovery.md. " + err.Error()
+		return "database is corrupt or is not a SQLite database. Stop uio, preserve uio.db and its -wal, -shm and -journal files, and restore a verified backup. See docs/data-and-recovery.md. " + err.Error()
 	case store.FaultFull:
 		return "database write failed: storage is full. Free space in the data directory, then retry; unfinished runs recover on the next invocation. Do not delete the database or WAL. " + err.Error()
 	case store.FaultIO:

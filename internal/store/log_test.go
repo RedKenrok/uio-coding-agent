@@ -174,8 +174,8 @@ func TestRemovalsMarkTheLog(t *testing.T) {
 func TestLeaveClosesALargeLog(t *testing.T) {
 	directory := privateDirectory(t)
 	store := openForLeave(t, directory)
-	writeMeta(t, store, strings.Repeat("x", largestKeptLog), false)
-	if len(logBytes(t, directory)) <= largestKeptLog {
+	writeMeta(t, store, strings.Repeat("x", largestKeptPages*pageSize), false)
+	if len(logBytes(t, directory)) <= largestKeptPages*pageSize {
 		t.Fatal("the log is too small for this test")
 	}
 	if err := store.Leave(); err != nil || len(logBytes(t, directory)) != 0 {

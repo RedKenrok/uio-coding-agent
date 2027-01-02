@@ -245,6 +245,8 @@ func Cleanup(ctx context.Context, dependencies Dependencies, dryRun bool, olderT
 		if blocked, err = recoverStaleLeases(ctx, dependencies); err != nil {
 			return exitcode.With(core.ExitFailure, err)
 		}
+		// This comes before the pass, which measures the size. The database works with any page size, so a failure only leaves the larger pages until the next cleanup.
+		_ = conversationStore.SmallPages(ctx)
 	}
 	policy := retentionPolicy(catalog.Settings, false)
 	if olderThanHours != nil {

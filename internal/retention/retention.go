@@ -26,8 +26,8 @@ const batchSize = 32
 
 // ExplicitVacuumPages is how many free pages an explicit uio cleanup or uio delete --purge returns to the filesystem. The automatic pass returns fewer, so it stays inside its budget.
 const (
-	ExplicitVacuumPages  = 256
-	automaticVacuumPages = 16
+	ExplicitVacuumPages  = 1024
+	automaticVacuumPages = 64
 )
 
 // hour is one hour in milliseconds, the unit of stored timestamps.

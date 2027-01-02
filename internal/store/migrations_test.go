@@ -171,6 +171,9 @@ func TestMigratedSchemaMatchesFreshSchema(t *testing.T) {
 					t.Fatal("stored request bytes changed", key, err)
 				}
 			}
+			if size := pageSizeOf(t, store.DB); size != pageSize {
+				t.Fatal("the upgrade left pages of", size, "bytes")
+			}
 			if schemaVersion, _ := version(t, store); schemaVersion != buildinfo.Schema {
 				t.Fatal(schemaVersion)
 			}

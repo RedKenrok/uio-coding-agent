@@ -151,11 +151,11 @@ The database is created with `auto_vacuum = INCREMENTAL`. This must be set befor
 
 | Pass | `N` (pages) | Checkpoint |
 |---|---|---|
-| Automatic | 16 | `TRUNCATE`, which waits at most 10 ms for readers |
-| `uio cleanup` | `retention.ExplicitVacuumPages` (256) | `TRUNCATE`, with the busy timeout lowered to 200 ms, as a purge does |
+| Automatic | 64 | `TRUNCATE`, which waits at most 10 ms for readers |
+| `uio cleanup` | `retention.ExplicitVacuumPages` (1,024) | `TRUNCATE`, with the busy timeout lowered to 200 ms, as a purge does |
 | `uio cleanup --older-than` | 0, set by `Policy.ReclaimAll` | `TRUNCATE`, as for `uio cleanup` |
 
-A user runs `--older-than` when space is short. `Policy.ReclaimAll` makes `N` 0, and the store reads 0 as the whole free list. So the size in the report holds no free pages. The store vacuums that list in chunks of 4096 pages, one write transaction per chunk, until `PRAGMA freelist_count` is 0. Because of this, a prompt that waits for the write lock gets it between chunks, well within its busy timeout.
+A user runs `--older-than` when space is short. `Policy.ReclaimAll` makes `N` 0, and the store reads 0 as the whole free list. So the size in the report holds no free pages. The store vacuums that list in chunks of 16,384 pages, one write transaction per chunk, until `PRAGMA freelist_count` is 0. Because of this, a prompt that waits for the write lock gets it between chunks, well within its busy timeout.
 
 The `TRUNCATE` checkpoint also empties the WAL file when no other connection reads. Otherwise the checkpoint is incomplete. A later uio that opened the database for writing and ends without other readers then empties it. `Size` reads `page_count`, which already counts the vacuumed pages while the file waits for that checkpoint. In that case the report sets `wal_pending`, and the text says that the space returns once no other uio is reading.
 
@@ -264,11 +264,11 @@ Because of this, the transactions stay separate, as does the commit before a too
 
 ### Write-ahead log between invocations
 
-When the last connection closes, SQLite copies the WAL into the database and deletes it. uio is a short process, so that would happen after every prompt, although the next prompt changes most of the same pages again. So a process that exits calls `Store.Leave` (`internal/store/log.go`), which does not close the connection. The WAL stays, and the next invocation continues it. SQLite copies it into the database at 1,000 pages, as part of a commit. The [findings](performance/findings.md#bytes-written-per-invocation) give the bytes that this saves.
+When the last connection closes, SQLite copies the WAL into the database and deletes it. uio is a short process, so that would happen after every prompt, although the next prompt changes most of the same pages again. So a process that exits calls `Store.Leave` (`internal/store/log.go`), which does not close the connection. The WAL stays, and the next invocation continues it. SQLite copies it into the database at 1,000 pages (about 1 MiB), as part of a commit. The [findings](performance/findings.md#bytes-written-per-invocation) give the bytes that this saves.
 
 - **Durability is the same.** Every commit syncs the WAL. The next open reads the WAL, as it does after a crash.
 - **Removed text does not stay.** The WAL can hold old versions of pages with text that was removed from the database. So each transaction that purges a conversation, sweeps prompts and settings, removes request records or ends the trust in a folder also writes the `meta` row `log_holds_removed_text`. `emptyLog` runs a `TRUNCATE` checkpoint and then removes the row. The purge and every cleanup pass call it. When another connection reads at that moment, or the process crashes, the row stays. `Leave` then empties the WAL in the next invocation that opened the database for writing, such as a prompt. A read-only connection cannot empty it.
-- **The size is limited.** `Leave` closes the connection when the WAL is larger than 8 MiB, which only one large change causes.
+- **The size is limited.** `Leave` closes the connection when the WAL is larger than 2,000 pages, which only one large change causes.
 - **A copy of `uio.db` alone can miss recent conversations.** A backup needs SQLite's `.backup` command, or the WAL as well.
 
 ### Interrupted runs
@@ -296,7 +296,7 @@ Some columns hold a value from a list that can grow. Examples are event kinds, p
 
 On a database with no tables, the store takes these steps:
 
-1. Set `auto_vacuum=INCREMENTAL`. It only takes effect before the first table exists.
+1. Set `page_size=1024` and `auto_vacuum=INCREMENTAL`. Both only take effect before the first table exists. Small pages save most of the bytes that uio writes ([findings](performance/findings.md#bytes-written-per-invocation)).
 2. Set `journal_mode=WAL`, outside any transaction, and require the returned mode to be `wal`.
 3. Read both settings back.
 
@@ -313,7 +313,7 @@ The store uses `synchronous=FULL`, which syncs the WAL on every commit. A power 
 | Empty and unversioned | Created from `schema.sql` in one transaction, with `min_reader`. |
 | Same version | Opens. |
 | Older, at or above `store.FloorSchema` (32, the first schema of the released line) | Upgraded, then opens. |
-| Older, below the floor | Refused, because no step leads from an alpha build. The message gives the `rm -f` command for `uio.db` and its `-wal` and `-shm` files only. So `credentials.json` and `chatgpt-host.json` beside them stay. |
+| Older, below the floor | Refused, because no step leads from an alpha build. The message gives the `rm -f` command for `uio.db` and its `-wal`, `-shm` and `-journal` files only. So `credentials.json` and `chatgpt-host.json` beside them stay. |
 | Newer, `min_reader` at or below this version | Opens. This uio ignores the tables and columns it does not know and never lowers the version. |
 | Newer, `min_reader` above this version | Refused: the database needs a newer uio. |
 
@@ -334,10 +334,13 @@ Schema 32 starts the supported line. Schema 33 adds the table `compaction_reques
 7. It checks `PRAGMA foreign_key_check`, writes the version and `min_reader`, and commits.
 8. It turns foreign keys on again. When that fails, `restoreForeignKeys` discards the driver connection, so the pool opens a new one with foreign keys on.
 9. After the commit, `shrink` runs `PRAGMA incremental_vacuum` and a `TRUNCATE` checkpoint. The free pages that a rebuild leaves and the WAL that it filled give their space back at once, not at the next cleanup.
+10. `smallPages` (`internal/store/pages.go`) rewrites a database that still has the 4 KiB pages of an older uio. It leaves WAL mode, sets the page size, runs `VACUUM` and turns WAL mode on again.
 
-A failing step rolls everything back, and its error names the step and the copy. Processes that only read, such as `uio history`, take no lease, so the lease check does not see them. A reader in WAL mode keeps its snapshot, so it finishes its query against the old schema.
+A failing step rolls everything back, and its error names the step and the copy. The rewrite of the pages comes after the commit, so its failure changes nothing about the upgrade. Processes that only read, such as `uio history`, take no lease, so the lease check does not see them. A reader in WAL mode keeps its snapshot, so it finishes its query against the old schema.
 
-The copy becomes `uio.db.before-vN`, where N is the old version. The upgrade removes older copies, so only the latest stays. `uio cleanup` and the automatic cleanup call `Store.ExpireUpgradeCopies`. It removes the copy once it is older than `store.UpgradeCopyAge` (7 days) by its modification time, which is the time of the upgrade. It also removes, after one day, a copy that an interrupted upgrade was still writing.
+**Page size.** The page size is not part of the schema, and every uio reads both sizes. SQLite changes it only while no other connection is open. `smallPages` skips the rewrite when another uio has the database open, or when the free disk space is less than twice the size of the database. Then `uio cleanup` tries again. `VACUUM` is atomic, so a crash leaves the old pages, and the next open restores them from the rollback journal `uio.db-journal`. A read-only connection cannot do that, so `OpenRead` first calls `restoreInterrupted`, which opens the database for writing. That journal belongs to one state of `uio.db`. So replacing `uio.db` by hand must also remove the journal, or SQLite writes old pages into the new file.
+
+The copy becomes `uio.db.before-vN`, where N is the old version. It gets that name right after the commit, before the slower steps 9 and 10. The upgrade removes older copies, so only the latest stays. `uio cleanup` and the automatic cleanup call `Store.ExpireUpgradeCopies`. It removes the copy once it is older than `store.UpgradeCopyAge` (7 days) by its modification time, which is the time of the upgrade. It also removes, after one day, a copy that an interrupted upgrade was still writing.
 
 Another uio that opens meanwhile waits for the write lock for up to two minutes. After three seconds, it says that it waits for another uio that may be upgrading the database. It then finds the upgrade done. The `before_migration_commit` pause hook marks the point just before the commit.
 

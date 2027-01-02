@@ -218,7 +218,7 @@ func Open(ctx context.Context, directory string, options Options) (*Store, error
 		return nil, err
 	}
 	path := filepath.Join(directory, "uio.db")
-	for _, component := range []string{path, path + "-wal", path + "-shm"} {
+	for _, component := range []string{path, path + "-wal", path + "-shm", path + "-journal"} {
 		// Check each path once. SQLite can remove a side file between a separate existence check and the permission check.
 		if err = securePath(component, 0600, false); err != nil && !os.IsNotExist(err) {
 			return nil, err
@@ -264,7 +264,7 @@ func Open(ctx context.Context, directory string, options Options) (*Store, error
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	for _, component := range []string{path, path + "-wal", path + "-shm"} {
+	for _, component := range []string{path, path + "-wal", path + "-shm", path + "-journal"} {
 		// Another uio that closes the database as its last user makes SQLite delete the -wal and -shm files, which can happen between the open and this check. A missing file is safe, because the owner-only folder stops another user from creating one in its place.
 		if err = securePath(component, 0600, false); err != nil && (component == path || !os.IsNotExist(err)) {
 			// The operation's result is already determined; closing this handle is cleanup only.
@@ -288,6 +288,10 @@ func initialize(ctx context.Context, database *sql.DB, directory string, hold co
 		return operationErr
 	}
 	if count == 0 {
+		// Both only take effect before the first table exists.
+		if _, operationErr = connection.ExecContext(ctx, fmt.Sprintf(`PRAGMA page_size=%d`, pageSize)); operationErr != nil {
+			return operationErr
+		}
 		if _, operationErr = connection.ExecContext(ctx, `PRAGMA auto_vacuum=INCREMENTAL`); operationErr != nil {
 			return operationErr
 		}
@@ -356,8 +360,8 @@ func earlyBuildError(version int, directory string) error {
 		return "'" + strings.ReplaceAll(filepath.Join(directory, name), "'", `'\''`) + "'"
 	}
 	return fmt.Errorf("database schema %d is from an early uio build that this version cannot upgrade; "+
-		"removing it deletes its conversations, trusted directories and usage history, and keeps your settings and ChatGPT sign-in: rm -f %s %s %s",
-		version, quoted("uio.db"), quoted("uio.db-wal"), quoted("uio.db-shm"))
+		"removing it deletes its conversations, trusted directories and usage history, and keeps your settings and ChatGPT sign-in: rm -f %s %s %s %s",
+		version, quoted("uio.db"), quoted("uio.db-wal"), quoted("uio.db-shm"), quoted("uio.db-journal"))
 }
 
 // transactionConnection runs callback in an immediate write transaction on one connection and commits when it succeeds. Taking the write lock at the start turns contention into an early busy error instead of a failed upgrade in the middle of the work.

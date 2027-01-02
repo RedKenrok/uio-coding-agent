@@ -213,16 +213,16 @@ func (maintenance *Maintenance) ReclaimSpace(ctx context.Context, pages int, req
 
 // Size is the database size in bytes: its pages, including free ones not yet returned to the filesystem, without the write-ahead log. It reads committed changes that are still in the log, so it measures what the file holds once they are checkpointed, which can be smaller than the file on disk while another connection's read blocks that checkpoint.
 func (maintenance *Maintenance) Size(ctx context.Context) (int64, error) {
-	var pages, pageSize int64
+	var pages, size int64
 	if err := maintenance.connection.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pages); err != nil {
 		return 0, err
 	}
-	err := maintenance.connection.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&pageSize)
-	return pages * pageSize, err
+	err := maintenance.connection.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&size)
+	return pages * size, err
 }
 
 // vacuumChunkPages is how many free pages one write transaction returns when the whole free list goes. Each chunk releases the write lock, so a prompt waiting to write gets it well within its busy timeout even when the free list is large.
-const vacuumChunkPages = 4096
+const vacuumChunkPages = 16384
 
 // vacuum returns up to pages free pages to the filesystem. Zero pages returns the whole free list, one chunk per write transaction.
 func vacuum(ctx context.Context, connection *sql.Conn, pages int) error {

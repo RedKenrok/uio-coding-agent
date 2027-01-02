@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// largestKeptLog is the size in bytes up to which Leave keeps the write-ahead log. SQLite copies the log into the database at 1,000 pages and then writes it from the start again, so in normal use the file stays at about half of this. Only one large change, such as an upgrade or an attachment, makes it longer.
-const largestKeptLog = 8 << 20
+// largestKeptPages is the number of pages up to which Leave keeps the write-ahead log. SQLite copies the log into the database at 1,000 pages and then writes it from the start again, so in normal use the file stays at about half of this. Only one large change, such as an upgrade or an attachment, makes it longer.
+const largestKeptPages = 2000
 
 // removedTextKey is the meta row that says that the write-ahead log can still hold text that was removed from the database. A removal writes it in its own transaction, so it also survives a crash.
 const removedTextKey = "log_holds_removed_text"
@@ -69,7 +69,7 @@ func (store *Store) Leave() error {
 		return store.Close()
 	}
 	info, err := os.Stat(filepath.Join(store.directory, "uio.db-wal"))
-	if err != nil || info.Size() > largestKeptLog {
+	if err != nil {
 		return store.Close()
 	}
 	// The process is done, so it must not wait here for a connection that something still holds.
@@ -81,6 +81,15 @@ func (store *Store) Leave() error {
 	}
 	// The operation's result is already determined; giving the connection back to the pool is cleanup only.
 	defer func() { _ = connection.Close() }()
+	var size int64
+	if err = connection.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&size); err != nil {
+		return err
+	}
+	if info.Size() > largestKeptPages*size {
+		// Close waits for a connection that is in use, so this one goes back first.
+		_ = connection.Close()
+		return store.Close()
+	}
 	var removed bool
 	if err = connection.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM meta WHERE key=?)`, removedTextKey).Scan(&removed); err != nil || !removed {
 		return err

@@ -68,10 +68,10 @@ sqlite3 "$uio_db" ".backup '$HOME/uio-backup.db'"
 sqlite3 "$HOME/uio-backup.db" 'PRAGMA integrity_check;'
 ```
 
-Keep backups private (`0600`) and do not distribute `credentials.json`. To restore, stop all `uio` runs, move aside `uio.db` together with its `-wal` and `-shm` files, copy the backup into `uio.db` with mode `0600`, and verify with `uio status` and `uio history`.
+Keep backups private (`0600`) and do not distribute `credentials.json`. To restore, stop all `uio` runs, move aside `uio.db` together with its `-wal`, `-shm` and `-journal` files, copy the backup into `uio.db` with mode `0600`, and verify with `uio status` and `uio history`.
 
 ## Upgrades
 
-When a new uio version upgrades the database schema (supported from the schema of v0.1.0 onward), it first saves a copy as `uio.db.before-vN` (kept for 7 days until `uio cleanup` expires it) and refuses to upgrade while another `uio` process is running. To roll back within 7 days, stop all `uio` processes, delete `uio.db`, `uio.db-wal` and `uio.db-shm`, rename `uio.db.before-vN` to `uio.db`, and reinstall the previous version. Settings files remain forwards- and backwards-compatible ([configuration](configuration.md#locations-and-precedence)).
+When a new uio version upgrades the database schema (supported from the schema of v0.1.0 onward), it first saves a copy as `uio.db.before-vN` (kept for 7 days until `uio cleanup` expires it) and refuses to upgrade while another `uio` process is running. To roll back within 7 days, stop all `uio` processes, delete `uio.db`, `uio.db-wal`, `uio.db-shm` and `uio.db-journal` (the last three may not exist, but an old one damages the restored database), rename `uio.db.before-vN` to `uio.db`, and reinstall the previous version. Settings files remain forwards- and backwards-compatible ([configuration](configuration.md#locations-and-precedence)).
 
 [User documentation](README.md) | [Implementation](technical/storage.md)
