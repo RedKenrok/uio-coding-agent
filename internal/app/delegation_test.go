@@ -25,6 +25,7 @@ func TestDelegationRefusesInternalHelpers(t *testing.T) {
 	}
 	escapes := [][]string{
 		{"__supervise", "{}", "bash"},
+		{"__gocache", "/tmp"},
 		{"apply_patch", "*** Begin Patch\n*** Add File: /tmp/escape\n+x\n*** End Patch"},
 	}
 	// The fake tool's helper exists only in builds with the uio_test tag.

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/RedKenrok/uio-coding-agent/internal/gocache"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
 )
 
@@ -733,6 +734,7 @@ func environment(policy Policy, options Options, home string) []string {
 	// Go makes its module cache read-only, which would stop uio from removing a private home that nothing uses any more.
 	variables = joinVariable(variables, "GOFLAGS", "-modcacherw", " ")
 	variables = goModuleProxy(variables, home, policy.Network != NetworkOff)
+	variables = goBuildCache(variables, policy, options.Executable, home)
 	if policy.Network == NetworkProxy {
 		// Programs disagree on the case they read: curl reads only the lower-case http_proxy, others only the upper case, so both are set.
 		address := "http://127.0.0.1:" + strconv.Itoa(policy.ProxyPort)
@@ -1125,6 +1127,42 @@ func goModuleDownloads(home string) string {
 		return ""
 	}
 	return download
+}
+
+// goBuildCache lets Go builds use the results in the user's own build cache, through the helper in internal/gocache. The private home starts with an empty build cache, so without this every project would build and store the standard library again. Only a cache that commands may read already is used, and a cache or helper that sandbox.pass_env forwards stays as the user set it.
+func goBuildCache(variables []string, policy Policy, executable, home string) []string {
+	if executable == "" || variableValue(variables, "GOCACHE") != "" || variableValue(variables, "GOCACHEPROG") != "" {
+		return variables
+	}
+	folder := os.Getenv("GOCACHE")
+	if folder == "" && home != "" {
+		folder = filepath.Join(home, "Library", "Caches", "go-build")
+	}
+	if !filepath.IsAbs(folder) || pathUnreadableReason(folder, policy.ReadRoots, policy.WriteRoots, policy.HiddenRoots, policy.Hidden) != "" {
+		return variables
+	}
+	command := make([]string, 0, 3)
+	for _, argument := range []string{executable, gocache.Command, folder} {
+		quoted, ok := quoteForGo(argument)
+		if !ok {
+			return variables
+		}
+		command = append(command, quoted)
+	}
+	return setVariable(variables, "GOCACHEPROG", strings.Join(command, " "))
+}
+
+// quoteForGo writes one argument of a variable that Go splits at spaces. Go knows single and double quotes but no way to escape one, so an argument with both has no form.
+func quoteForGo(argument string) (string, bool) {
+	if !strings.ContainsAny(argument, " \t\r\n'\"") {
+		return argument, true
+	}
+	for _, quote := range []string{"'", "\""} {
+		if !strings.Contains(argument, quote) {
+			return quote + argument + quote, true
+		}
+	}
+	return "", false
 }
 
 // goModuleProxy lets Go builds use the modules the user already downloaded. The private home starts with an empty module cache, and the network is usually off, so without this every Go project would fail to build. Build makes the real download folder readable but not writable, so it is offered as a read-only proxy that Go copies from, before the proxy that sandbox.pass_env forwards or else the usual network proxy. Without network the checksum database is out of reach too, so it is turned off.

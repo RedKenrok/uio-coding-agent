@@ -17,6 +17,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/delegate"
 	"github.com/RedKenrok/uio-coding-agent/internal/exitcode"
+	"github.com/RedKenrok/uio-coding-agent/internal/gocache"
 	"github.com/RedKenrok/uio-coding-agent/internal/measure"
 	"github.com/RedKenrok/uio-coding-agent/internal/models"
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
@@ -275,6 +276,8 @@ func internalHelper(arguments []string) func() int {
 		return func() int { return applypatch.Main(arguments[1:], os.Stdin, os.Stdout, os.Stderr) }
 	case len(arguments) >= 2 && arguments[0] == "__supervise":
 		return func() int { return bash.Internal(arguments[1:], delegationCheck) }
+	case len(arguments) >= 1 && arguments[0] == gocache.Command:
+		return func() int { return gocache.Main(arguments[1:], os.Stdin, os.Stdout, os.Stderr) }
 	case len(arguments) >= 1 && arguments[0] == "__prompt":
 		return runFastPrompt
 	case len(arguments) >= 1 && arguments[0] == "__complete":

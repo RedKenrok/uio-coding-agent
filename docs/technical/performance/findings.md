@@ -262,6 +262,19 @@ The Bash tool accepts a list of commands that run at the same time. A list costs
 
 The sandbox adds about 10 ms per command, almost all of it `sandbox-exec` itself. Against a model latency of seconds per step, that is 1 to 2% of a step that runs one command. Preparation reads the Git commit identity with one `git config --get-regexp`, which keeps the policy setup under 8 ms. Without network, uio sets `GOSUMDB=off`, because modules can only come from the user's cache. `TestGoBuildOffline` keeps that working. The default network mode stays `off`. The built-in proxy hosts also accept uploads. The walk for hidden files takes about 4 ms for this repository and 210 ms for 50,000 files. It runs in the background while the first request is sent. Measure the start cost again with `go test -run '^$' -bench BenchmarkCommandStart ./internal/sandbox`, and the workload with `bench --operation task --sandbox off` and `--sandbox on`.
 
+### Go build cache
+
+With the build cache helper, a project starts from the results in the user's own Go cache. The times below are the first and the second run of a command on an Apple M6, with a private cache that starts empty and a user cache that holds the results. Without such results in the user's cache, the first run builds as before.
+
+| Command | First run without | First run with | Second run without | Second run with | Private cache without | Private cache with |
+| --- | --- | --- | --- | --- | --- | --- |
+| `go test` of a package that imports `net/http` | 2.9 s | 0.16 s | 0.12 s | 0.13 s | 130 MB | 0.2 MB |
+| `go test ./internal/store` in this repository | 11.4 s | 0.29 s | 0.28 s | 0.29 s | 109 MB | 0.01 MB |
+| `go vet ./...` in this repository | 13.1 s | 0.19 s | 0.15 s | 0.18 s | 261 MB | 0.01 MB |
+| `go run` of a program that imports `net/http` | 2.3 s | 0.12 s | 0.04 s | 0.10 s | 108 MB | 0.06 MB |
+
+Starting the helper and asking it for each result adds about 20 ms or less to a later command. A repeated `go run` takes longer, because Go keeps linked programs only in its own cache. Copying a small base cache to every project with `clonefile` also saves the space, but it takes about 100 ms for 75 MB, and uio would have to build and refresh that base. Measure again with an empty folder in `GOCACHE`, once with `GOCACHEPROG="uio __gocache $HOME/Library/Caches/go-build"` and once without.
+
 ### Editing with apply_patch: live runs
 
 These runs had `apply_patch` turned on, as with `tools.apply_patch = true`. The prompt then explains it in the format of the `edit_format` of the model. Claude models default to `search_replace` and every other model to `apply_patch`. Without a record value the format follows the model family, so a Claude model behind OpenRouter or a custom provider also gets its own format. For edits over several lines, `gpt-6-sol` and `claude-sonnet-5-5` both used `apply_patch` in every run with the guidance, and no edit failed. Claude never used it when the command was only named. The guidance cost GPT 3 to 5% more input tokens. Claude spent 22% less with `search_replace`, because it finished in fewer steps. For single-line edits the guidance neither helped nor caused failures. Live runs also led to these rules:
