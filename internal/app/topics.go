@@ -361,7 +361,7 @@ var jsonResults = map[string]jsonResult{
 	"restore":  conversationReference,
 	"delete": {Shape: "object: conversation, purged, wal_pending, ...", Fields: conversationReference.Fields + `  purged          true after --purge
   wal_pending     true when another uio was reading and removed text is still
-                  in the write-ahead log until the next uio cleanup
+                  in the write-ahead log until a later prompt or cleanup
   snapshot_cache  after --purge: kept, dropped and taken_at_ms (or null)
   usage_requests  after --purge: accounting rows remaining for this project
   next_command    after --purge: shortest command to remove the rest, or null

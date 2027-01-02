@@ -7,6 +7,19 @@ import (
 	"os"
 )
 
+// mergeLog copies the write-ahead log that the last invocation left into the database file, so the file alone holds everything.
+func mergeLog(path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return err
+	}
+	database, err := sql.Open("sqlite3", path)
+	if err != nil {
+		return err
+	}
+	_, err = database.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`)
+	return errors.Join(err, database.Close())
+}
+
 // inspectClosedSeed reports the storage state of a seed and checks its foreign keys, recording the write-ahead log and shared-memory sizes before the check opens the database. Closed seeds must be independently replayable, rather than relying on a live owner's unfinished work.
 func inspectClosedSeed(path string) (storageInfo, error) {
 	var walBefore, shmBefore int64

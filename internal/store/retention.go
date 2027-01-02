@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/procinfo"
 )
@@ -169,7 +170,8 @@ func (maintenance *Maintenance) Sweep(ctx context.Context) (prompts int, err err
 
 // sweep deletes unreferenced prompts and settings snapshots. They are shared between conversations, so they can only go once the last conversation using them has gone.
 func sweep(ctx context.Context, connection *sql.Conn) (int, error) {
-	if _, err := connection.ExecContext(ctx, `DELETE FROM settings_snapshots WHERE NOT EXISTS(SELECT 1 FROM events WHERE settings_digest=settings_snapshots.digest)`); err != nil {
+	snapshots, err := connection.ExecContext(ctx, `DELETE FROM settings_snapshots WHERE NOT EXISTS(SELECT 1 FROM events WHERE settings_digest=settings_snapshots.digest)`)
+	if err != nil {
 		return 0, err
 	}
 	// uio 0.1.0 left queued instruction refreshes behind when it purged a conversation.
@@ -181,19 +183,32 @@ func sweep(ctx context.Context, connection *sql.Conn) (int, error) {
 		return 0, err
 	}
 	removed, err := result.RowsAffected()
-	return int(removed), err
+	if err != nil {
+		return 0, err
+	}
+	removedSnapshots, err := snapshots.RowsAffected()
+	if err != nil || removed+removedSnapshots == 0 {
+		return 0, err
+	}
+	return int(removed), markRemovedText(ctx, connection)
 }
 
-// ReclaimSpace returns up to pages free pages to the filesystem and checkpoints the WAL, and reports whether frames had to stay in the WAL. truncate also empties the WAL file when no other connection is reading, so frames of removed rows do not stay on disk; the caller leaves it off when it must not wait for readers. While frames stay, the database file has not shrunk yet, even though Size already reports the smaller size.
-func (maintenance *Maintenance) ReclaimSpace(ctx context.Context, pages int, truncate bool) (walPending bool, err error) {
+// requestedWait is how long a removal that the user asked for waits for the reads of other connections before it empties the write-ahead log. backgroundWait is the same for work that the user does not wait for.
+const (
+	requestedWait  = 200 * time.Millisecond
+	backgroundWait = 10 * time.Millisecond
+)
+
+// ReclaimSpace returns up to pages free pages to the filesystem and empties the WAL, so frames of removed rows do not stay on disk. It reports whether frames had to stay, because another connection was reading. requested lets it wait longer for such a reader, for a pass that the user asked for. While frames stay, the database file has not shrunk yet, even though Size already reports the smaller size.
+func (maintenance *Maintenance) ReclaimSpace(ctx context.Context, pages int, requested bool) (walPending bool, err error) {
 	if err = vacuum(ctx, maintenance.connection, pages); err != nil {
 		return false, err
 	}
-	if truncate {
-		return truncateWAL(ctx, maintenance.connection)
+	wait := backgroundWait
+	if requested {
+		wait = requestedWait
 	}
-	complete, err := checkpoint(ctx, maintenance.connection, "PASSIVE")
-	return !complete, err
+	return emptyLog(ctx, maintenance.connection, wait)
 }
 
 // Size is the database size in bytes: its pages, including free ones not yet returned to the filesystem, without the write-ahead log. It reads committed changes that are still in the log, so it measures what the file holds once they are checkpointed, which can be smaller than the file on disk while another connection's read blocks that checkpoint.
@@ -559,5 +574,5 @@ func deleteGroup(ctx context.Context, connection *sql.Conn, group []string) (int
 	if _, err := connection.ExecContext(ctx, `DELETE FROM media WHERE NOT EXISTS (SELECT 1 FROM conversation_media WHERE conversation_media.hash=media.hash)`); err != nil {
 		return 0, err
 	}
-	return attachments, nil
+	return attachments, markRemovedText(ctx, connection)
 }

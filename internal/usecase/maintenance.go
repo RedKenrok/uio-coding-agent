@@ -218,7 +218,7 @@ func reportPurge(ctx context.Context, dependencies Dependencies, conversation st
 			removed += fmt.Sprintf(" %d accounting %s for this project %s in storage (project path and counters, without text or IDs).", purged.UsageRequests, report.Plural(purged.UsageRequests, "row", "rows"), report.Plural(purged.UsageRequests, "stays", "stay"))
 		}
 		if purged.WALPending {
-			removed += " Removed content stays in the write-ahead log until uio cleanup runs while no other uio is active."
+			removed += " Removed content stays in the write-ahead log until the next prompt or uio cleanup ends while no other uio is active."
 		}
 		if upgradeCopy != nil {
 			removed += " The copy of the database from the last upgrade still holds it until " + time.UnixMilli(upgradeCopy.RemoveAtMS).Format("2006-01-02") + "; delete " + upgradeCopy.Path + " to remove it now."

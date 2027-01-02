@@ -14,7 +14,7 @@ type Store interface {
 	Write(context.Context, func(store.RetentionWriter) error) error
 	Sweep(context.Context) (int, error)
 	RemoveUsage(ctx context.Context, startedBeforeMS int64, dryRun bool) (int, error)
-	ReclaimSpace(ctx context.Context, pages int, truncate bool) (walPending bool, err error)
+	ReclaimSpace(ctx context.Context, pages int, requested bool) (walPending bool, err error)
 	Size(context.Context) (int64, error)
 }
 
@@ -77,7 +77,7 @@ func Collect(ctx context.Context, maintenance Store, alive func(procinfo.Identit
 	if report.Prompts, err = maintenance.Sweep(ctx); err != nil {
 		return report, err
 	}
-	// An automatic pass must not wait for other readers, so only an explicit pass truncates the WAL.
+	// Nobody waits for an automatic pass, so it gives up on other readers sooner. The removed text then leaves the WAL when a later uio ends.
 	walPending, err := maintenance.ReclaimSpace(ctx, policy.vacuumPages(), !policy.Automatic)
 	if err != nil || policy.Automatic {
 		return report, err

@@ -890,6 +890,10 @@ func measureCase(binaries []binaryInfo, protocol, caseName string, turns, warmup
 		}
 	}
 	if controls.databaseCopy != "" {
+		// uio leaves its last changes in the write-ahead log. Closing the last connection copies them into the file that is kept.
+		if err := mergeLog(databasePath); err != nil && !os.IsNotExist(err) {
+			return rows, stats, err
+		}
 		content, err := os.ReadFile(databasePath)
 		if err == nil {
 			err = os.WriteFile(controls.databaseCopy, content, 0600)

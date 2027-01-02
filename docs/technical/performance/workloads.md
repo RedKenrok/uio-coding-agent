@@ -151,8 +151,8 @@ go run ./tools/bench --binary dist/uio-darwin-arm64 --protocol openai-chat --ope
 ```
 
 - **Flushes:** `flushes` counts `fsync`. `drive_flushes` counts `F_FULLFSYNC` and `F_BARRIERFSYNC`.
-- **Commits:** the library recognises the last page of a commit in the write-ahead log by its header. The number of flushes is higher, because SQLite also flushes at the start and the end of the log.
-- **Between samples** only the database is restored. The snapshots of earlier samples stay, so the first warm-up shows what the first run in a project writes, and the measured samples show the later runs.
+- **Commits:** the library recognises the last page of a commit in the write-ahead log by its header. The number of flushes is higher, because SQLite also flushes when it starts the log and when it copies the log into the database.
+- **Between samples** only the database is restored, without a write-ahead log. So a sample does not show the copy of a full log into the database, which happens once in many invocations. The snapshots of earlier samples stay, so the first warm-up shows what the first run in a project writes, and the measured samples show the later runs.
 - **Names:** identifiers, hashes and random endings become `*`, so files of the same kind add up.
 - **Child processes** count too, such as the supervisor of a command and the Git of Xcode. Programs that macOS protects, such as `sandbox-exec`, drop the library. So the writes of a sandboxed command are missing.
 - **Time:** the trace makes a sample slower. Measure time without it.

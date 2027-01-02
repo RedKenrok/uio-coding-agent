@@ -87,7 +87,7 @@ func (store *Store) pause(ctx context.Context, name string) error {
 
 var _ core.Repository = (*Store)(nil)
 
-// Close releases the database handle.
+// Close releases the database handle. The last connection that closes copies the whole write-ahead log into the database; a process that exits uses Leave.
 func (store *Store) Close() error { return store.DB.Close() }
 
 // IsDatabaseBusy reports whether SQLite refused an operation because another connection holds a lock. Contention can occur without a conversation lease and remains retryable.

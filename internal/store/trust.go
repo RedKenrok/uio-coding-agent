@@ -71,8 +71,10 @@ func (store *Store) Untrust(ctx context.Context, path string) error {
 			return err
 		}
 		// substr compares a plain prefix; LIKE would treat _ and % in the path as wildcards.
-		_, err := connection.ExecContext(ctx, `DELETE FROM trusted_settings WHERE path=? OR substr(path,1,length(?))=?`, absolutePath, prefix, prefix)
-		return err
+		if _, err := connection.ExecContext(ctx, `DELETE FROM trusted_settings WHERE path=? OR substr(path,1,length(?))=?`, absolutePath, prefix, prefix); err != nil {
+			return err
+		}
+		return markRemovedText(ctx, connection)
 	})
 }
 

@@ -328,10 +328,10 @@ func runPresented(arguments []string, presentation *output.Presentation, recorde
 	defer func() {
 		if invocation.store != nil {
 			syncPromptCache(invocation)
-			// Closing the last connection checkpoints the WAL, a cost every invocation pays after its answer, so it has its own span.
+			// Leaving the store can still copy the WAL into the database, a cost that comes after the answer, so it has its own span.
 			closeDone := measure.Begin(ctx, "store_close")
-			// The operation's result is already determined; closing this handle is cleanup only.
-			_ = invocation.store.Close()
+			// The operation's result is already determined; leaving the store is cleanup only.
+			_ = invocation.store.Leave()
 			closeDone()
 		}
 	}()
