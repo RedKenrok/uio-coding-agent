@@ -2,8 +2,10 @@ package sandbox
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +71,122 @@ func TestToolchainHomes(t *testing.T) {
 	space.expect("cat \"$RUSTUP_HOME/settings\" \"$ASDF_DATA_DIR/settings\" \"$MISE_DATA_DIR/settings\"", true)
 	if value := variableValue(space.policy.Env, "VOLTA_HOME"); value != "/own/volta" {
 		t.Fatalf("VOLTA_HOME is %q", value)
+	}
+}
+
+// TestGoBuildCache protects the use of the user's Go build cache: a go command in the sandbox takes a result from it instead of building again, also one so old that the helper copies it first. New results go to the private cache, and the user's cache stays as it was.
+func TestGoBuildCache(t *testing.T) {
+	t.Setenv("GOCACHE", "")
+	t.Setenv("GOCACHEPROG", "")
+	space := newSandboxed(t, false)
+	cache := filepath.Join(space.home, "Library", "Caches", "go-build")
+	space.write(map[string]string{"go.mod": "module example.com/sample\n\ngo 1.24\n", "sample.go": "package sample\n\nconst Answer = 1\n"})
+	build := exec.Command("go", "build", ".")
+	build.Dir = space.project
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	// files lists the results in a cache folder.
+	files := func(folder string) []string {
+		found, err := filepath.Glob(filepath.Join(folder, "??", "*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	before := files(cache)
+	if len(before) == 0 {
+		t.Fatal("the build outside the sandbox stored nothing in " + cache)
+	}
+	space.rebuild(nil)
+	private := filepath.Join(space.policy.Home, "Library", "Caches", "go-build")
+	// With -v, go names each package that it builds and stays silent about one from the cache.
+	unchanged := "output=$(go build -v . 2>&1) && test -z \"$output\" || { echo \"$output\"; exit 1; }"
+	space.expect(unchanged, true)
+	if copied := files(private); len(copied) != 0 {
+		t.Fatalf("recent results were copied: %v", copied)
+	}
+	old := time.Now().Add(-5 * 24 * time.Hour)
+	for _, path := range before {
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	space.expect(unchanged, true)
+	if len(files(private)) == 0 {
+		t.Fatal("old results were not copied")
+	}
+	space.write(map[string]string{"sample.go": "package sample\n\nconst Answer = 2\n"})
+	space.expect("go build -v . 2>&1 | grep -q example.com/sample", true)
+	space.expect(unchanged, true)
+	if after := files(cache); !slices.Equal(after, before) {
+		t.Fatalf("the user's cache changed from %v to %v", before, after)
+	}
+	space.attack("echo changed > '" + before[0] + "'")
+}
+
+// TestGoTestResultsStayOutside protects the meaning of a passed test in the sandbox: a test that passed outside, where it could read the user's files, runs again inside and fails there. A test that passed inside is reused.
+func TestGoTestResultsStayOutside(t *testing.T) {
+	t.Setenv("GOCACHE", "")
+	t.Setenv("GOCACHEPROG", "")
+	space := newSandboxed(t, false)
+	secret := filepath.Join(space.home, ".ssh", "id_ed25519")
+	space.write(map[string]string{
+		"go.mod":                 "module example.com/sample\n\ngo 1.24\n",
+		"outside/sample_test.go": "package outside\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestRead(t *testing.T) {\n\tif _, err := os.ReadFile(" + strconv.Quote(secret) + "); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+		"inside/sample_test.go":  "package inside\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n",
+	})
+	// Twice, so that the second run shows that Go did keep the results.
+	for _, want := range []bool{false, true} {
+		test := exec.Command("go", "test", "./...")
+		test.Dir = space.project
+		if output, err := test.CombinedOutput(); err != nil || strings.Contains(string(output), "(cached)") != want {
+			t.Fatalf("outside the sandbox: %v\n%s", err, output)
+		}
+	}
+	space.rebuild(nil)
+	space.expect("go test ./outside", false)
+	space.expect("go test ./inside | grep -v '(cached)'", true)
+	space.expect("go test ./inside | grep '(cached)'", true)
+}
+
+// TestGoBuildCacheVariable protects when a command gets the build cache helper: only when the user has a cache that commands may read, and not when the user forwards a cache or a helper. A path with a space or a quote reaches Go as one argument.
+func TestGoBuildCacheVariable(t *testing.T) {
+	t.Setenv("GOCACHE", "")
+	t.Setenv("GOCACHEPROG", "")
+	space := newSandboxed(t, false)
+	helper := func() string { return variableValue(space.policy.Env, "GOCACHEPROG") }
+	if value := helper(); value != "" {
+		t.Fatalf("GOCACHEPROG is %q without a cache", value)
+	}
+	space.write(map[string]string{"../home/Library/Caches/go-build/README": "", "../other cache/README": ""})
+	space.rebuild(nil)
+	if value := helper(); value != space.executable+" __gocache "+filepath.Join(space.home, "Library/Caches/go-build") {
+		t.Fatalf("GOCACHEPROG is %q", value)
+	}
+	other := filepath.Join(filepath.Dir(space.project), "other cache")
+	t.Setenv("GOCACHE", other)
+	space.rebuild(nil)
+	if value := helper(); value != "" {
+		t.Fatalf("GOCACHEPROG is %q for a cache that commands may not read", value)
+	}
+	space.rebuild(func(options *Options) { options.ReadPaths = []string{other} })
+	if value := helper(); value != space.executable+" __gocache '"+other+"'" {
+		t.Fatalf("GOCACHEPROG is %q for a cache in sandbox.read_paths", value)
+	}
+	space.rebuild(func(options *Options) { options.PassEnv = []string{"GOCACHE"} })
+	if value := helper(); value != "" {
+		t.Fatalf("GOCACHEPROG is %q with a forwarded GOCACHE", value)
+	}
+	t.Setenv("GOCACHEPROG", "own-helper")
+	space.rebuild(func(options *Options) { options.PassEnv = []string{"GOCACHEPROG"} })
+	if value := helper(); value != "own-helper" {
+		t.Fatalf("GOCACHEPROG is %q instead of the forwarded helper", value)
+	}
+	for argument, want := range map[string]string{"/plain": "/plain", "/a b": "'/a b'", "/it's": "\"/it's\"", "/it's \"b\"": ""} {
+		if quoted, ok := quoteForGo(argument); quoted != want || ok != (want != "") {
+			t.Errorf("quoteForGo(%q) is %q, %v", argument, quoted, ok)
+		}
 	}
 }
 

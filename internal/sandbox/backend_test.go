@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/RedKenrok/uio-coding-agent/internal/gocache"
 )
 
 // helpers are the roles the test binary plays when a sandboxed command starts it again, to check what a command can do from inside.
@@ -54,6 +56,10 @@ var helpers = map[string]func(arguments []string) int{
 		server.Close()
 		_, _ = fmt.Println(err)
 		return 0
+	},
+	// The build cache helper is the one that uio itself runs, so a go command in the sandbox talks to the real code.
+	gocache.Command: func(arguments []string) int {
+		return gocache.Main(arguments, os.Stdin, os.Stdout, os.Stderr)
 	},
 	"__connect-unix": func(arguments []string) int {
 		connection, err := net.Dial("unix", arguments[0])

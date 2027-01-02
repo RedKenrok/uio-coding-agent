@@ -437,6 +437,14 @@ macOS compiles the profile again for every command, and the cost grows fast with
 - `GOPROXY` lists the real module download cache as a `file://` proxy before the network proxy, or before the `GOPROXY` that `sandbox.pass_env` forwards. So Go builds work offline from modules that the user already has, while writes go to the private cache.
 - That download folder is readable even when `GOMODCACHE` or `GOPATH` puts it outside the toolchain folders.
 - Without network, `GOSUMDB=off` keeps Go from asking the checksum database for modules from that cache.
+- `GOCACHEPROG` starts uio with the hidden `__gocache` argument and the folder of the user's cache (`internal/gocache`), the build cache helper of Go 1.24 and later. It looks up each build result in the private cache and then in the user's build cache, and it stores new results only in the private cache. So a project does not build and keep its own copy of the standard library, and a command cannot change what another project runs. The helper runs inside the sandbox, with the rights of the command.
+  - Both folders have the layout of Go's own disk cache. So an earlier Go, which ignores the variable, works with the same private cache.
+  - The user's own go command removes results that it did not use for five days. The helper cannot record a use there. So it first copies a result that is more than four days old with `clonefile`, which shares the blocks of the original.
+  - A test can pass outside the sandbox and fail inside it. So the helper never returns a test log from the user's cache (`isTestLog`), the list of files and variables that Go checks before it prints `(cached)`.
+  - Go has no fallback when the helper does not start. When one command removes the running uio binary and then builds, as `make clean && make` can do in a checkout of uio, the build fails. `GOCACHEPROG= make` avoids this.
+  - The go command does not clean a cache behind a helper. So the helper removes results from the private cache by the same rule as Go: unused for five days, checked once a day.
+  - Go does not keep linked programs when it has a helper, so each `go run` links again.
+  - `goBuildCache` sets the variable only when the sandbox lets commands read the user's cache, and when `sandbox.pass_env` forwards neither `GOCACHE` nor `GOCACHEPROG`.
 - A `PATH` folder outside the readable folders is dropped from the `PATH` of commands.
 - When any `PATH` folder is the `bin` folder of a Go installation (it holds `go`, and the folder above holds `src/runtime`), `goRoot` makes that Go root readable, wherever it is. Starting a program needs no read access on macOS. So without this rule, a Go outside the readable folders starts but cannot read its standard library. The Go that GitHub's runners install below `/Users/runner` is such a case.
 
@@ -549,7 +557,7 @@ When a command's output holds a file refusal and names a hidden path, `denialNot
 - Outside the sandbox, the supervisor keeps the whole environment. So a subagent sees what it would see if the command had started it directly. The provider keys come from the supervisor's own environment underneath.
 
 **Delegation check.** The supervisor checks the request with `app.delegationCheck`. Any program in the sandbox can write a request, not only uio. So the check works in this order:
-1. It refuses arguments that `app.internalHelper` would select (`__supervise`, `apply_patch`, and `__fake_tool` in a test build), because the started binary would run them outside the sandbox.
+1. It refuses arguments that `app.internalHelper` would select (`__supervise`, `__gocache` and `apply_patch`, for example, and `__fake_tool` in a test build), because the started binary would run them outside the sandbox.
 2. It refuses arguments that do not parse, with the usage code 2.
 3. The working directory must be inside a writable root.
 4. Every `--file` and `--schema` file must be inside a readable or writable root.
