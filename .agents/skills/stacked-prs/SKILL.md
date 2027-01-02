@@ -14,20 +14,17 @@ A stacked pull request has another branch as its base instead of `main`. Its pag
 - Keep a stack at two or three levels. Tell the user the order in which to merge.
 - Use a worktree when another agent works in the main checkout.
 
-## After a merge
+## Merge
 
-Move only the commits that the merged branch did not have. `TOP` is the highest branch of the stack, and `NUMBER` is the merged pull request:
+Every squash leaves the next pull request in conflict until its branch knows the squashed commit. So never tell the user to merge a stack in order without this step. Give the user this command when you hand over a stack, and ask them to leave it running while they merge:
 
 ```sh
-git fetch origin --prune
-lower=$(gh pr view NUMBER --json headRefOid --jq .headRefOid)
-git switch TOP
-git rebase --update-refs --onto origin/main "$lower"
+sh .claude/skills/stacked-prs/merge-stack.sh
 ```
 
-`--update-refs` also moves the branches between `main` and `TOP`, except a branch that is checked out in another worktree. Push each moved branch with `git push --force-with-lease origin BRANCH`. Do this only for branches of your own pull requests, and never for `main`.
+After each squash, it adds a merge of `main` to the next branch, with the head of the squashed branch as the common start, and prints which pull request is ready. It never rewrites a commit, so the branches above stay valid. Run it with `--once` when you find a stack in which something was merged already.
 
-This needs a branch without merge commits, of which `$lower` is an ancestor (`git merge-base --is-ancestor "$lower" TOP`). Otherwise, merge `origin/main` into the branch.
+It adds commits on GitHub only. Before you work on such a branch again, run `git pull --ff-only` on it. When it reports a real conflict, merge `origin/main` into that branch yourself, resolve it and run the checks. Do not rebase a branch of the stack.
 
 ## Check the others
 
