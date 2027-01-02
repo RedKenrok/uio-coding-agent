@@ -36,7 +36,7 @@ uio cleanup --older-than 7d --dry-run
 uio cleanup --older-than 7d
 ```
 
-`uio cleanup` purges expired conversations, unused sandbox folders, expired `--edit` drafts, and orphaned request records left by purged conversations, then repacks snapshots and reclaims database pages. `--older-than AGE|DATE` (such as `12h`, `7d`, `2w`, `2026-12-01` or `0`) overrides both retention windows for one pass and limits which orphaned usage records are removed (`0` removes every unprotected conversation). If another `uio` is reading the database, space returns once that reader ends and `uio cleanup` runs again.
+`uio cleanup` purges expired conversations, unused sandbox folders, expired `--edit` drafts, and orphaned request records left by purged conversations, then repacks snapshots and reclaims database pages. `--older-than AGE|DATE` (such as `12h`, `7d`, `2w`, `2026-12-01` or `0`) overrides both retention windows for one pass and limits which orphaned usage records are removed (`0` removes every unprotected conversation). If another `uio` is reading the database, space returns with the next prompt or `uio cleanup` after that reader ends.
 
 ## Remove a conversation now
 
@@ -44,7 +44,7 @@ uio cleanup --older-than 7d
 uio delete --purge REF
 ```
 
-`delete --purge` removes a conversation (live or deleted) and its subagents immediately, zeroes freed SQLite pages, checkpoints the WAL when no other `uio` is reading, and prunes its run snapshots. It cannot be undone.
+`delete --purge` removes a conversation (live or deleted) and its subagents immediately, zeroes freed SQLite pages, empties the write-ahead log when no other `uio` is reading, and prunes its run snapshots. It cannot be undone.
 
 - **Forks:** a conversation with surviving forks is refused (exit 5); purge the forks first. Purging a fork leaves inherited history in its parent and names that parent.
 - **Snapshot cache:** purging the last conversation of a project (with no live runs or restores) drops the project's latest snapshot cache reference too without taking a new snapshot. While other conversations remain in the project, the cache stays and the output reports when it was taken.
@@ -59,7 +59,7 @@ If storage fills up, free disk space and retry; never delete `uio.db` or its WAL
 
 ## Backups and restore
 
-Database location: `~/Library/Application Support/uio/uio.db`, or `$UIO_DATA_DIR/uio.db`. Back up with SQLite's `.backup` command so committed WAL frames are included:
+Database location: `~/Library/Application Support/uio/uio.db`, or `$UIO_DATA_DIR/uio.db`. Back up with SQLite's `.backup` command. Recent conversations can still be in `uio.db-wal`, so a copy of `uio.db` alone can miss them:
 
 ```sh
 uio_db="$HOME/Library/Application Support/uio/uio.db"

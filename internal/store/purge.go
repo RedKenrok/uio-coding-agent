@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
@@ -36,7 +35,7 @@ type Purged struct {
 	Subagents int
 	// UsageRequests is the count of orphaned provider_requests rows for this project that remain in storage after the purge.
 	UsageRequests int
-	// WALPending reports that another connection was reading, so the write-ahead log still holds frames of the purged rows until a later checkpoint truncates it.
+	// WALPending reports that another connection was reading, so the write-ahead log still holds frames of the purged rows until a later uio empties it.
 	WALPending bool
 }
 
@@ -114,29 +113,8 @@ func (store *Store) Purge(ctx context.Context, run core.Run, vacuumPages int) (p
 	if err = vacuum(ctx, connection, vacuumPages); err != nil {
 		return purged, err
 	}
-	purged.WALPending, err = truncateWAL(ctx, connection)
+	purged.WALPending, err = emptyLog(ctx, connection, requestedWait)
 	return purged, err
-}
-
-// truncateWAL empties the WAL file and reports whether frames had to stay. A checkpoint waits for other connections' reads to end; the store's long busy timeout would let another uio stall the purge, so the wait is shortened and a leftover is reported instead.
-func truncateWAL(ctx context.Context, connection *sql.Conn) (pending bool, err error) {
-	var previous int
-	if err = connection.QueryRowContext(ctx, `PRAGMA busy_timeout`).Scan(&previous); err != nil {
-		return false, err
-	}
-	if _, err = connection.ExecContext(ctx, `PRAGMA busy_timeout=200`); err != nil {
-		return false, err
-	}
-	defer func() {
-		if _, resetError := connection.ExecContext(context.Background(), fmt.Sprintf(`PRAGMA busy_timeout=%d`, previous)); resetError != nil && err == nil {
-			err = resetError
-		}
-	}()
-	complete, err := checkpoint(ctx, connection, "TRUNCATE")
-	if IsDatabaseBusy(err) {
-		return true, nil
-	}
-	return !complete, err
 }
 
 // forkParent returns the conversation a fork inherits from, live or deleted, or an empty Conversation when id is not a fork.

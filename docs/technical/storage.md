@@ -104,7 +104,7 @@ SQLite checks a foreign key on every delete of a referenced row. It looks up the
 
 Removed content must not survive on disk, so every store connection runs with `PRAGMA secure_delete = ON`. SQLite then zeroes content whenever it frees it. This covers deleted rows, freed b-tree and index pages, free space inside pages that keep other rows, and the stale copy that a page split leaves behind. Enabling it only for the purge would miss copies that earlier writes left in pages the purge does not touch. Ordinary operation appends rows, so the zeroing costs little outside deletion.
 
-After the purge, a bounded `incremental_vacuum` runs. It uses `retention.ExplicitVacuumPages` pages, as in a manual `cleanup`. Then a `TRUNCATE` checkpoint copies the zeroed pages over the old ones in the database file. It also empties the WAL file, which holds the frames that still contained the rows. A checkpoint waits for the reads of other connections. So the busy timeout is lowered to 200 ms for it, which stops another uio process from stalling the purge. An incomplete checkpoint is reported as `wal_pending` instead. A later manual `cleanup` truncates the WAL.
+After the purge, a bounded `incremental_vacuum` runs. It uses `retention.ExplicitVacuumPages` pages, as in a manual `cleanup`. Then a `TRUNCATE` checkpoint copies the zeroed pages over the old ones in the database file. It also empties the WAL file, which holds the frames that still contained the rows. A checkpoint waits for the reads of other connections. So the busy timeout is lowered to 200 ms for it, which stops another uio process from stalling the purge. An incomplete checkpoint is reported as `wal_pending` instead. The [mark of the removal](#write-ahead-log-between-invocations) then makes a later uio empty the WAL.
 
 Compiled-binary tests search the database file and the WAL for markers from a purged prompt, attachment and answers. The test fails with `secure_delete` off.
 
@@ -132,7 +132,7 @@ Compiled-binary tests search the database file and the WAL for markers from a pu
     - `DeleteGroup` removes a group and reports the attachments that went with it.
     - `Attachment` and `DeleteAttachment` recheck and remove one attachment row.
     - `Sweep` removes unreferenced prompts and settings snapshots.
-    - `ReclaimSpace` vacuums a given number of pages, checkpoints the WAL and reports whether frames had to stay in it.
+    - `ReclaimSpace` vacuums a given number of pages, empties the WAL and reports whether frames had to stay in it.
     - `Size` reports `page_count` times `page_size`. This is the database size with free pages included and the WAL excluded.
   - The automatic pass claim (`ClaimAutomaticCleanup` and `FinishAutomaticCleanup`) lives in `internal/store/automatic_claim.go`.
 - Automatically, after a prompt run has finished and stdout is closed. It runs at most once every 24 hours (tracked in a `meta` table), with `retention.inactive_days` and `retention.deleted_days`.
@@ -151,13 +151,13 @@ The database is created with `auto_vacuum = INCREMENTAL`. This must be set befor
 
 | Pass | `N` (pages) | Checkpoint |
 |---|---|---|
-| Automatic | 16 | `PASSIVE`, which never waits for readers |
+| Automatic | 16 | `TRUNCATE`, which waits at most 10 ms for readers |
 | `uio cleanup` | `retention.ExplicitVacuumPages` (256) | `TRUNCATE`, with the busy timeout lowered to 200 ms, as a purge does |
 | `uio cleanup --older-than` | 0, set by `Policy.ReclaimAll` | `TRUNCATE`, as for `uio cleanup` |
 
 A user runs `--older-than` when space is short. `Policy.ReclaimAll` makes `N` 0, and the store reads 0 as the whole free list. So the size in the report holds no free pages. The store vacuums that list in chunks of 4096 pages, one write transaction per chunk, until `PRAGMA freelist_count` is 0. Because of this, a prompt that waits for the write lock gets it between chunks, well within its busy timeout.
 
-The `TRUNCATE` checkpoint also empties the WAL file when no other connection reads. Otherwise the checkpoint is incomplete. So frames of purged rows do not outlive the next quiet `cleanup`. `Size` reads `page_count`, which already counts the vacuumed pages while the file waits for that checkpoint. In that case the report sets `wal_pending`, and the text says that the space returns once no other uio is reading.
+The `TRUNCATE` checkpoint also empties the WAL file when no other connection reads. Otherwise the checkpoint is incomplete. A later uio that opened the database for writing and ends without other readers then empties it. `Size` reads `page_count`, which already counts the vacuumed pages while the file waits for that checkpoint. In that case the report sets `wal_pending`, and the text says that the space returns once no other uio is reading.
 
 ### Size bounds at write time
 
@@ -260,7 +260,16 @@ Each one is a crash boundary that recovery depends on:
 - A crash after the attempt commit but before the turn leaves an accepted response whose usage is unknown.
 - A crash before `run_finished` keeps the answer the user already saw and finalises the run as interrupted.
 
-Because of this, the transactions stay separate, as does the commit before a tool process launches. When the last connection closes, SQLite checkpoints the WAL into the database. This costs two more syncs after the answer has been printed.
+Because of this, the transactions stay separate, as does the commit before a tool process launches.
+
+### Write-ahead log between invocations
+
+When the last connection closes, SQLite copies the WAL into the database and deletes it. uio is a short process, so that would happen after every prompt, although the next prompt changes most of the same pages again. So a process that exits calls `Store.Leave` (`internal/store/log.go`), which does not close the connection. The WAL stays, and the next invocation continues it. SQLite copies it into the database at 1,000 pages, as part of a commit. The [findings](performance/findings.md#bytes-written-per-invocation) give the bytes that this saves.
+
+- **Durability is the same.** Every commit syncs the WAL. The next open reads the WAL, as it does after a crash.
+- **Removed text does not stay.** The WAL can hold old versions of pages with text that was removed from the database. So each transaction that purges a conversation, sweeps prompts and settings, removes request records or ends the trust in a folder also writes the `meta` row `log_holds_removed_text`. `emptyLog` runs a `TRUNCATE` checkpoint and then removes the row. The purge and every cleanup pass call it. When another connection reads at that moment, or the process crashes, the row stays. `Leave` then empties the WAL in the next invocation that opened the database for writing, such as a prompt. A read-only connection cannot empty it.
+- **The size is limited.** `Leave` closes the connection when the WAL is larger than 8 MiB, which only one large change causes.
+- **A copy of `uio.db` alone can miss recent conversations.** A backup needs SQLite's `.backup` command, or the WAL as well.
 
 ### Interrupted runs
 

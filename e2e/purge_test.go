@@ -206,8 +206,8 @@ func TestPurgeNamesTheUpgradeCopy(t *testing.T) {
 	}
 }
 
-// TestPurgeReportsAndCleanupClearsPendingWAL checks that a reader holding the WAL keeps the purge from truncating it, which the purge reports, and that a later manual cleanup without readers truncates it.
-func TestPurgeReportsAndCleanupClearsPendingWAL(t *testing.T) {
+// TestPurgeReportsAndNextCommandClearsPendingWAL checks that a reader holding the WAL keeps the purge from emptying it, which the purge reports, and that the next command without readers empties it, also when that command only reads.
+func TestPurgeReportsAndNextCommandClearsPendingWAL(t *testing.T) {
 	fixture := setup(t)
 	fixture.run(0, "--name", "secret", "--trust", "remember WAL-PENDING-MARKER")
 	fixture.run(0, "--name", "other", "--trust", "another conversation")
@@ -231,11 +231,11 @@ func TestPurgeReportsAndCleanupClearsPendingWAL(t *testing.T) {
 	if err = transaction.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	fixture.run(0, "cleanup")
-	if info, err := os.Stat(filepath.Join(fixture.dataDirectory, "uio.db-wal")); err == nil && info.Size() != 0 {
-		t.Fatal("cleanup left the WAL", info.Size())
+	if !bytes.Contains(storedBytes(fixture), []byte("WAL-PENDING-MARKER")) {
+		t.Fatal("the reader did not keep the removed text in the log, so the test proves nothing")
 	}
+	fixture.run(0, "list")
 	if bytes.Contains(storedBytes(fixture), []byte("WAL-PENDING-MARKER")) {
-		t.Fatal("marker still on disk after cleanup")
+		t.Fatal("marker still on disk after the next command")
 	}
 }

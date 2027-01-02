@@ -424,7 +424,7 @@ A failed refresh keeps the saved lists and recorded models, and it prints a warn
 
 - `purged` is `true`.
 - `subagents` is added when nested subagent conversations were removed with the conversation.
-- `wal_pending` is `true` when another process was reading. Then the write-ahead log (the database's log of recent writes) still holds the removed content until a later `uio cleanup`.
+- `wal_pending` is `true` when another process was reading. Then the write-ahead log (the database's log of recent writes) still holds the removed content until a later prompt or `uio cleanup` ends while no other process is reading.
 - `snapshot_cache` is `{"kept":bool,"dropped":bool,"taken_at_ms":int|null}`: whether the project's latest snapshot cache reference stayed or was dropped (when the last conversation of the project was purged), and when it was taken.
 - `usage_requests` counts orphaned accounting rows for this project that remain in storage.
 - `next_command` is added when something remains for this project and gives the shortest command to remove the rest without touching other projects.
@@ -448,7 +448,7 @@ The fields mean the following:
   - `fork`: a surviving fork or summary reads its history.
 - The `kept` counts come from the snapshot the pass planned from. So a conversation that became protected only after planning is not counted.
 - `bytes_before` and `bytes_after` are the database size in bytes before and after the pass. They include free pages and exclude the write-ahead log. A dry run reports the current size in both.
-- `wal_pending` is `true` when another process was reading as the pass ended. Then the database file has not shrunk to `bytes_after` yet, and the write-ahead log still holds removed content until a later `uio cleanup`.
+- `wal_pending` is `true` when another process was reading as the pass ended. Then the database file has not shrunk to `bytes_after` yet, and the write-ahead log still holds removed content, until a later prompt or `uio cleanup` ends while no other process is reading.
 - `sandbox_folders` lists the folders of commands removed. With `--dry-run`, it lists those that would be removed. It is `[]` when there are none. These kinds qualify:
   - The folder of a project that no stored conversation works in any more, with its private home.
   - The temporary folder, the [output folder](bash-tool.md#whole-output) and the [session folder](bash-tool.md#bash_session) of a run older than `limits.timeout_seconds`, which a run that crashed left behind.
