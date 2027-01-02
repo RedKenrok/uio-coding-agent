@@ -229,7 +229,7 @@ type Settings struct {
 		BuiltinHints    bool     `toml:"-"`
 		// ParallelResults is "early" or "all": whether a call's result waits for every command of its list or returns once the first one finished.
 		ParallelResults string `toml:"-"`
-		// MinifyOutput controls how Bash rewrites output the model will not edit, such as pretty-printed JSON, into fewer tokens: "auto", "lossless" or "off". The full output is stored either way.
+		// MinifyOutput controls how Bash rewrites output the model will not edit, such as pretty-printed JSON, into fewer tokens: "auto", "lossless" or "off". Only the rewritten output is stored.
 		MinifyOutput string `toml:"minify_output"`
 		// CheckOrder is "parallel", "advice" or "wait": how uio deals with a command that stands after an edit in the same list. It is a trial, which ends when one of the three is chosen.
 		CheckOrder string `toml:"check_order"`

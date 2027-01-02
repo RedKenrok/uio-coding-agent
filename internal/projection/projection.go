@@ -203,11 +203,7 @@ func (renderer Renderer) HistoryWithMedia(kind core.EventKind, payload []byte, d
 	if err := json.Unmarshal(payload, &stored); err != nil {
 		return "", nil, 0, err
 	}
-	text := stored.Result.ModelOutput
-	if text == "" {
-		text = stored.Result.Output
-	}
-	rendered, err := renderer.codec.earlierResult("Earlier tool result (" + string(stored.Result.Status) + "):\n" + text)
+	rendered, err := renderer.codec.earlierResult("Earlier tool result (" + string(stored.Result.Status) + "):\n" + stored.Result.Excerpt())
 	return core.SegmentToolResults, rendered, omittedCount, err
 }
 

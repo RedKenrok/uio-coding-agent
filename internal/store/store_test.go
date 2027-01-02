@@ -371,7 +371,7 @@ func TestToolTextRepairAndStartedRecovery(t *testing.T) {
 	if err := json.Unmarshal(events[len(events)-1].Payload, &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Result.Output != "\ufffdred" {
+	if result.Result.Output != "" || result.Result.ModelOutput != "\ufffdred" {
 		t.Fatal(result)
 	}
 }

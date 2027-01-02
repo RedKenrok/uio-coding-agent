@@ -60,10 +60,7 @@ func toolResult(payload []byte) (providerID string, result core.Result, text str
 	if err = json.Unmarshal(payload, &stored); err != nil {
 		return "", core.Result{}, "", err
 	}
-	text = stored.Result.ModelOutput
-	if text == "" {
-		text = stored.Result.Output
-	}
+	text = stored.Result.Excerpt()
 	if text == "" && stored.Result.Status != core.ToolCompleted {
 		text = fmt.Sprintf("(%s, exit %d)", stored.Result.Status, stored.Result.ExitCode)
 	}

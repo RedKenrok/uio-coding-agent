@@ -117,10 +117,10 @@ type Turn struct {
 	FirstOutputAtMS int64 `json:"-"`
 }
 
-// Result records tool output and its independently bounded model excerpt. Output is the full stored text and ModelOutput is the shorter text the model reads.
+// Result records tool output and its independently bounded model excerpt. Output is the captured text, which project checks read and the store leaves out (see Stored). ModelOutput is the shorter text the model reads. Events from older releases hold both.
 type Result struct {
 	Status   ToolStatus `json:"status"`
-	Output   string     `json:"output"`
+	Output   string     `json:"output,omitempty"`
 	ExitCode int        `json:"exit_code"`
 	// Signal names the signal that killed the command, such as SIGKILL, whose exit code is then 128 plus its number.
 	Signal      string `json:"signal,omitempty"`
@@ -133,6 +133,20 @@ type Result struct {
 	SavedOutput string `json:"saved_output,omitempty"`
 	// Media are what the model sees after the text: the images and PDFs a command printed, or for a combined result, those of its commands in the order of their labels.
 	Media []Media `json:"media,omitempty"`
+}
+
+// Excerpt is the text the model reads: ModelOutput, or Output when the result has no separate excerpt.
+func (result Result) Excerpt() string {
+	if result.ModelOutput == "" {
+		return result.Output
+	}
+	return result.ModelOutput
+}
+
+// Stored returns the result as the store keeps it, with the text the model reads as its only text.
+func (result Result) Stored() Result {
+	result.Output, result.ModelOutput = "", result.Excerpt()
+	return result
 }
 
 // MarshalJSON writes a null exit code for a command stopped at the run deadline, because such a command has no exit status of its own, and a 0 would read as success.

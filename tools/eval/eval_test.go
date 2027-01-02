@@ -68,7 +68,7 @@ func TestRunnerWithRealBinaryAndComparison(t *testing.T) {
 				{"id":"c2","arguments":{"commands":["cat formatter.sh"]}},
 				{"id":"c3","arguments":{"commands":["apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: formatter.sh\n@@\n-  10\t  printf '* %s'\n+  10\t  printf '- %s'\n*** End Patch\nEOF"]}}
 			]}},
-			{"kind":"tool_result","payload":{"call_id":"c3","result":{"exit_code":1,"output":"apply_patch: no match found in formatter.sh"}}}
+			{"kind":"tool_result","payload":{"call_id":"c3","result":{"exit_code":1,"model_output":"apply_patch: no match found in formatter.sh"}}}
 		]
 	}`
 	if metrics := analyzeHistoryEvents([]byte(sampleEvents)); metrics != (historyMetrics{rereadsBeforeEdit: 1, gutterFailures: 1, editCalls: 1}) {

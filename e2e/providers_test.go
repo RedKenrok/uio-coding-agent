@@ -444,7 +444,7 @@ func prettyItems() string {
 	return "{\n  \"items\": [\n" + strings.Repeat("    {\n      \"name\": \"item\",\n      \"size\": 12\n    },\n", 30) + "    {}\n  ]\n}"
 }
 
-// TestBashMinifiesJSONForTheModel protects tool output. When a command prints JSON, the model receives a compact form while the stored output keeps the full text. The minification is recorded, and a fork replays the compact excerpt byte for byte.
+// TestBashMinifiesJSONForTheModel protects tool output. When a command prints JSON, the model receives a compact form, and only that form is stored. The minification is recorded, and a fork replays the compact excerpt byte for byte.
 func TestBashMinifiesJSONForTheModel(t *testing.T) {
 	pretty := prettyItems()
 	var compact bytes.Buffer
@@ -515,8 +515,8 @@ func TestBashMinifiesJSONForTheModel(t *testing.T) {
 			}
 			fixture.runReal(0, "--trust", "list items")
 			entry := result(fixture)
-			if !strings.Contains(entry.Payload.Result.Output, pretty) || len(entry.Payload.Commands) != 1 {
-				t.Fatal("full output lost", entry.Payload.Result.Output)
+			if entry.Payload.Result.Output != "" || len(entry.Payload.Commands) != 1 {
+				t.Fatal("full output stored", entry.Payload.Result.Output)
 			}
 			minified := entry.Payload.Commands[0].Minified
 			label := "(exit 0, "
@@ -549,7 +549,7 @@ func TestBashMinifiesJSONForTheModel(t *testing.T) {
 	}
 }
 
-// Over the model limit, the lossy fit steps run before the cut, so every record reaches the model without its links, while the stored output keeps them.
+// Over the model limit, the lossy fit steps run before the cut, so every record reaches the model without its links.
 func TestBashFitsJSONUnderTheModelLimit(t *testing.T) {
 	var items []string
 	for i := 0; i < 60; i++ {
@@ -586,7 +586,7 @@ func TestBashFitsJSONUnderTheModelLimit(t *testing.T) {
 			continue
 		}
 		model := event.Payload.Result.ModelOutput
-		if !strings.Contains(event.Payload.Result.Output, pretty) || !strings.Contains(model, "minified: json, urls; ") || strings.Contains(model, "https://") || strings.Contains(model, "bytes omitted") || strings.Contains(model, "iB omitted") {
+		if event.Payload.Result.Output != "" || !strings.Contains(model, "minified: json, urls; ") || strings.Contains(model, "https://") || strings.Contains(model, "bytes omitted") || strings.Contains(model, "iB omitted") {
 			t.Fatal(model)
 		}
 		if !strings.Contains(model, "[{\"id\":0},{\"id\":1},") || !strings.Contains(model, ",{\"id\":59}]\n") {

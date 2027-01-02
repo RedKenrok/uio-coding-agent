@@ -93,6 +93,42 @@ func TestFinishComposesResultFromMixedCommands(t *testing.T) {
 	}
 }
 
+// TestStoreKeepsOnlyTheTextTheModelRead protects the size of the database: the full capture of a command stays out of the waiting process row, the tool result and the late-results note, while the excerpt and the byte count stay in each of them.
+func TestStoreKeepsOnlyTheTextTheModelRead(t *testing.T) {
+	store, _, run := setup(t)
+	ctx := context.Background()
+	commands := listRun(t, store, run)
+	var finished []core.Finished
+	for index, command := range commands {
+		if err := store.StartTool(ctx, run, command, process(1000+index)); err != nil {
+			t.Fatal(err)
+		}
+		finished = append(finished, core.Finished{Command: command, Result: core.Result{Status: core.ToolCompleted, Output: "full capture", ModelOutput: "excerpt", Bytes: 12}})
+	}
+	check := func(where, stored string) {
+		t.Helper()
+		if strings.Contains(stored, "full capture") || !strings.Contains(stored, "excerpt") || !strings.Contains(stored, `"bytes":12`) {
+			t.Fatal(where, stored)
+		}
+	}
+	if err := store.FinishCommands(ctx, run, finished[:1], &core.Delivery{Call: commands[0].Call, Finished: finished[:1], Outstanding: commands[1:]}); err != nil {
+		t.Fatal(err)
+	}
+	check("tool result", strings.Join(payloads(t, store, run, core.EventToolResult), ""))
+	if err := store.FinishCommands(ctx, run, finished[1:], nil); err != nil {
+		t.Fatal(err)
+	}
+	var waiting string
+	if err := store.DB.QueryRow(`SELECT result_json FROM tool_processes WHERE run_id=? AND command_index=1`, run.ID).Scan(&waiting); err != nil {
+		t.Fatal(err)
+	}
+	check("waiting result", waiting)
+	if err := store.LateResults(ctx, run, []core.Delivery{{Call: commands[0].Call, Finished: finished[1:]}}); err != nil {
+		t.Fatal(err)
+	}
+	check("late results", strings.Join(payloads(t, store, run, core.EventNotice), ""))
+}
+
 // TestLateResultsReplayAndFinish checks that commands still running when their call returned are delivered in a note, in the order they finished, and that a rebuilt epoch replays exactly the bytes the requests carried. A run that ends before delivering them adds them to a final note.
 func TestLateResultsReplayAndFinish(t *testing.T) {
 	store, _, run := setup(t)

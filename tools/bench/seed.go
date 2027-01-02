@@ -71,7 +71,7 @@ func inspectClosedSeed(path string) (storageInfo, error) {
 		{`SELECT count(*) FROM projection_epochs`, &info.Epochs},
 		{`SELECT count(*) FROM tool_calls`, &info.ToolCalls},
 		{`SELECT coalesce(sum(length(CAST(system_text AS BLOB))+length(CAST(tools_json AS BLOB))),0) FROM prompts`, &info.PromptBytes},
-		{`SELECT coalesce(sum(length(CAST(json_extract(payload_json,'$.result.output') AS BLOB))),0) FROM events WHERE kind='tool_result'`, &info.ToolOutputBytes},
+		{`SELECT coalesce(sum(length(CAST(coalesce(json_extract(payload_json,'$.result.output'),'')||coalesce(json_extract(payload_json,'$.result.model_output'),'') AS BLOB))),0) FROM events WHERE kind='tool_result'`, &info.ToolOutputBytes},
 		{`SELECT coalesce(sum(length(CAST(payload_json AS BLOB))),0) FROM events WHERE kind IN ('run_started','run_finished','projection_reset') OR (kind='notice' AND json_extract(payload_json,'$.reason')='run_recovered')`, &info.DiagnosticEventBytes},
 	}
 	for _, count := range counts {

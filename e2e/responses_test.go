@@ -690,7 +690,7 @@ func TestBashModelTimeoutOverride(t *testing.T) {
 			}
 			if test.name == "longer" {
 				var output string
-				if err := fixture.database().QueryRow(`SELECT json_extract(payload_json, '$.result.output') FROM events WHERE kind='tool_result'`).Scan(&output); err != nil {
+				if err := fixture.database().QueryRow(`SELECT json_extract(payload_json, '$.result.model_output') FROM events WHERE kind='tool_result'`).Scan(&output); err != nil {
 					t.Fatal(err)
 				}
 				if !strings.HasPrefix(output, "$ sleep 2; printf completed (exit 0, ") || !strings.HasSuffix(output, "s)\ncompleted\n") {
@@ -982,7 +982,7 @@ func TestSupervisorKillBlocksUnverifiableSurvivors(t *testing.T) {
 	fixture.runReal(0, "continue after manual cleanup")
 }
 
-// TestTerminalAndModelOutputBounds protects output limits. The terminal and the model each get bounded output, and the model excerpt keeps the start and the end, where failure causes usually appear, while the stored output keeps the larger capture.
+// TestTerminalAndModelOutputBounds protects output limits. The terminal and the model each get bounded output, and the model excerpt keeps the start and the end, where failure causes usually appear. The store keeps only that excerpt.
 func TestTerminalAndModelOutputBounds(t *testing.T) {
 	fixture := setup(t)
 	fakeProvider := newRecorder(t, "read value; printf 'HEAD'; printf '%05000d' 0; printf 'TAIL'; printf '\\n%s' \"$PAGER:$GIT_TERMINAL_PROMPT:$CLICOLOR\"")
@@ -997,13 +997,11 @@ func TestTerminalAndModelOutputBounds(t *testing.T) {
 	if err := json.Unmarshal([]byte(payload), &result); err != nil {
 		t.Fatal(err)
 	}
-	// Each output follows its label line; the configured limit bounds the output, not the label.
-	label, stored, _ := strings.Cut(result.Result.Output, "\n")
-	if !strings.HasPrefix(label, "$ read value; ") || !strings.HasSuffix(label, ")") || !strings.HasPrefix(stored, "HEAD") || !strings.Contains(stored, "TAIL") || !strings.Contains(stored, "cat:0:0") || len(stored) <= 256 {
+	// The excerpt follows its label line; the configured limit bounds the excerpt, not the label.
+	label, model, _ := strings.Cut(result.Result.ModelOutput, "\n")
+	if !strings.HasPrefix(label, "$ read value; ") || !strings.HasSuffix(label, ")") || result.Result.Output != "" {
 		t.Fatal(result.Result)
 	}
-	// The model excerpt keeps the start and the end, where failure causes usually appear, while the stored output keeps the larger capture for history.
-	_, model, _ := strings.Cut(result.Result.ModelOutput, "\n")
 	model = strings.TrimSuffix(model, "\n")
 	if tokens.Count(tokens.Generic, model) > 100 || !strings.HasPrefix(model, "HEAD") || !strings.HasSuffix(model, "TAIL\ncat:0:0") || !strings.Contains(model, " omitted, about ") {
 		t.Fatal(model)

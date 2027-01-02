@@ -396,7 +396,7 @@ var scalars = []Entry{
 		Type:    "string",
 		Scope:   "run",
 		Allowed: MinifyModes,
-		Details: "auto applies lossless transforms and lossy shortening when output exceeds tools.output_tokens; lossless applies only transforms that keep every byte of information; off leaves output unchanged apart from the token cut. The full output is stored either way.",
+		Details: "auto applies lossless transforms and lossy shortening when output exceeds tools.output_tokens; lossless applies only transforms that keep every byte of information; off leaves output unchanged apart from the token cut. uio stores the output in the form that the model read.",
 		value:   func(settings *Settings) any { return settings.Tools.MinifyOutput },
 	},
 	{

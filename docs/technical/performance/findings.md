@@ -74,15 +74,16 @@ uio writes far more to the drive than it keeps. Measured on an Apple M6 with the
 | Prompt without tools | an empty data folder | 1,029 KB | 1,029 KB | 340 KB | 10 | 28 |
 | Prompt without tools | 1 turn | 399 KB | 399 KB | 8 KB | 6 | 10 |
 | Prompt without tools | 100 turns | 460 KB | 460 KB | 12 KB | 6 | 10 |
-| One short command (`tools`) | 1 turn | 729 KB | 728 KB | 20 KB | 15 | 19 |
-| One command with 256 KiB of output (`tool-large`) | 1 turn | 1,599 KB | 1,336 KB | 324 KB | 15 | 19 |
-| Ten requests with 11 commands (`task`) | 1 turn | 3,352 KB | 3,157 KB | 279 KB | 59 | 63 |
+| One short command (`tools`) | 1 turn | 712 KB | 712 KB | 16 KB | 15 | 19 |
+| One command with 256 KiB of output (`tool-large`) | 1 turn | 1,090 KB | 827 KB | 66 KB | 15 | 19 |
+| Ten requests with 11 commands (`task`) | 1 turn | 2,950 KB | 2,755 KB | 82 KB | 59 | 63 |
 | Manual compaction | 3 turns | 378 KB | 378 KB | 0 | 6 | 10 |
 | Fork | 1 turn | 144 KB | 144 KB | 0 | 3 | 7 |
 
 The other three protocols differ by at most 5% in the rows for a prompt and for commands. A prompt after 100 turns varies between invocations by about 3%.
 
 - **Why so much:** SQLite writes whole pages of 4 KiB. Each commit writes every page that it changed to the WAL (the file that SQLite writes changes to first), also when an earlier commit of the same run wrote that page already. When uio exits, SQLite copies the last version of each page into the database. A prompt without tools after 1 turn adds about 1.3 KB of events, and writes 63 pages to the WAL and 34 to the database.
+- **Long output:** the store keeps only the excerpt that the model read. Storing the full capture of up to 256 KiB as well would write 1,599 KB for the long output and 3,352 KB for the ten requests. The database would grow by 324 KB and 279 KB. The time of an invocation is the same in both cases, apart from a few milliseconds that lie within the noise.
 - **Flushes that are no commit:** SQLite also flushes when it starts the WAL, and when it copies the pages into the database on exit.
 - **Snapshots for undo** add about 35 KB in the first run with commands in a project. The table leaves this out, because later runs find the same Git objects and write about 3 KB.
 - **Commands that only read**, such as `uio last`, `uio history`, `uio status` and `uio search`, commit nothing and write no data. They only create the side files of the database.

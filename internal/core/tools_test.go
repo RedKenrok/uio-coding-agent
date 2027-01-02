@@ -709,7 +709,7 @@ func TestDeliveryLabelsResults(t *testing.T) {
 	if event.Result.ModelOutput != want {
 		t.Fatalf("%q", event.Result.ModelOutput)
 	}
-	if !strings.Contains(event.Result.Output, "FAIL full\n") || event.Result.ExitCode != 1 || event.Result.Status != ToolUnknown || event.ProviderID != "wire" || len(event.Commands) != 3 || !event.Commands[2].Running {
+	if event.Result.Output != "" || event.Result.ExitCode != 1 || event.Result.Status != ToolUnknown || event.ProviderID != "wire" || len(event.Commands) != 3 || !event.Commands[2].Running {
 		t.Fatal(event)
 	}
 	waiting := Delivery{Call: call, Outstanding: commands[:1], Waiting: commands[1:2]}.Event("wire")
@@ -722,7 +722,7 @@ func TestDeliveryLabelsResults(t *testing.T) {
 	}
 }
 
-// TestDeliveryLabelsMinifiedResults protects that only the model's label names a minification: the full output keeps the plain label, and the record travels in the command status, not in the result the model reads.
+// TestDeliveryLabelsMinifiedResults protects that the label names a minification, and that the record travels in the command status, not in the result the model reads.
 func TestDeliveryLabelsMinifiedResults(t *testing.T) {
 	call := Call{ID: "local", Name: "bash"}
 	minified := &Minification{Transforms: []AppliedTransform{{Name: "json", Version: 1}}, Bytes: 48213, MinifiedBytes: 39904}
@@ -731,12 +731,12 @@ func TestDeliveryLabelsMinifiedResults(t *testing.T) {
 	if want := "$ curl -s api/items (exit 0, 0.3s, minified: json; 47 KiB to 39 KiB; verbatim: true for the exact output)\n{}\n"; event.Result.ModelOutput != want {
 		t.Fatalf("%q", event.Result.ModelOutput)
 	}
-	if event.Result.Output != "$ curl -s api/items (exit 0, 0.3s)\n{\n}\n" || event.Result.Minified != nil || event.Commands[0].Minified != minified {
+	if event.Result.Output != "" || event.Result.Minified != nil || event.Commands[0].Minified != minified {
 		t.Fatal(event)
 	}
 }
 
-// TestDeliveryLabelsNameSavedOutput protects that the model's label passes on the file with the whole output, in place of the advice to run the command again, and that the stored output keeps the plain label.
+// TestDeliveryLabelsNameSavedOutput protects that the model's label passes on the file with the whole output, in place of the advice to run the command again.
 func TestDeliveryLabelsNameSavedOutput(t *testing.T) {
 	call := Call{ID: "local", Name: "bash"}
 	minified := &Minification{Transforms: []AppliedTransform{{Name: "strings", Version: 3}}, Bytes: 48213, MinifiedBytes: 39904}
@@ -746,7 +746,7 @@ func TestDeliveryLabelsNameSavedOutput(t *testing.T) {
 	} {
 		delivery := Delivery{Call: call, Finished: []Finished{{Command: call.CommandList([]string{"make"})[0], Result: Result{Status: ToolCompleted, Output: "{\n}\n", ModelOutput: "{}\n", DurationMS: 300, Minified: record, SavedOutput: "$UIO_OUTPUT/4.txt"}}}}
 		event := delivery.Event("wire")
-		if event.Result.ModelOutput != want || event.Result.Output != "$ make (exit 0, 0.3s)\n{\n}\n" || event.Result.SavedOutput != "" || event.Commands[0].SavedOutput != "$UIO_OUTPUT/4.txt" {
+		if event.Result.ModelOutput != want || event.Result.Output != "" || event.Result.SavedOutput != "" || event.Commands[0].SavedOutput != "$UIO_OUTPUT/4.txt" {
 			t.Fatalf("%q %q", event.Result.ModelOutput, event.Result.Output)
 		}
 	}

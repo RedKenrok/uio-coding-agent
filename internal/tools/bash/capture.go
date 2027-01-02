@@ -174,7 +174,7 @@ func (capture *Capture) Text() string {
 	return bound(textutil.Clean(finalFrames(string(head))), half) + droppedNote(dropped) + bound(textutil.Clean(finalFrames(string(tail))), half)
 }
 
-// droppedNote stands in the stored output where the capture dropped bytes.
+// droppedNote stands in the captured text where the capture dropped bytes.
 func droppedNote(dropped int64) string { return "\n[truncated " + textutil.Size(dropped) + "]\n" }
 
 // finalFrames keeps what a terminal would show of lines that redraw themselves. Progress bars from tools such as npm, pip, curl and git clone print each frame after a carriage return; removing the carriage returns without applying them, as Clean does, would join every frame into one long line. Within a line only the text after the last carriage return is kept. Carriage returns at the end of a line are skipped when looking for that last one, so a CRLF line ending or a bar that ends with a carriage return keeps its final frame. The remaining carriage returns are left for Clean, which removes them. Overwritten text is dropped rather than merged, because a shorter final frame such as "done" usually replaces the bar instead of correcting a few of its characters.
