@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -265,7 +266,11 @@ func Cleanup(ctx context.Context, dependencies Dependencies, dryRun bool, olderT
 		}
 		return exitcode.With(exitcode.For(ctx, err, core.ExitFailure), err)
 	}
-	folders, err := sandboxLeftovers(ctx, dependencies, dryRun)
+	idleAge := sandbox.IdleCacheAge
+	if olderThanHours != nil {
+		idleAge = min(idleAge, time.Duration(*olderThanHours)*time.Hour)
+	}
+	folders, err := sandboxLeftovers(ctx, dependencies, idleAge, dryRun)
 	if err != nil {
 		return exitcode.With(exitcode.For(ctx, err, core.ExitFailure), err)
 	}
@@ -284,8 +289,8 @@ func Cleanup(ctx context.Context, dependencies Dependencies, dryRun bool, olderT
 	return nil
 }
 
-// sandboxLeftovers removes the sandbox folders that nothing uses any more, after the retention pass so the private homes of purged conversations go too, and returns them. A dry run only lists them.
-func sandboxLeftovers(ctx context.Context, dependencies Dependencies, dryRun bool) ([]string, error) {
+// sandboxLeftovers removes the sandbox folders that nothing uses any more, after the retention pass so the private homes of purged conversations go too, and the private caches of projects without a turn for idleAge. It returns them. A dry run only lists them.
+func sandboxLeftovers(ctx context.Context, dependencies Dependencies, idleAge time.Duration, dryRun bool) ([]string, error) {
 	if dependencies.DataDirectory == "" {
 		return []string{}, nil
 	}
@@ -295,10 +300,32 @@ func sandboxLeftovers(ctx context.Context, dependencies Dependencies, dryRun boo
 	}
 	runTimeout := time.Duration(dependencies.Catalog.Limits.RunTimeout) * time.Second
 	folders := sandbox.Leftovers(dependencies.DataDirectory, directories, runTimeout, time.Now())
+	since := time.Now().Add(-idleAge).UnixMilli()
+	idleCaches := func() ([]sandbox.IdleCache, error) {
+		active, err := dependencies.Store.ActiveWorkDirectories(ctx, since)
+		return sandbox.IdleCaches(dependencies.DataDirectory, directories, active), err
+	}
+	caches, err := idleCaches()
+	if err != nil {
+		return nil, err
+	}
 	if dryRun {
-		return append([]string{}, folders...), nil
+		listed := append([]string{}, folders...)
+		for _, cache := range caches {
+			listed = append(listed, cache.Path())
+		}
+		return listed, nil
 	}
 	removed := []string{}
+	for _, cache := range caches {
+		// A run can have started in the project while another cache was removed.
+		if still, err := idleCaches(); err != nil || !slices.Contains(still, cache) {
+			continue
+		}
+		if cache.Remove() == nil {
+			removed = append(removed, cache.Path())
+		}
+	}
 	for _, folder := range folders {
 		// A folder that cannot be removed now is tried again by the next cleanup, so it does not fail this one.
 		if sandbox.Remove(folder) == nil {

@@ -98,6 +98,13 @@ func (shell *Sandbox) problem() string {
 	return shell.Problem
 }
 
+// prepare makes the sandbox ready for the first command of the run.
+func (shell *Sandbox) prepare(ctx context.Context) {
+	if shell != nil {
+		shell.Policy.Prepare(ctx)
+	}
+}
+
 // refusedPosition marks where the proxy's list of refused hosts ends, so the hosts refused while one command runs can be named in its result.
 func (shell *Sandbox) refusedPosition() int {
 	if shell == nil || shell.Proxy == nil {
@@ -317,6 +324,8 @@ func (tool Tool) Launch(ctx context.Context, run core.Run, command core.Command,
 	if err != nil {
 		return core.Result{}, err
 	}
+	// The first command of a run waits here for its packages, which does not count as its own time.
+	tool.Sandbox.prepare(ctx)
 	// The command's own timeout only stops the command; the run's deadline and an interruption cancel ctx and end the run.
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()

@@ -527,6 +527,10 @@ records that purged conversations left behind for uio usage. The conversation
 pass also runs by itself after prompts. Reading, renaming or forking a
 conversation does not extend its life; only a new turn does.
 
+Also remove the private Go, npm and Cargo caches of projects without a new turn
+for 5 days, or for the AGE of --older-than when that is shorter. Commands fill
+them again.
+
   --older-than AGE   use AGE instead of both settings, such as 12h, 7d or 2w,
                      or a date such as 2026-12-01; 0 removes every
                      conversation that nothing protects, and limits removed
@@ -760,7 +764,7 @@ These forms print and accept the following:
 - `restore ID [NAME]` resolves the IDs of deleted conversations only. An explicit empty NAME clears the name.
 - `trust` with no argument lists trusted directories, as does `trust list`. `trust remove DIR` revokes trust.
 - `cleanup --dry-run` reports without purging.
-- `cleanup --older-than AGE|DATE` replaces both `retention.inactive_days` and `retention.deleted_days` for one pass, limits removed usage records to those older than `AGE|DATE`, and vacuums the whole free list. An age is a whole number with the unit `h`, `d` or `w` (`12h`, `7d`, `2w`), or `0`. A date looks like `2026-12-01`. `0` removes every conversation that nothing protects.
+- `cleanup --older-than AGE|DATE` replaces both `retention.inactive_days` and `retention.deleted_days` for one pass, limits removed usage records to those older than `AGE|DATE`, and vacuums the whole free list. An age is a whole number with the unit `h`, `d` or `w` (`12h`, `7d`, `2w`), or `0`. A date looks like `2026-12-01`. `0` removes every conversation that nothing protects. An age below five days also applies to the private caches of Go, npm and Cargo, so `0` removes those of every project without an unfinished run.
 - `cleanup --json` prints the report described in [JSON](json.md#conversation-commands).
 - `gc`, `ps`, `ls` and `context` are not command words. Given alone, they exit 2 and name the replacement command. `uio -- gc` sends the word as a prompt.
 - `login PROVIDER` and `logout PROVIDER` currently accept `chatgpt`.

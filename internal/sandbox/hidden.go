@@ -167,6 +167,8 @@ type discovery struct {
 	protected    []string
 	// credentials are the files whose name is one of CredentialFiles, before Git is asked which of them it tracks.
 	credentials []string
+	// packages are the names of the files that show which package managers the project uses, each name once.
+	packages []string
 }
 
 // discover walks the roots. It does not enter dependency folders, so what lies in them is only covered by the rules that match names.
@@ -200,6 +202,9 @@ func discover(roots []string, hidden Hidden) discovery {
 			}
 			if hidden.Builtin && !entry.IsDir() && CredentialName(entry.Name()) {
 				found.credentials = append(found.credentials, path)
+			}
+			if name := entry.Name(); !entry.IsDir() && usesPackageManager(name) && !slices.Contains(found.packages, name) {
+				found.packages = append(found.packages, name)
 			}
 			if entry.IsDir() && slices.Contains(DependencyFolders, entry.Name()) {
 				return filepath.SkipDir

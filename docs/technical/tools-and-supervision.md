@@ -448,6 +448,15 @@ macOS compiles the profile again for every command, and the cost grows fast with
 - A `PATH` folder outside the readable folders is dropped from the `PATH` of commands.
 - When any `PATH` folder is the `bin` folder of a Go installation (it holds `go`, and the folder above holds `src/runtime`), `goRoot` makes that Go root readable, wherever it is. Starting a program needs no read access on macOS. So without this rule, a Go outside the readable folders starts but cannot read its standard library. The Go that GitHub's runners install below `/Users/runner` is such a case.
 
+**Downloaded packages.** A package manager finds no packages in an empty private home, although the user has them. There are two ways to offer them:
+- A tool that can read a second cache gets the user's folder directly, through its own settings. Go, Maven and Gradle work like this.
+- For the others, `packageManagers` in `internal/sandbox/packages.go` has one row each, for npm and Cargo. `Policy.Prepare` copies the named parts of the user's folder before the first command of a run, when the walk of the project found one of the files in the row.
+  - The hidden `__packagecache` argument of uio makes the copy (`internal/packagecache`). It runs inside the sandbox, because a command can leave a link in the private home. uio itself would follow that link with the rights of the user.
+  - `clonefile` copies each file, so a copy shares its blocks with the original. It keeps the time of the original. A file is copied when it is missing, or when the original is newer.
+  - The first copy of 2,700 npm files takes about 0.4 s. Checking them again takes about 0.04 s in each run that runs a command.
+  - `offlineVariables` sets `npm_config_offline`, `npm_config_audit` and `CARGO_NET_OFFLINE` while the network is off and no local port is open. Without the first one, `npm ci` tries for more than a minute before it fails.
+  - Zig and Swift have no row. A copy of the Zig cache did not make a first build faster, and Swift keeps its build results in the project.
+
 `toolchainFolders` lists the readable folders below the home folder.
 - A folder that also holds credentials is listed by its parts. So `~/.cargo/credentials.toml`, `~/.m2/settings.xml`, `~/.gradle/gradle.properties`, `~/.composer/auth.json`, `~/.nuget/NuGet`, `~/.local/share/uv/credentials`, the private keys in `~/.dotnet/corefx` and the logs in `~/.npm/_logs` stay out of reach. `~/go/src` can hold private source code, so only `bin` and `pkg` are listed.
 - `~/.opam` has a folder for each compiler, named by the user. So `opamFolders` lists every entry except `plugins`, which holds the token of `opam-publish`.
@@ -557,7 +566,7 @@ When a command's output holds a file refusal and names a hidden path, `denialNot
 - Outside the sandbox, the supervisor keeps the whole environment. So a subagent sees what it would see if the command had started it directly. The provider keys come from the supervisor's own environment underneath.
 
 **Delegation check.** The supervisor checks the request with `app.delegationCheck`. Any program in the sandbox can write a request, not only uio. So the check works in this order:
-1. It refuses arguments that `app.internalHelper` would select (`__supervise`, `__gocache` and `apply_patch`, for example, and `__fake_tool` in a test build), because the started binary would run them outside the sandbox.
+1. It refuses arguments that `app.internalHelper` would select (`__supervise`, `__gocache`, `__packagecache` and `apply_patch`, for example, and `__fake_tool` in a test build), because the started binary would run them outside the sandbox.
 2. It refuses arguments that do not parse, with the usage code 2.
 3. The working directory must be inside a writable root.
 4. Every `--file` and `--schema` file must be inside a readable or writable root.
@@ -577,6 +586,7 @@ A refused request exits 5, or 2 for arguments that do not parse, with an `error:
 - `config.Loaded.LoosenedSandbox` reads the project layer, and the trust question lists what it loosens.
 - Trust in a project settings file is stored per resolved path with the SHA-256 of the bytes that uio loaded (`config.Loaded.ProjectHash`, the `trusted_settings` table). So a changed file, or a new file in a subfolder of a trusted directory, asks again. `usecase.confirm` asks one question for the directory and the file together when both need it.
 - `sandbox.Describe` gives `uio status` and `uio doctor` the state, the problem and the gaps.
+- `sandbox.IdleCaches` gives `uio cleanup` the private caches of projects without a turn for `sandbox.IdleCacheAge` and without a lease. Five days is the time after which Go removes unused build results. Commands can write in the private home, so the removal goes through `os.Root`, which follows no link out of it.
 - `sandbox.Leftovers` gives `uio cleanup` two kinds of folders: project folders whose hash matches no stored conversation's project root, and run folders (`tmp/RUN`) older than the run timeout.
 - The run's own temporary folder is removed with `sandbox.Remove` when the run ends. `sandbox.Remove` makes read-only folders writable when a plain removal fails. `GOFLAGS=-modcacherw` keeps Go's module cache in a private home removable.
 
