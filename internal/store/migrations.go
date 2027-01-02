@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/RedKenrok/uio-coding-agent/internal/buildinfo"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/procinfo"
@@ -171,16 +169,25 @@ func migrate(ctx context.Context, connection *sql.Conn, directory string, from i
 	if err != nil || !upgraded {
 		return err
 	}
+	// The copy gets its name before the slower work below, so a crash there does not leave it under a name that nobody looks for.
+	if err = os.Rename(temporary, backup); err != nil {
+		return err
+	}
 	// Only the backup of the latest upgrade is kept, because each copy is as large as the database.
 	if older, globErr := filepath.Glob(filepath.Join(directory, "uio.db.before-v*")); globErr == nil {
 		for _, path := range older {
-			if path != backup && path != temporary {
+			if path != backup {
 				_ = os.Remove(path)
 			}
 		}
 	}
 	shrink(ctx, connection)
-	return os.Rename(temporary, backup)
+	if err = hold(ctx, "before_page_rewrite"); err != nil {
+		return err
+	}
+	// The upgrade has already committed, and the database works with any page size, so a failure here only leaves the larger pages.
+	_ = smallPages(ctx, connection, directory)
+	return nil
 }
 
 // restoreForeignKeys turns foreign keys back on after an upgrade. The connection goes back to the pool, and the store keeps using it, because the pool holds a single connection. When the setting cannot be restored, the connection is discarded instead, so the pool opens a new one, which gets foreign keys from the connection string.
@@ -250,19 +257,19 @@ func upgradeSpace(from int, size int64) int64 {
 
 // checkSpace refuses an upgrade that the disk has no room for, before anything is written. Without it a full disk would stop the upgrade halfway; the transaction would still leave the database as it was, but with an unclear error.
 func checkSpace(ctx context.Context, connection *sql.Conn, directory string, from int) error {
-	var pages, pageSize int64
+	var pages, size int64
 	if err := connection.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pages); err != nil {
 		return err
 	}
-	if err := connection.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&pageSize); err != nil {
+	if err := connection.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&size); err != nil {
 		return err
 	}
-	var disk unix.Statfs_t
-	if err := unix.Statfs(directory, &disk); err != nil {
+	free, known := freeSpace(directory)
+	if !known {
 		// Without the numbers the upgrade goes ahead; a full disk then still rolls it back.
-		return nil //nolint:nilerr // see above
+		return nil
 	}
-	needed, free := uint64(upgradeSpace(from, pages*pageSize)), uint64(disk.Bavail)*uint64(disk.Bsize)
+	needed := uint64(upgradeSpace(from, pages*size))
 	if free < needed {
 		return fmt.Errorf("the database needs an upgrade, which needs %d MiB free for a copy of the database and its changes, but %s has %d MiB free", (needed>>20)+1, directory, free>>20)
 	}

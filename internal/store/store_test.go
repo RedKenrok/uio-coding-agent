@@ -258,7 +258,7 @@ func TestInitAndPermissions(t *testing.T) {
 	for _, pragma := range []struct {
 		sql  string
 		want any
-	}{{"PRAGMA user_version", buildinfo.Schema}, {"PRAGMA auto_vacuum", 2}, {"PRAGMA journal_mode", "wal"}, {"PRAGMA foreign_keys", 1}, {"PRAGMA synchronous", 2}} {
+	}{{"PRAGMA user_version", buildinfo.Schema}, {"PRAGMA auto_vacuum", 2}, {"PRAGMA page_size", pageSize}, {"PRAGMA journal_mode", "wal"}, {"PRAGMA foreign_keys", 1}, {"PRAGMA synchronous", 2}} {
 		var got any
 		if err = store.DB.QueryRow(pragma.sql).Scan(&got); err != nil {
 			t.Fatal(err)
