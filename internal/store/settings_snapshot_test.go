@@ -2,9 +2,12 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +71,67 @@ func TestSettingsSnapshotSharingInspectionAndCleanup(t *testing.T) {
 	purgeAll(t, store, conversation.ID)
 	if err = store.DB.QueryRow(`SELECT count(*) FROM settings_snapshots`).Scan(&count); err != nil || count != 0 {
 		t.Fatal(count, err)
+	}
+}
+
+// TestSettingsOriginsAreGrouped protects the size of a snapshot and the answer of uio history --settings: settings from one source share its path, every origin comes back as it was, and the groups have a fixed order, because the digest covers them.
+func TestSettingsOriginsAreGrouped(t *testing.T) {
+	origins := map[string]core.SettingOrigin{
+		"model":               {Kind: "user_config", Path: "/config/config.toml", Key: "model"},
+		"effort":              {Kind: "user_config", Path: "/config/config.toml", Key: "effort"},
+		"limits.max_steps":    {Kind: "flag", Key: "limits.max_steps", Detail: "--max-steps"},
+		"tools.enabled":       {Kind: "builtin", Key: "tools.enabled"},
+		"tools.minify_output": {Kind: "user_config", Path: "/config/config.toml", Key: "tools.old_name"},
+		"unnamed":             {Kind: "project_config", Path: "/project"},
+	}
+	groups, others := groupOrigins(origins)
+	encoded, err := json.Marshal(groups)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `[{"kind":"user_config","path":"/config/config.toml","settings":["effort","model"]},{"kind":"flag","detail":"--max-steps","settings":["limits.max_steps"]},{"kind":"builtin","settings":["tools.enabled"]}]`; string(encoded) != want {
+		t.Fatal(string(encoded))
+	}
+	if got := expandOrigins(groups, others); !reflect.DeepEqual(got, origins) {
+		t.Fatal(got)
+	}
+}
+
+// TestSettingsOriginsSurviveTheStore protects the origins that uio history --settings prints: they come back from the store as they were written, and a snapshot of an older release, which has one origin per setting, is still read.
+func TestSettingsOriginsSurviveTheStore(t *testing.T) {
+	store, _, _ := setup(t)
+	ctx := context.Background()
+	origins := map[string]core.SettingOrigin{
+		"model":               {Kind: "user_config", Path: "/config/config.toml", Key: "model"},
+		"effort":              {Kind: "user_config", Path: "/config/config.toml", Key: "effort"},
+		"tools.minify_output": {Kind: "user_config", Path: "/config/config.toml", Key: "tools.old_name"},
+	}
+	older, err := json.Marshal(map[string]any{"project_path": "/project", "effective": map[string]any{"model": "x"}, "origins": origins})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checksum := sha256.Sum256(older)
+	olderDigest := hex.EncodeToString(checksum[:])
+	err = store.transaction(ctx, func(connection *sql.Conn) error {
+		if _, err := connection.ExecContext(ctx, `INSERT INTO settings_snapshots(digest,payload_json) VALUES (?,?)`, olderDigest, string(older)); err != nil {
+			return err
+		}
+		written, _, err := persistMessageSettings(ctx, connection, Message{LocalSettings: &LocalSettings{Origins: origins}})
+		if err != nil {
+			return err
+		}
+		for name, message := range map[string]Message{"written": written, "older": {LocalSettings: &LocalSettings{SettingsDigest: olderDigest}}} {
+			if err := hydrateMessage(ctx, connection, &message, 0); err != nil {
+				return err
+			}
+			if !reflect.DeepEqual(message.LocalSettings.Origins, origins) {
+				t.Errorf("%s: %v", name, message.LocalSettings.Origins)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

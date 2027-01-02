@@ -43,11 +43,31 @@ func latestSettings(fixture *testFixture, role string) storedMessage {
 		Subagents map[string]*string `json:"kept_subagents"`
 	}
 	var message storedMessage
+	// Settings that share a source are stored as one group; see groupOrigins in internal/store.
+	var grouped struct {
+		Groups []struct {
+			Kind     string   `json:"kind"`
+			Path     string   `json:"path"`
+			Detail   string   `json:"detail"`
+			Settings []string `json:"settings"`
+		} `json:"origin_groups"`
+	}
 	if err := json.Unmarshal([]byte(local), &kept); err != nil {
 		fixture.t.Fatal(err)
 	}
 	if err := json.Unmarshal([]byte(snapshot), &message); err != nil {
 		fixture.t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(snapshot), &grouped); err != nil {
+		fixture.t.Fatal(err)
+	}
+	if message.Origins == nil {
+		message.Origins = map[string]core.SettingOrigin{}
+	}
+	for _, group := range grouped.Groups {
+		for _, setting := range group.Settings {
+			message.Origins[setting] = core.SettingOrigin{Kind: group.Kind, Path: group.Path, Key: setting, Detail: group.Detail}
+		}
 	}
 	message.Start, message.Subagents = kept.Start, kept.Subagents
 	return message
