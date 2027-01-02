@@ -452,6 +452,7 @@ The fields mean the following:
 - `sandbox_folders` lists the folders of commands removed. With `--dry-run`, it lists those that would be removed. It is `[]` when there are none. These kinds qualify:
   - The folder of a project that no stored conversation works in any more, with its private home.
   - The temporary folder, the [output folder](bash-tool.md#whole-output) and the [session folder](bash-tool.md#bash_session) of a run older than `limits.timeout_seconds`, which a run that crashed left behind.
+  - The private cache of Go, npm or Cargo in a project that had no turn for five days, or for the age of `--older-than` when that is shorter, and that has no unfinished run. A later command fills it again. Packages that only a command downloaded are downloaded again.
   - A link in `~/Library/Caches/uio` whose folder is gone.
 - `snapshot_bytes` is the size of the file snapshots that `uio undo` restores from, across all projects, after the pass dropped those of purged conversations.
 - `upgrade_copy` is the copy of the database that the last upgrade kept. It is `null` when there is none. It has these fields:

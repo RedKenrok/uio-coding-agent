@@ -2,6 +2,7 @@
 package sandbox
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -74,7 +75,9 @@ type Policy struct {
 	credentials func() []string
 	facts       func() gitFacts
 	protections func() Protections
-	Network     NetworkMode
+	// prepare is the work of Prepare, done once.
+	prepare func(context.Context)
+	Network NetworkMode
 	// ProxyPort is the port of the network proxy on 127.0.0.1 in the proxy mode.
 	ProxyPort int
 	// AllowLocalhostPorts are loopback TCP ports commands may reach even when Network is off or proxy.
@@ -367,6 +370,11 @@ func Build(options Options) (Policy, error) {
 	policy.facts = sync.OnceValue(func() gitFacts { return readGitFacts(roots) })
 	unprotected := policy
 	policy.protections = sync.OnceValue(func() Protections { return unprotected.protect(editable) })
+	complete := policy
+	var once sync.Once
+	policy.prepare = func(ctx context.Context) {
+		once.Do(func() { complete.copyPackages(ctx, options.Executable, home) })
+	}
 	return policy, nil
 }
 
@@ -432,19 +440,7 @@ func ProjectFolder(dataDirectory, root string) string {
 
 // Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary folder of a run older than the longest a run may last, which a run that crashed left behind, and the copies of changed protected paths that a run kept for the user, after the same time. The output folder of a run of that age is listed as well, and so is a link to a private home, a temporary folder or an output folder that is gone.
 func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.Duration, now time.Time) []string {
-	used := map[string]bool{}
-	for _, directory := range workDirectories {
-		root, err := ProjectRoot(directory)
-		if err != nil {
-			// A working directory that is gone still keeps its data until its conversations go, as the rest of its data does.
-			root = filepath.Clean(directory)
-		}
-		used[ProjectFolder(dataDirectory, root)] = true
-		// A run with the sandbox off, or before the repository was ignored, can have kept its snapshots under that repository.
-		if ignored := IgnoredRepository(directory); ignored != "" {
-			used[ProjectFolder(dataDirectory, ignored)] = true
-		}
-	}
+	used := usedProjects(dataDirectory, workDirectories)
 	base := filepath.Join(dataDirectory, "sandbox")
 	projects, _ := os.ReadDir(base)
 	leftovers := append(unusedLinks(dataDirectory), expiredRuns(outputFolders(dataDirectory), runTimeout, now)...)
@@ -458,6 +454,24 @@ func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.D
 		leftovers = append(leftovers, expiredRuns(filepath.Join(folder, "tmp"), runTimeout, now)...)
 	}
 	return leftovers
+}
+
+// usedProjects are the project folders of the working directories.
+func usedProjects(dataDirectory string, workDirectories []string) map[string]bool {
+	used := map[string]bool{}
+	for _, directory := range workDirectories {
+		root, err := ProjectRoot(directory)
+		if err != nil {
+			// A working directory that is gone still keeps its data until its conversations go, as the rest of its data does.
+			root = filepath.Clean(directory)
+		}
+		used[ProjectFolder(dataDirectory, root)] = true
+		// A run with the sandbox off, or before the repository was ignored, can have kept its snapshots under that repository.
+		if ignored := IgnoredRepository(directory); ignored != "" {
+			used[ProjectFolder(dataDirectory, ignored)] = true
+		}
+	}
+	return used
 }
 
 // expiredRuns lists the folders in parent, one for each run, that are older than the longest a run may last.
@@ -735,6 +749,7 @@ func environment(policy Policy, options Options, home string) []string {
 	variables = joinVariable(variables, "GOFLAGS", "-modcacherw", " ")
 	variables = goModuleProxy(variables, home, policy.Network != NetworkOff)
 	variables = goBuildCache(variables, policy, options.Executable, home)
+	variables = offlineVariables(variables, policy)
 	if policy.Network == NetworkProxy {
 		// Programs disagree on the case they read: curl reads only the lower-case http_proxy, others only the upper case, so both are set.
 		address := "http://127.0.0.1:" + strconv.Itoa(policy.ProxyPort)

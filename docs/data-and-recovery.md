@@ -36,7 +36,7 @@ uio cleanup --older-than 7d --dry-run
 uio cleanup --older-than 7d
 ```
 
-`uio cleanup` purges expired conversations, unused sandbox folders, expired `--edit` drafts, and orphaned request records left by purged conversations, then repacks snapshots and reclaims database pages. `--older-than AGE|DATE` (such as `12h`, `7d`, `2w`, `2026-12-01` or `0`) overrides both retention windows for one pass and limits which orphaned usage records are removed (`0` removes every unprotected conversation). If another `uio` is reading the database, space returns with the next prompt or `uio cleanup` after that reader ends.
+`uio cleanup` purges expired conversations, unused sandbox folders, the private caches of Go, npm and Cargo in projects that had no turn for five days (or for the age of `--older-than`, when that is shorter), expired `--edit` drafts, and orphaned request records left by purged conversations, then repacks snapshots and reclaims database pages. `--older-than AGE|DATE` (such as `12h`, `7d`, `2w`, `2026-12-01` or `0`) overrides both retention windows for one pass and limits which orphaned usage records are removed (`0` removes every unprotected conversation). If another `uio` is reading the database, space returns with the next prompt or `uio cleanup` after that reader ends.
 
 ## Remove a conversation now
 

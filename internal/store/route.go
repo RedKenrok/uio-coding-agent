@@ -315,6 +315,15 @@ func (store *Store) WorkDirectories(ctx context.Context) ([]string, error) {
 	})
 }
 
+// ActiveWorkDirectories returns the distinct working directories in which a conversation had a turn since the given time, or has an unfinished run.
+func (store *Store) ActiveWorkDirectories(ctx context.Context, sinceMS int64) ([]string, error) {
+	return queryAll(ctx, store.DB, `SELECT DISTINCT work_dir FROM conversations WHERE work_dir IS NOT NULL AND work_dir<>'' AND (last_active_at_ms>=? OR id IN (SELECT conversation_id FROM leases))`, func(rows *sql.Rows) (string, error) {
+		var directory string
+		err := rows.Scan(&directory)
+		return directory, err
+	}, sinceMS)
+}
+
 // byPrefix returns the live conversations whose ID starts with reference. A reference shorter than ShortIDLength matches nothing, so a short name never resolves to an unrelated conversation by chance.
 func byPrefix(ctx context.Context, querier reader, reference string) ([]Conversation, error) {
 	if len(reference) < ShortIDLength {
