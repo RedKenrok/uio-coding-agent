@@ -173,3 +173,10 @@ func (store *Store) Initialized(ctx context.Context) (bool, error) {
 	err := store.DB.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version)
 	return version >= supportedSchema, err
 }
+
+// Upgradable reports whether the database has a schema that this uio reads or upgrades, so that its conversations can be listed before the first prompt upgrades it.
+func (store *Store) Upgradable(ctx context.Context) (bool, error) {
+	var version int
+	err := store.DB.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version)
+	return version >= FloorSchema, err
+}

@@ -429,6 +429,9 @@ A failed refresh keeps the saved lists and recorded models, and it prints a warn
 - `usage_requests` counts orphaned accounting rows for this project that remain in storage.
 - `next_command` is added when something remains for this project and gives the shortest command to remove the rest without touching other projects.
 - `upgrade_copy` is added when the copy of the database from the last upgrade exists, because that copy still holds the purged conversation. Its fields are those of `upgrade_copy` in `cleanup --json`.
+- `recorded_folder` is added when the folder of the conversation stays in the list of folders that commands could change.
+
+`cleanup --forget-folder DIR --json` emits only `forgotten_folder`, the resolved path.
 
 `cleanup --json` emits an object like this:
 

@@ -125,6 +125,11 @@ func TestRemovalsMarkTheLog(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
+		"sandbox folders": func(t *testing.T, store *Store) {
+			if err := store.ForgetSandboxFolders(ctx, []string{"/clients/secret-name"}); err != nil {
+				t.Fatal(err)
+			}
+		},
 		"usage": func(t *testing.T, store *Store) {
 			if _, err := store.DB.Exec(`INSERT INTO provider_requests(provider,model,project,status,started_at_ms) VALUES ('fake','echo','/clients/secret-name','completed',1)`); err != nil {
 				t.Fatal(err)

@@ -118,6 +118,7 @@ complete -c uio -n '__fish_seen_subcommand_from retry' -l repeat -d 'send the pr
 complete -c uio -n '__fish_seen_subcommand_from retry' -l expect -r -a '(uio __complete runs 2>/dev/null)' -d 'retry only when the latest run matches RUN_ID'
 complete -c uio -n '__fish_seen_subcommand_from undo redo rewind' -l force -d 'also change files that changed after the run'
 complete -c uio -n '__fish_seen_subcommand_from cleanup' -l older-than -r -d 'remove conversations older than AGE, such as 12h, 7d or 2w, or than DATE'
+complete -c uio -n '__fish_seen_subcommand_from cleanup' -l forget-folder -r -a '(__fish_complete_directories)' -d 'follow links in DIR again, although commands could change it'
 complete -c uio -n '__fish_seen_subcommand_from usage' -l by -r -a 'day week month model project' -d 'group usage by day, week, month, model or project'
 complete -c uio -n '__fish_seen_subcommand_from diff' -l since -r -a '(uio __complete runs 2>/dev/null)' -d 'usage: count from a date such as 2026-12-01 or an age such as 12h, 7d or 2w; diff: combine from this run'
 complete -c uio -n '__fish_seen_subcommand_from usage' -l since -r -d 'usage: count from a date such as 2026-12-01 or an age such as 12h, 7d or 2w; diff: combine from this run'

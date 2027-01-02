@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
 	"github.com/RedKenrok/uio-coding-agent/internal/models"
 	"github.com/RedKenrok/uio-coding-agent/internal/procinfo"
+	"github.com/RedKenrok/uio-coding-agent/internal/sandbox"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 )
 
@@ -325,6 +327,51 @@ func TestDoctorReportsDeferredStorage(t *testing.T) {
 	}
 	if text := Text(report); !strings.Contains(text, "Storage: 1 large conversation") || !strings.Contains(text, "wait for uio cleanup") {
 		t.Fatalf("expected Storage line in doctor text:\n%s", text)
+	}
+}
+
+// TestDoctorNamesFoldersLeftOut protects a user who once made the home folder writable: uio then does not follow links there, and doctor must name the toolchain folder that commands lost, also with a database from before the upgrade.
+func TestDoctorNamesFoldersLeftOut(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, dataDirectory := filepath.Join(base, "home"), filepath.Join(base, "data")
+	for _, folder := range []string{home, dataDirectory, filepath.Join(base, "profile"), filepath.Join(base, "project")} {
+		if err = os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("HOME", home)
+	t.Chdir(filepath.Join(base, "project"))
+	link := filepath.Join(home, ".nix-profile")
+	if err = os.Symlink(filepath.Join(base, "profile"), link); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := store.Open(context.Background(), dataDirectory, store.Options{Processes: procinfo.System{}, Prompt: store.Prompt{System: "system", Tools: "[]"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = opened.RecordSandboxFolders(context.Background(), []string{home}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = opened.DB.Exec(fmt.Sprintf("PRAGMA user_version=%d", store.FloorSchema)); err != nil {
+		t.Fatal(err)
+	}
+	if err = opened.Close(); err != nil {
+		t.Fatal(err)
+	}
+	evidence, probeErr := procinfo.ProbeRouting()
+	// The test may run from a uio command, where doctor does not open the database.
+	evidence.Route.Agent = false
+	report := Collect(evidence, probeErr, dataDirectory, load)
+	if !slices.ContainsFunc(report.PathIssues, func(issue sandbox.PathIssue) bool {
+		return issue.Kind == "read_folder" && issue.Path == link && issue.Folder == home
+	}) {
+		t.Fatalf("the lost folder is not reported: %+v", report.PathIssues)
+	}
+	if text := Text(report); !strings.Contains(text, "--forget-folder") {
+		t.Fatal(text)
 	}
 }
 

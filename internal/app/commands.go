@@ -166,7 +166,7 @@ func (invocation *invocation) sandboxState() sandbox.State {
 func (invocation *invocation) sandboxOptions(settings config.SandboxSettings, workDirectory string) sandbox.Options {
 	options := settings.Options(workDirectory, invocation.dataDirectory)
 	if invocation.store != nil {
-		options.OtherProjects = usecase.OtherProjects(invocation.dependencies())
+		options.OtherProjects = usecase.OtherProjects(invocation.store)
 	}
 	return options
 }

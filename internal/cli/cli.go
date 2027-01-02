@@ -90,8 +90,10 @@ type Options struct {
 	NullTerminate bool
 	// OlderThanHours is the age that cleanup --older-than gives, or nil when cleanup uses the retention settings.
 	OlderThanHours *int
-	Purge          bool
-	Refresh        bool
+	// ForgetFolder is the folder that cleanup --forget-folder removes from the list of folders that commands could change.
+	ForgetFolder string
+	Purge        bool
+	Refresh      bool
 	// UsageBy and UsageSince are --by and --since of usage, and Since the moment --since names; UsageCache selects the "usage cache" view.
 	UsageBy    string
 	UsageSince string
@@ -319,6 +321,14 @@ func NoArgs(options *Options, arguments []string) error {
 		return fmt.Errorf("invalid arguments for %s", options.Command)
 	}
 	return nil
+}
+
+// CleanupArgs takes no positional arguments, and lets --forget-folder only forget the folder.
+func CleanupArgs(options *Options, arguments []string) error {
+	if options.ForgetFolder != "" && (options.DryRun || options.OlderThanHours != nil) {
+		return errors.New("--forget-folder removes nothing else, so it takes no --dry-run or --older-than")
+	}
+	return NoArgs(options, arguments)
 }
 
 // DiffArgs takes no positional arguments and refuses selections of diff that contradict each other. One completed view picks either one run or a range.

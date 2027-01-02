@@ -154,6 +154,9 @@ func handleMaintenance(invocation *invocation) error {
 // handleCleanup applies the retention policy now, with the age of --older-than when given, and removes the request records of purged conversations.
 func handleCleanup(invocation *invocation) error {
 	options := invocation.options
+	if options.ForgetFolder != "" {
+		return usecase.ForgetFolder(invocation.ctx, invocation.dependencies(), options.ForgetFolder)
+	}
 	return usecase.Cleanup(invocation.ctx, invocation.dependencies(), options.DryRun, options.OlderThanHours, true)
 }
 

@@ -293,14 +293,15 @@ func outsideReach(directory, root string) error {
 	return exitcode.With(core.ExitRefused, fmt.Errorf("working directory %s belongs to %s, which this run's commands cannot change; %s", directory, root, AgentRestart))
 }
 
-// OtherProjects lists the project folders of all stored conversations, where commands could have placed links. Without the list nothing can be said about a link, so a failure counts every folder as one of them.
-func OtherProjects(dependencies Dependencies) func() []string {
+// OtherProjects lists the folders where commands of any run could have placed links: the recorded ones and the projects of all stored conversations, which also cover the runs from before folders were recorded. Without the list nothing can be said about a link, so a failure counts every folder as one of them.
+func OtherProjects(conversationStore *store.Store) func() []string {
 	return func() []string {
-		directories, err := dependencies.Store.WorkDirectories(context.Background())
-		if err != nil {
+		directories, err := conversationStore.WorkDirectories(context.Background())
+		folders, folderErr := conversationStore.SandboxFolders(context.Background())
+		if err != nil || folderErr != nil {
 			return []string{string(filepath.Separator)}
 		}
-		return sandbox.ProjectRoots(directories)
+		return append(sandbox.ProjectRoots(directories), folders...)
 	}
 }
 
@@ -309,7 +310,7 @@ func checkPinned(dependencies Dependencies, conversation store.Conversation, wri
 	if conversation.WorkDir == "" {
 		return nil
 	}
-	link := sandbox.ChangeableLink(conversation.WorkDir, func() []string { return append(OtherProjects(dependencies)(), expandAll(writePaths)...) })
+	link := sandbox.ChangeableLink(conversation.WorkDir, func() []string { return append(OtherProjects(dependencies.Store)(), expandAll(writePaths)...) })
 	if link == "" {
 		return nil
 	}

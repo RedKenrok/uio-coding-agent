@@ -44,11 +44,11 @@ uio cleanup --older-than 7d
 uio delete --purge REF
 ```
 
-`delete --purge` removes a conversation (live or deleted) and its subagents immediately, zeroes freed SQLite pages, empties the write-ahead log when no other `uio` is reading, and prunes its run snapshots. It cannot be undone.
+`delete --purge` removes a conversation (live or deleted) and its subagents immediately, zeroes freed SQLite pages, empties the write-ahead log when no other `uio` is reading, and prunes its run snapshots. It cannot be undone. The path of the project stays in a list of folders that commands could change, which protects later runs against links in them. `uio cleanup` removes it when the folder no longer exists, unless the folder is below `/Volumes`. `uio cleanup --forget-folder DIR` removes it now.
 
 - **Forks:** a conversation with surviving forks is refused (exit 5); purge the forks first. Purging a fork leaves inherited history in its parent and names that parent.
 - **Snapshot cache:** purging the last conversation of a project (with no live runs or restores) drops the project's latest snapshot cache reference too without taking a new snapshot. While other conversations remain in the project, the cache stays and the output reports when it was taken.
-- **What stays:** the output lists any remaining snapshot cache, orphaned accounting rows for that project (path and counters, no text or IDs), pending WAL checkpoint, or upgrade copy, together with the shortest command to remove the rest for that project (such as `uio cleanup`).
+- **What stays:** the output lists any remaining snapshot cache, orphaned accounting rows for that project (path and counters, no text or IDs), pending WAL checkpoint, upgrade copy, or path in the list of folders that commands could change, together with the shortest command to remove the rest for that project (such as `uio cleanup`).
 - **Outside uio:** purging cannot remove provider copies, shell history, terminal scrollback, files tools wrote, or filesystem backups.
 
 ## Crash recovery
