@@ -1,4 +1,5 @@
 uio cleanup [--older-than AGE|DATE] [--dry-run] [--json]
+uio cleanup --forget-folder DIR [--json]
 
 Remove conversations without a new turn for retention.inactive_days (30), named
 or not, deleted conversations after retention.deleted_days (7), and the request
@@ -14,6 +15,11 @@ them again.
                      or a date such as 2026-12-01; 0 removes every
                      conversation that nothing protects, and limits removed
                      usage records to those older than AGE
+  --forget-folder DIR
+                     clean up nothing; only follow the links in DIR again.
+                     uio does not follow links in a folder that sandboxed
+                     commands could change in an earlier run. Check first
+                     that the links in DIR are yours
   --dry-run          report what would be removed and change nothing
 
 Running prompts, the conversation of a live shell, linked subagent runs and

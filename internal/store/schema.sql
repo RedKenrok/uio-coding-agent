@@ -424,6 +424,15 @@ CREATE TABLE trusted_dirs (
     trusted_at_ms  INTEGER NOT NULL
 );
 
+-- Folders that sandboxed commands could change in some run: the project and sandbox.write_paths.
+-- A command can leave a link there that leads uio elsewhere in a later run, so uio does not
+-- follow links in them. The rows outlive the conversations of a purge, and cleanup removes one
+-- when its folder is gone. Paths are stored resolved.
+CREATE TABLE sandbox_folders (
+    path            TEXT PRIMARY KEY,
+    recorded_at_ms  INTEGER NOT NULL
+);
+
 -- Project settings files the user confirmed, by resolved path, with the SHA-256 of the
 -- content they confirmed. A file is trusted only while its content has that hash, so a
 -- changed file, or a new one in a subfolder of a trusted directory, asks again.

@@ -28,6 +28,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/snapshot"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 	"github.com/RedKenrok/uio-coding-agent/internal/textutil"
+	"github.com/RedKenrok/uio-coding-agent/internal/usecase"
 )
 
 // Check is one named finding of "uio doctor". Reason is a stable code that scripts can match, and Remedy is the message that tells a person what to do about a warning or failure, null when there is nothing to do.
@@ -557,7 +558,11 @@ func storageLine(storage *doctorStorage) string {
 
 // collectSandbox checks the shell sandbox that a prompt from here would get, plus any PATH folders or shadowed commands that cannot run inside the sandbox. A sandbox that cannot run fails, because every tool call is then refused; rules the system cannot enforce are a warning, because the rest of the sandbox still runs.
 func collectSandbox(result *Report, workingDirectory, dataDirectory string, loaded config.Loaded) {
-	result.Sandbox = sandbox.Describe(loaded.Sandbox.Enabled && loaded.Tools.Enabled, loaded.Sandbox.Options(workingDirectory, dataDirectory))
+	options := loaded.Sandbox.Options(workingDirectory, dataDirectory)
+	if !result.Routing.Nested && dataDirectory != "" {
+		options.OtherProjects = func() []string { return otherProjects(dataDirectory) }
+	}
+	result.Sandbox = sandbox.Describe(loaded.Sandbox.Enabled && loaded.Tools.Enabled, options)
 	check := Check{ID: "shell_sandbox", Status: "ok", Reason: "off"}
 	switch {
 	case result.Sandbox.Problem != "":
@@ -573,20 +578,13 @@ func collectSandbox(result *Report, workingDirectory, dataDirectory string, load
 		result.Checks = append(result.Checks, Check{ID: "sandbox_path", Status: "ok", Reason: "sandbox_off"})
 		return
 	}
-	var readPaths, writePaths []string
-	for _, path := range loaded.Sandbox.ReadPaths {
-		readPaths = append(readPaths, config.ExpandHome(path))
-	}
-	for _, path := range loaded.Sandbox.WritePaths {
-		writePaths = append(writePaths, config.ExpandHome(path))
-	}
 	var hintedNames []string
 	for _, hint := range loaded.Hints() {
 		if hint.Source != config.HintProvided {
 			hintedNames = append(hintedNames, hint.Name)
 		}
 	}
-	result.PathIssues = sandbox.InspectPath(workingDirectory, readPaths, writePaths, loaded.Sandbox.Hidden(), os.Getenv("PATH"), hintedNames)
+	result.PathIssues = sandbox.InspectPath(options, os.Getenv("PATH"), hintedNames)
 	pathCheck := Check{ID: "sandbox_path", Status: "ok", Reason: "clean"}
 	var lost []string
 	for _, issue := range result.PathIssues {
@@ -599,10 +597,28 @@ func collectSandbox(result *Report, workingDirectory, dataDirectory string, load
 		pathCheck.Status = "warning"
 		pathCheck.Reason = "unreadable_path_entries"
 		pathCheck.Remedy = "Commands that do not work inside the sandbox: " + strings.Join(lost, "; ") + ". Add their folders to sandbox.read_paths if the model needs them."
-	} else if len(result.PathIssues) > 0 {
+	} else if slices.ContainsFunc(result.PathIssues, func(issue sandbox.PathIssue) bool { return issue.Kind != "read_folder" }) {
 		pathCheck.Reason = "entries_dropped"
 	}
 	result.Checks = append(result.Checks, pathCheck)
+}
+
+// otherProjects reads the folders that commands of other runs could change, read-only. Without a readable database there is nothing to compare with, which the storage check reports.
+func otherProjects(dataDirectory string) []string {
+	if _, err := os.Lstat(filepath.Join(dataDirectory, "uio.db")); err != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	conversationStore, err := store.OpenRead(ctx, dataDirectory, store.Options{})
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = conversationStore.Close() }()
+	if initialized, err := conversationStore.Upgradable(ctx); err != nil || !initialized {
+		return nil
+	}
+	return usecase.OtherProjects(conversationStore)()
 }
 
 // formatPathIssue names an unreadable PATH folder or command. Being outside the readable folders is the usual reason, so only a hidden file gets one.
@@ -625,7 +641,9 @@ func sandboxSection(report Report) string {
 		fmt.Fprintf(&builder, "  not enforced here: %s\n", gap)
 	}
 	for _, issue := range report.PathIssues {
-		if issue.Kind != "command" {
+		if issue.Kind == "read_folder" {
+			fmt.Fprintf(&builder, "  not readable: %s, because commands of a run could change the link %s in %s; when the link is yours, run uio cleanup --forget-folder with that folder\n", displayPath(doctorPath{Path: issue.Path}), displayPath(doctorPath{Path: issue.Link}), displayPath(doctorPath{Path: issue.Folder}))
+		} else if issue.Kind != "command" {
 			fmt.Fprintf(&builder, "  not on PATH: %s\n", formatPathIssue(issue))
 		} else if issue.Shadows != "" {
 			fmt.Fprintf(&builder, "  %s runs as %s instead of %s\n", issue.Name, displayPath(doctorPath{Path: issue.Shadows}), displayPath(doctorPath{Path: issue.Path}))

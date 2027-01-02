@@ -386,6 +386,7 @@ _uio() {
         '--quiet[final answer only]' \
         '-q[final answer only]' \
         '--older-than[remove conversations older than AGE, such as 12h, 7d or 2w, or than DATE]:age|date:' \
+        '--forget-folder[follow links in DIR again, although commands could change it]:directory:_files -/' \
         '--dry-run[report without changing anything]' \
         '--json[write JSON]' \
         '*:argument:'

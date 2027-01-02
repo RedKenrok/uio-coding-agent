@@ -189,6 +189,13 @@ var Flags = []Flag{
 	}},
 	{Names: []string{"--force"}, Help: "also change files that changed after the run", misuse: "--force requires undo, redo or rewind", set: func(options *Options, _ string) error { options.Force = true; return nil }},
 	{Names: []string{"--older-than"}, Value: "AGE|DATE", Help: "remove conversations older than AGE, such as 12h, 7d or 2w, or than DATE", misuse: "--older-than requires cleanup", set: setOlderThan},
+	{Names: []string{"--forget-folder"}, Value: "DIR", Path: "directory", Help: "follow links in DIR again, although commands could change it", misuse: "--forget-folder requires cleanup", set: func(options *Options, value string) error {
+		if value == "" {
+			return errors.New("--forget-folder requires a folder")
+		}
+		options.ForgetFolder = value
+		return nil
+	}},
 	{Names: []string{"--by"}, Value: "GROUP", Choices: []string{"day", "week", "month", "model", "project"}, Help: "group usage by day, week, month, model or project", misuse: "--by requires usage", set: func(options *Options, value string) error {
 		if !slices.Contains([]string{"day", "week", "month", "model", "project"}, value) {
 			return errors.New("--by requires day, week, month, model or project")

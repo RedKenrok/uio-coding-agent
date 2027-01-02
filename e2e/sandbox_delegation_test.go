@@ -163,6 +163,68 @@ func TestConversationStartedThroughALink(t *testing.T) {
 	}
 }
 
+// TestLinkInFolderOfPurgedConversation protects a folder that only an earlier run of another project could change: its command left a link there, and its conversation is purged. A later run must still know that folder, uio doctor must name the problem, and cleanup forgets the folder once it is gone.
+func TestLinkInFolderOfPurgedConversation(t *testing.T) {
+	fixture := setup(t)
+	parent := filepath.Dir(fixture.workingDirectory)
+	shared, outside := filepath.Join(parent, "shared"), filepath.Join(parent, "victim")
+	for _, folder := range []string{shared, outside} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("outside-secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(shared, "docs")
+	delegateRecorder(t, fmt.Sprintf("ln -s %q %q", outside, entry)).configure(fixture, "[sandbox]\nenabled = true\n")
+	fixture.runReal(0, "--trust", "--name", "other", "--set", "sandbox.write_paths="+shared, "first")
+	if result := toolOutput(fixture); strings.Contains(result, "the shell sandbox is on, but") {
+		t.Skip(result)
+	}
+	if _, err := os.Lstat(entry); err != nil {
+		t.Fatal("the command made no link:", err)
+	}
+	fixture.runReal(0, "delete", "other", "--purge")
+	project := filepath.Join(parent, "second")
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fixture.workingDirectory = project
+	delegateRecorder(t, fmt.Sprintf("cat %q", filepath.Join(entry, "secret.txt"))).configure(fixture, fmt.Sprintf("[sandbox]\nenabled = true\nread_paths = [%q]\n", entry))
+	if _, stderr := fixture.runReal(0, "--new", "--trust", "second"); !strings.Contains(stderr, "which commands can change") {
+		t.Error(stderr)
+	}
+	if result := toolOutput(fixture); strings.Contains(result, "outside-secret") {
+		t.Error("a command read through the link:", result)
+	}
+	if report, _ := fixture.runReal(1, "doctor"); !strings.Contains(report, "which commands can change") {
+		t.Error(report)
+	}
+	if report, _ := fixture.runReal(0, "cleanup", "--forget-folder", shared); !strings.Contains(report, "Forgot") {
+		t.Error(report)
+	}
+	fixture.runReal(2, "cleanup", "--forget-folder", shared)
+	fixture.runReal(0, "--set", "sandbox.write_paths="+shared, "--set", "sandbox.read_paths=", "third")
+	recorded := func() (count int) {
+		if err := fixture.database().QueryRow(`SELECT count(*) FROM sandbox_folders WHERE path LIKE '%/shared'`).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	fixture.runReal(0, "cleanup")
+	if recorded() != 1 {
+		t.Error("cleanup forgot a folder that still exists")
+	}
+	if err := os.RemoveAll(shared); err != nil {
+		t.Fatal(err)
+	}
+	fixture.runReal(0, "cleanup")
+	if recorded() != 0 {
+		t.Error("cleanup kept a folder that is gone")
+	}
+}
+
 // TestSubagentKeepsTheRootSettingsFile protects the sandbox of a subagent. A sandboxed command may write in any folder of the project, so it can put a settings file that turns the sandbox off in a subfolder and start a subagent there. The subagent runs outside the sandbox, so if it read that file instead of its root conversation's, its commands would run unsandboxed.
 func TestSubagentKeepsTheRootSettingsFile(t *testing.T) {
 	fixture := setup(t)

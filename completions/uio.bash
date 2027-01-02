@@ -40,6 +40,10 @@ _uio_complete() {
     --run) COMPREPLY=($(compgen -W "$(uio __complete runs 2>/dev/null)" -- "$cur")); return ;;
     --until) COMPREPLY=($(compgen -W "$(uio __complete runs 2>/dev/null)" -- "$cur")); return ;;
     --expect) COMPREPLY=($(compgen -W "$(uio __complete runs 2>/dev/null)" -- "$cur")); return ;;
+    --forget-folder)
+      COMPREPLY=()
+      while IFS= read -r candidate; do COMPREPLY+=("$candidate"); done < <(compgen -d -- "$cur")
+      return ;;
     --by) COMPREPLY=($(compgen -W 'day week month model project' -- "$cur")); return ;;
     --since)
       if [[ $cmd == diff ]]; then
@@ -91,7 +95,7 @@ _uio_complete() {
           words='--verbose --quiet --purge --json '"$dynamic"
         fi ;;
       restore) words='--verbose --quiet --json' ;;
-      cleanup) words='--verbose --quiet --older-than --dry-run --json' ;;
+      cleanup) words='--verbose --quiet --older-than --forget-folder --dry-run --json' ;;
       trust) words='list remove --verbose --quiet --json' ;;
       models) words='refresh anthropic chatgpt gemini openai openrouter --verbose --quiet --json' ;;
       settings) words='describe get set add remove unset --verbose --quiet --all --scope --conversation --json --tools --set --network --model --effort --subagent-model --subagent-effort --max-steps --max-tokens --timeout' ;;

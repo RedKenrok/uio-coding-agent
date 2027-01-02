@@ -128,6 +128,8 @@ type deleteResult struct {
 	UsageRequests *int                 `json:"usage_requests,omitempty"`
 	NextCommand   *string              `json:"next_command,omitempty"`
 	UpgradeCopy   *store.UpgradeCopy   `json:"upgrade_copy,omitempty"`
+	// RecordedFolder is the folder of the conversation in the list of folders that commands could change, which a purge keeps.
+	RecordedFolder string `json:"recorded_folder,omitempty"`
 }
 
 // Restore restores the deleted conversation. nameSet tells a cleared name (--name "") apart from keeping the name it had.
@@ -196,6 +198,7 @@ func reportPurge(ctx context.Context, dependencies Dependencies, conversation st
 		UsageRequests:      &usageRequests,
 		NextCommand:        nextCommandPtr,
 		UpgradeCopy:        upgradeCopy,
+		RecordedFolder:     recordedFolder(ctx, dependencies, conversation.WorkDir),
 	}
 	return dependencies.reporter().Write(value, func() error {
 		removed := "Purged " + label + ". This cannot be undone."
@@ -217,6 +220,9 @@ func reportPurge(ctx context.Context, dependencies Dependencies, conversation st
 		}
 		if purged.UsageRequests > 0 {
 			removed += fmt.Sprintf(" %d accounting %s for this project %s in storage (project path and counters, without text or IDs).", purged.UsageRequests, report.Plural(purged.UsageRequests, "row", "rows"), report.Plural(purged.UsageRequests, "stays", "stay"))
+		}
+		if value.RecordedFolder != "" {
+			removed += " The path " + value.RecordedFolder + " stays in the list of folders that commands could change, until the folder is gone."
 		}
 		if purged.WALPending {
 			removed += " Removed content stays in the write-ahead log until the next prompt or uio cleanup ends while no other uio is active."
@@ -289,10 +295,69 @@ func Cleanup(ctx context.Context, dependencies Dependencies, dryRun bool, olderT
 	return nil
 }
 
+// ForgetFolder removes one folder from the list of folders that commands could change, so links in it count as the user's own again. The user names a folder of the list, in any form that leads to it.
+func ForgetFolder(ctx context.Context, dependencies Dependencies, path string) error {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return exitcode.With(core.ExitUsage, err)
+	}
+	folders, err := dependencies.Store.SandboxFolders(ctx)
+	if err != nil {
+		return exitcode.With(exitcode.For(ctx, err, core.ExitFailure), err)
+	}
+	folder := absolute
+	if resolved, err := filepath.EvalSymlinks(absolute); err == nil {
+		folder = resolved
+	}
+	if !slices.Contains(folders, folder) {
+		return exitcode.With(core.ExitUsage, fmt.Errorf("%s is not in the list of folders that commands could change", folder))
+	}
+	if err = dependencies.Store.ForgetSandboxFolders(ctx, []string{folder}); err != nil {
+		return exitcode.With(exitcode.For(ctx, err, core.ExitFailure), err)
+	}
+	value := struct {
+		ForgottenFolder string `json:"forgotten_folder"`
+	}{folder}
+	return dependencies.reporter().Write(value, func() error {
+		dependencies.Presentation.Println("Forgot " + folder + ". uio follows links in it again, unless a conversation still works there or the settings let commands write there.")
+		return nil
+	})
+}
+
+// recordedFolder returns the recorded folder that holds the working directory of a conversation, or an empty string.
+func recordedFolder(ctx context.Context, dependencies Dependencies, workDirectory string) string {
+	folders, err := dependencies.Store.SandboxFolders(ctx)
+	if err != nil || workDirectory == "" {
+		return ""
+	}
+	for _, folder := range folders {
+		if sandbox.Inside(workDirectory, []string{folder}) {
+			return folder
+		}
+	}
+	return ""
+}
+
 // sandboxLeftovers removes the sandbox folders that nothing uses any more, after the retention pass so the private homes of purged conversations go too, and the private caches of projects without a turn for idleAge. It returns them. A dry run only lists them.
 func sandboxLeftovers(ctx context.Context, dependencies Dependencies, idleAge time.Duration, dryRun bool) ([]string, error) {
 	if dependencies.DataDirectory == "" {
 		return []string{}, nil
+	}
+	if !dryRun {
+		recorded, err := dependencies.Store.SandboxFolders(ctx)
+		if err != nil {
+			return nil, err
+		}
+		gone := sandbox.GoneFolders(recorded)
+		if err = dependencies.Store.ForgetSandboxFolders(ctx, gone); err != nil {
+			return nil, err
+		}
+		// A run can have made a folder again and still have found it in the list, so it goes back.
+		stillGone := sandbox.GoneFolders(gone)
+		back := slices.DeleteFunc(gone, func(folder string) bool { return slices.Contains(stillGone, folder) })
+		if err = dependencies.Store.RecordSandboxFolders(ctx, back); err != nil {
+			return nil, err
+		}
 	}
 	directories, err := dependencies.Store.WorkDirectories(ctx)
 	if err != nil {

@@ -38,6 +38,7 @@ var migrations = []migration{
 	{Version: 34, RaisesReader: true, Apply: referResponses},
 	// An older uio sorts tool_processes by rowid, which that table no longer has.
 	{Version: 35, RaisesReader: true, Rebuild: true, Apply: reduceIndexPages},
+	{Version: 36, Apply: addSandboxFolders},
 }
 
 // addCompactionRequests creates the table that hands a summary an agent wrote with "uio agent compact" to its run.
@@ -47,6 +48,15 @@ func addCompactionRequests(ctx context.Context, connection *sql.Conn) error {
     turn_event_id    INTEGER NOT NULL,
     summary          TEXT NOT NULL,
     requested_at_ms  INTEGER NOT NULL
+)`)
+	return err
+}
+
+// addSandboxFolders creates the table of folders that sandboxed commands could change. It starts empty, because the folders of earlier runs are found through their conversations.
+func addSandboxFolders(ctx context.Context, connection *sql.Conn) error {
+	_, err := connection.ExecContext(ctx, `CREATE TABLE sandbox_folders (
+    path            TEXT PRIMARY KEY,
+    recorded_at_ms  INTEGER NOT NULL
 )`)
 	return err
 }

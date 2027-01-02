@@ -244,10 +244,17 @@ func shellSandbox(dependencies Dependencies, catalog models.Catalog, run core.Ru
 			options := settings.Options(run.WorkDir, dependencies.DataDirectory)
 			options.Run, options.Output, options.Executable, options.LinkDirectory, options.ProxyPort = run.ID, outputFolder, executable, linkDirectory, proxyPort
 			options.Reach = dependencies.Reach
-			options.OtherProjects = OtherProjects(dependencies)
+			options.OtherProjects = OtherProjects(dependencies.Store)
 			options.ProviderKeyEnvs = keyVariables(catalog.Settings)
 			options.UserPassEnvExact = catalog.UserPassEnv()
 			policy, err = sandbox.Build(options)
+		}
+		if err == nil {
+			// Later runs must know what these commands could change, so no command starts before the folders are stored.
+			err = dependencies.Store.RecordSandboxFolders(context.Background(), policy.ChangeableFolders())
+			if err != nil {
+				_ = policy.RemoveTemporary()
+			}
 		}
 		var refusedRoot *sandbox.RootError
 		if errors.As(err, &refusedRoot) {
@@ -265,6 +272,13 @@ func shellSandbox(dependencies Dependencies, catalog models.Catalog, run core.Ru
 	}
 	if ignored := sandbox.IgnoredRepository(run.WorkDir); ignored != "" && claimNotice(dependencies.DataDirectory, policy.Root, "ignored-repository-noticed") {
 		_ = dependencies.Presentation.Line(output.Warning, "uio: the Git repository in "+ignored+" covers your home folder, so commands can change only "+policy.Root+".")
+	}
+	if len(policy.LeftOut) > 0 && claimNotice(dependencies.DataDirectory, policy.Root, "left-out-noticed") {
+		names := make([]string, 0, len(policy.LeftOut))
+		for _, item := range policy.LeftOut {
+			names = append(names, item.String())
+		}
+		_ = dependencies.Presentation.Line(output.Warning, "uio: commands cannot read "+shortList(names)+", because commands of a run could have changed the link. uio doctor says what to do.")
 	}
 	return &bash.Sandbox{Policy: policy, Proxy: proxy}, func() {
 		if proxy != nil {

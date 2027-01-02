@@ -56,6 +56,8 @@ type Policy struct {
 	// ReadRoots may be read and executed. WriteRoots may also be changed, and are readable too.
 	ReadRoots  []string
 	WriteRoots []string
+	// LeftOut are the folders that commands normally can read, but that a link puts out of reach.
+	LeftOut []LeftOut
 	// GitDirectories are the Git directories of the project, which are read-only. GitWritable are the parts of them that a normal Git workflow writes, which stay writable.
 	GitDirectories []string
 	GitWritable    []string
@@ -255,7 +257,7 @@ type Options struct {
 	WritePaths []string
 	// Reach are the folders that the project must lie in, for a uio that a sandboxed command started: what that command could change itself. Nil allows any project.
 	Reach []string
-	// OtherProjects lists the project folders of stored conversations. Their commands could have placed a link on the way to a path of this policy. Nil checks only the folders of this run.
+	// OtherProjects lists the folders that the commands of other runs could change. They could have placed a link on the way to a path of this policy. Nil checks only the folders of this run.
 	OtherProjects func() []string
 	// withoutSkills leaves the global skills out of reach, which Build sets when commands could have changed the way to them.
 	withoutSkills bool
@@ -352,18 +354,8 @@ func Build(options Options) (Policy, error) {
 		}
 	}
 	home, _ := os.UserHomeDir()
-	readable := append(collectReadablePaths(home, options.Executable, options.LinkDirectory, extra.read), options.Output)
-	for _, path := range readable {
-		resolved, links, err := followLinks(path)
-		if err != nil || slices.Contains(policy.ReadRoots, resolved) {
-			continue
-		}
-		// A toolchain folder that commands could have replaced by a link is left out. The link to uio itself is kept, because commands need it and whoever changes it decides what the user runs anyway.
-		if path != options.Executable && places.link(links) != "" {
-			continue
-		}
-		policy.ReadRoots = append(policy.ReadRoots, resolved)
-	}
+	policy.ReadRoots, policy.LeftOut = places.readRoots(options, home, extra.read)
+	policy.LeftOut = append(extra.leftOut, policy.LeftOut...)
 	for _, writableRoot := range policy.WriteRoots {
 		if writableRoot == policy.Home || writableRoot == policy.Temporary {
 			continue
@@ -1060,42 +1052,47 @@ func pathUnreadableReason(path string, readRoots, writeRoots, hiddenRoots []stri
 	return "outside_sandbox"
 }
 
-// PathIssue describes one PATH folder or shadowed command that cannot run inside the sandbox.
+// PathIssue describes one PATH folder or shadowed command that cannot run inside the sandbox, or one toolchain or skills folder that commands cannot read because of a link.
 type PathIssue struct {
 	Kind    string `json:"kind"`
 	Name    string `json:"name,omitempty"`
 	Path    string `json:"path"`
 	Reason  string `json:"reason"`
 	Shadows string `json:"shadows,omitempty"`
+	// Link and Folder are set for a folder that is left out because of a link: the link, and the folder that commands could change it in.
+	Link   string `json:"link,omitempty"`
+	Folder string `json:"folder,omitempty"`
 }
 
 // commonShadowedTools are everyday shell commands checked by uio doctor for wrappers in unreadable PATH folders.
 var commonShadowedTools = []string{"sh", "bash", "rm", "cp", "mv", "cat", "ls", "sed", "awk", "grep", "find", "git", "make", "python", "python3", "node", "go"}
 
-// InspectPath checks each PATH folder and any shadowed commands against the sandbox readable roots without creating directories or running any commands.
-func InspectPath(workingDirectory string, readPaths, writePaths []string, hidden Hidden, pathValue string, extraCommands []string) []PathIssue {
-	var writeRoots, hiddenRoots []string
-	if workingDirectory != "" {
-		if root, err := ProjectRoot(workingDirectory); err == nil {
+// InspectPath checks each PATH folder and any shadowed commands against the folders that a run with these options could read, without creating directories or running any commands.
+func InspectPath(options Options, pathValue string, extraCommands []string) []PathIssue {
+	var writeRoots []string
+	if options.WorkingDirectory != "" {
+		if root, err := ProjectRoot(options.WorkingDirectory); err == nil {
 			writeRoots = append(writeRoots, root)
-			hiddenRoots = append(hiddenRoots, root)
 		}
 	}
-	for _, path := range writePaths {
-		if resolved, err := filepath.EvalSymlinks(path); err == nil && !slices.Contains(writeRoots, resolved) {
+	extra, places, err := extraPaths(writeRoots, options)
+	if err != nil {
+		// Describe reports why no command runs at all.
+		return nil
+	}
+	for _, resolved := range extra.write {
+		if !slices.Contains(writeRoots, resolved) {
 			writeRoots = append(writeRoots, resolved)
-			hiddenRoots = append(hiddenRoots, resolved)
 		}
 	}
+	hiddenRoots, hidden := writeRoots, options.Hidden
 	home, _ := os.UserHomeDir()
-	var readRoots []string
-	for _, path := range collectReadablePaths(home, "", "", readPaths) {
-		if resolved, err := filepath.EvalSymlinks(path); err == nil && path != "" && !slices.Contains(readRoots, resolved) {
-			readRoots = append(readRoots, resolved)
-		}
-	}
+	readRoots, leftOut := places.readRoots(options, home, extra.read)
 	folders := filepath.SplitList(pathValue)
 	var issues []PathIssue
+	for _, item := range append(extra.leftOut, leftOut...) {
+		issues = append(issues, PathIssue{Kind: "read_folder", Path: item.Path, Reason: "changeable_link", Link: item.Link, Folder: item.Folder})
+	}
 	seenFolders := map[string]bool{}
 	for _, folder := range folders {
 		if folder == "" || seenFolders[folder] {

@@ -39,7 +39,7 @@ Generated from the command table; `uio help COMMAND` prints the same forms with 
 | `uio rewind [-c REF] [--run RUN_ID] [--dry-run] [--force] [--json]` | Undo a run and fork the conversation before it. |
 | `uio delete REF [--purge] [--json]` | Delete a conversation until cleanup purges it. |
 | `uio restore ID [NAME] [--json]` | Restore a deleted conversation. |
-| `uio cleanup [--older-than AGE\|DATE] [--dry-run] [--json]` | Remove old conversations and stale usage records. |
+| `uio cleanup [--older-than AGE\|DATE] [--dry-run] [--json]`<br>`uio cleanup --forget-folder DIR [--json]` | Remove old conversations and stale usage records. |
 | `uio trust [list] [--json]`<br>`uio trust remove DIR [--json]` | List trusted directories or stop trusting one. |
 | `uio models [PROVIDER] [--json]`<br>`uio models refresh [PROVIDER] [--json]` | List models and effort levels, or refresh model lists. |
 | `uio settings describe [--all] [--json]`<br>`uio settings [-c REF] [--all] [get KEY] [--json]`<br>`uio settings set [--scope user\|project] KEY VALUE [KEY VALUE...] [--json]`<br>`uio settings add [--scope user\|project] KEY VALUE [--json]`<br>`uio settings remove [--scope user\|project] KEY VALUE [--json]`<br>`uio settings unset [--scope user\|project] KEY [--json]` | Inspect settings and their origins, or change one. |
@@ -133,7 +133,7 @@ Flags accept `--name=value`, attached short values (`-cREF`, `-fPATH`) and group
 
 The global options are `help`, `--help` and `--version`. Every command except `help` and `apply_patch` accepts `--json`; see [JSON](json.md). `-c`, `--new` and `--name` are mutually exclusive. A subagent may select stricter limits. It cannot raise its root's limits or re-enable tools its root disabled.
 
-`--version --verbose` prints the linked SQLite version, Go runtime, target architecture, source revision, database schema, renderer and tool schema versions. It does not open the database. The current database schema is version 35, the tool schema is version 3 and the renderer is version 2.
+`--version --verbose` prints the linked SQLite version, Go runtime, target architecture, source revision, database schema, renderer and tool schema versions. It does not open the database. The current database schema is version 36, the tool schema is version 3 and the renderer is version 2.
 
 ### Attachment selection
 
@@ -518,6 +518,7 @@ empty NAME ('') restores it without a name.
 
 ```text
 uio cleanup [--older-than AGE|DATE] [--dry-run] [--json]
+uio cleanup --forget-folder DIR [--json]
 ```
 
 ```
@@ -535,6 +536,11 @@ them again.
                      or a date such as 2026-12-01; 0 removes every
                      conversation that nothing protects, and limits removed
                      usage records to those older than AGE
+  --forget-folder DIR
+                     clean up nothing; only follow the links in DIR again.
+                     uio does not follow links in a folder that sandboxed
+                     commands could change in an earlier run. Check first
+                     that the links in DIR are yours
   --dry-run          report what would be removed and change nothing
 
 Running prompts, the conversation of a live shell, linked subagent runs and
