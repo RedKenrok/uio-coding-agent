@@ -39,7 +39,7 @@ func (store *Store) Timings(ctx context.Context, runs []string) (Timings, error)
 	// The run markers are found through runs, which names each run's conversation, so the lookup uses the (conversation, run, kind) index of the markers.
 	_, err = queryAll(ctx, store.DB, `SELECT r.id,max(CASE e.kind WHEN 'run_started' THEN e.created_at_ms END),max(CASE e.kind WHEN 'run_finished' THEN e.created_at_ms END),coalesce(r.status,''),coalesce(r.cause,''),r.intent
 		FROM runs r
-		JOIN events e ON e.conversation_id=r.conversation_id AND e.run_id=r.id AND e.kind IN ('run_started','run_finished')
+		JOIN events e ON e.conversation_id=r.conversation_id AND e.run_id=r.id AND e.kind IN ('run_started','run_finished') AND e.kind IN ('run_started','user_message','run_finished')
 		WHERE r.id IN (SELECT value
 		FROM json_each(?))
 		GROUP BY r.id`, func(rows *sql.Rows) (struct{}, error) {

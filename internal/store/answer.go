@@ -44,7 +44,7 @@ func (store *Store) AnswerBefore(ctx context.Context, conversation, prefix, insp
 	SELECT selected.run_id, matches, coalesce(status,''), selected.id < (SELECT max(id) FROM prompts),
 		json_type(started.payload_json,'$.schema') IS NOT NULL,
 		(SELECT payload_json FROM events WHERE conversation_id=selected.conversation_id AND run_id=selected.run_id
-			AND kind='assistant_turn' ORDER BY id DESC LIMIT 1)
+			AND kind='assistant_turn' AND id>selected.id ORDER BY id DESC LIMIT 1)
 	FROM selected JOIN events started ON started.id=selected.id`
 	var answer StoredAnswer
 	var matches int

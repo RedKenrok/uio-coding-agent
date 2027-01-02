@@ -46,7 +46,7 @@ func (store *Store) CurrentBudget(ctx context.Context, parent Parent) (CurrentBu
 	err = readConnection(ctx, connection, func(connection *sql.Conn) error {
 		result.Sampled = time.Now().UnixMilli()
 		result.TimeLeft = max(0, result.Deadline-result.Sampled)
-		if err := connection.QueryRowContext(ctx, `SELECT token_limit,(SELECT count(*) FROM events WHERE conversation_id=r.conversation_id AND run_id=r.id AND kind='assistant_turn'),(SELECT count(*) FROM provider_requests WHERE run_id=r.id AND status='pending') FROM runs r WHERE id=? AND conversation_id=? AND finished_at_ms IS NULL`, parent.Run, parent.Conversation).Scan(&result.TokenLimit, &result.Steps, &result.Pending); err != nil {
+		if err := connection.QueryRowContext(ctx, `SELECT token_limit,(SELECT count(*) FROM events WHERE conversation_id=r.conversation_id AND run_id=r.id AND kind='assistant_turn' AND id>(SELECT b.id FROM events b WHERE b.conversation_id=r.conversation_id AND b.run_id=r.id AND b.kind='run_started' AND b.kind IN ('run_started','user_message','run_finished'))),(SELECT count(*) FROM provider_requests WHERE run_id=r.id AND status='pending') FROM runs r WHERE id=? AND conversation_id=? AND finished_at_ms IS NULL`, parent.Run, parent.Conversation).Scan(&result.TokenLimit, &result.Steps, &result.Pending); err != nil {
 			return err
 		}
 		result.StepsLeft = max(0, result.StepLimit-result.Steps)
@@ -79,7 +79,7 @@ func (store *Store) CurrentBudget(ctx context.Context, parent Parent) (CurrentBu
 func (store *Store) CurrentSettings(ctx context.Context, parent Parent) (ContextSettings, error) {
 	var settings ContextSettings
 	var raw string
-	err := store.DB.QueryRowContext(ctx, `SELECT json_extract(payload_json,'$.turn_context.settings') FROM events WHERE conversation_id=? AND run_id=? AND kind='user_message'`, parent.Conversation, parent.Run).Scan(&raw)
+	err := store.DB.QueryRowContext(ctx, `SELECT json_extract(payload_json,'$.turn_context.settings') FROM events WHERE conversation_id=? AND run_id=? AND kind='user_message' AND kind IN ('run_started','user_message','run_finished')`, parent.Conversation, parent.Run).Scan(&raw)
 	if err == nil {
 		err = json.Unmarshal([]byte(raw), &settings)
 	}

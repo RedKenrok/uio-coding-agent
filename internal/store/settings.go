@@ -19,7 +19,7 @@ func choice(ctx context.Context, querier reader, id string, boundary *int64, inh
 	seen[id] = true
 	var model, effort string
 	if !inheritedOnly {
-		err := querier.QueryRowContext(ctx, `SELECT `+runModel+`,coalesce(r.effort,'') FROM runs r JOIN events e ON e.run_id=r.id WHERE r.conversation_id=? AND e.kind='run_started' AND (? IS NULL OR e.id<=?) ORDER BY e.id DESC LIMIT 1`, id, boundary, boundary).Scan(&model, &effort)
+		err := querier.QueryRowContext(ctx, `SELECT `+runModel+`,coalesce(r.effort,'') FROM runs r JOIN events e ON e.conversation_id=r.conversation_id AND e.run_id=r.id WHERE e.conversation_id=? AND e.kind='run_started' AND (? IS NULL OR e.id<=?) ORDER BY e.id DESC LIMIT 1`, id, boundary, boundary).Scan(&model, &effort)
 		if err == nil {
 			return model, effort, nil
 		}

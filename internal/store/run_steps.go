@@ -8,10 +8,13 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
 )
 
+// completedTurnsQuery counts the assistant turns of a run. The events of a run come after its run_started event, so the lookup skips the history before it.
+const completedTurnsQuery = `SELECT count(*) FROM events WHERE conversation_id=?1 AND run_id=?2 AND kind='assistant_turn' AND id>(SELECT id FROM events WHERE conversation_id=?1 AND run_id=?2 AND kind='run_started' AND kind IN ('run_started','user_message','run_finished'))`
+
 // CompletedTurns counts the model turns a run completed. It excludes interrupted partial responses and provider retries, so completion summaries report only finished work.
 func (store *Store) CompletedTurns(ctx context.Context, conversation, run string) (int, error) {
 	var count int
-	err := store.DB.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE conversation_id=? AND run_id=? AND kind='assistant_turn'`, conversation, run).Scan(&count)
+	err := store.DB.QueryRowContext(ctx, completedTurnsQuery, conversation, run).Scan(&count)
 	return count, err
 }
 

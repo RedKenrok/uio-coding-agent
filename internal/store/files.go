@@ -245,14 +245,14 @@ func (store *Store) FileRunIDs(ctx context.Context) (map[string]bool, error) {
 // ForkPoint returns the key of the run_finished event just before run started, the boundary a fork takes to leave the run out, or "" when the run was the conversation's first.
 func (store *Store) ForkPoint(ctx context.Context, conversation, run string) (string, error) {
 	var boundary sql.NullString
-	err := store.DB.QueryRowContext(ctx, `SELECT (SELECT key FROM events WHERE id=(SELECT max(id) FROM events WHERE conversation_id=? AND kind='run_finished' AND id < (SELECT id FROM events WHERE conversation_id=? AND run_id=? AND kind='run_started')))`, conversation, conversation, run).Scan(&boundary)
+	err := store.DB.QueryRowContext(ctx, `SELECT (SELECT key FROM events WHERE id=(SELECT max(id) FROM events WHERE conversation_id=? AND kind='run_finished' AND id < (SELECT id FROM events WHERE conversation_id=? AND run_id=? AND kind='run_started' AND kind IN ('run_started','user_message','run_finished'))))`, conversation, conversation, run).Scan(&boundary)
 	return boundary.String, err
 }
 
 // RunStartEvent returns the key of the run_started event for run in conversation, so rewind can branch before the very first run when ForkPoint is empty.
 func (store *Store) RunStartEvent(ctx context.Context, conversation, run string) (string, error) {
 	var key sql.NullString
-	err := store.DB.QueryRowContext(ctx, `SELECT key FROM events WHERE conversation_id=? AND run_id=? AND kind='run_started'`, conversation, run).Scan(&key)
+	err := store.DB.QueryRowContext(ctx, `SELECT key FROM events WHERE conversation_id=? AND run_id=? AND kind='run_started' AND kind IN ('run_started','user_message','run_finished')`, conversation, run).Scan(&key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
