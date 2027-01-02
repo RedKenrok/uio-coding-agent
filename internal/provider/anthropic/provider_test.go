@@ -325,6 +325,22 @@ func TestStructuredOutputField(t *testing.T) {
 	}
 }
 
+// TestHiddenOutputIsReported protects long thinking and long tool input from the stall limit: each of their deltas is reported as output, without text to show, while a ping is not.
+func TestHiddenOutputIsReported(t *testing.T) {
+	var reported []string
+	stream := "data: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n" +
+		"data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\"}}\n\n" +
+		"data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"hm\"}}\n\n" +
+		"data: {\"type\":\"ping\"}\n\n" +
+		"data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t\",\"name\":\"bash\",\"input\":{}}}\n\n" +
+		"data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\"}}\n\n"
+	// The stream stops early, so only what was reported until then matters.
+	_, _ = (&Provider{}).Stream(strings.NewReader(stream), func(text string) { reported = append(reported, text) })
+	if len(reported) != 4 || strings.Join(reported, "") != "" {
+		t.Fatalf("reported %q, want two block starts and two deltas without text", reported)
+	}
+}
+
 // TestUnknownDeltaTypes protects answers from a newer API: a delta type uio does not know is ignored in a text block, so the answer completes, but refused in a tool block, whose input is what runs.
 func TestUnknownDeltaTypes(t *testing.T) {
 	start := "data: {\"type\":\"message_start\",\"message\":{\"id\":\"newer\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"

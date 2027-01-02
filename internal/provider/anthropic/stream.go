@@ -162,6 +162,10 @@ func (stream *messageStream) blockDelta(event messageEvent) error {
 		return err
 	}
 	deltaType := fieldType(event.Delta)
+	// Thinking and tool input show that the model still works, so they count as output although no text is shown.
+	if deltaType != "text_delta" {
+		stream.delta("")
+	}
 	if deltaType == "input_json_delta" {
 		if fieldType(current.Fields) != "tool_use" {
 			return errors.New("input delta for non-tool block")

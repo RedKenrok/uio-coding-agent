@@ -14,23 +14,34 @@ import (
 // errIdle is the cancellation cause the idle watch gives an attempt's context, so a failed read can tell silence from the run's own cancellation.
 var errIdle = errors.New("provider idle")
 
-// idleWatch cancels an attempt's context when no byte arrived for the idle limit. Every read that returns bytes starts the limit again.
+// errStalled is the cancellation cause for an attempt whose connection stayed alive without any output from the model.
+var errStalled = errors.New("provider stalled")
+
+// idleWatch cancels an attempt's context when no byte arrived for the idle limit, or no output for the stall limit. Every read that returns bytes starts the idle limit again. Only output starts the stall limit again, because a broken connection can keep sending keepalive messages.
 type idleWatch struct {
-	context context.Context
-	limit   time.Duration
-	timer   *time.Timer
-	once    sync.Once
-	cancel  context.CancelCauseFunc
+	context    context.Context
+	limit      time.Duration
+	timer      *time.Timer
+	stallLimit time.Duration
+	stallTimer *time.Timer
+	once       sync.Once
+	cancel     context.CancelCauseFunc
 }
 
-// watchIdle starts the idle limit of one attempt, from the moment the request is sent.
-func watchIdle(ctx context.Context, cancel context.CancelCauseFunc, limit time.Duration) *idleWatch {
-	watch := &idleWatch{context: ctx, limit: limit, cancel: cancel}
+// watchIdle starts the idle and the stall limit of one attempt, from the moment the request is sent.
+func watchIdle(ctx context.Context, cancel context.CancelCauseFunc, limit, stallLimit time.Duration) *idleWatch {
+	watch := &idleWatch{context: ctx, limit: limit, stallLimit: stallLimit, cancel: cancel}
 	watch.timer = time.AfterFunc(limit, func() { cancel(errIdle) })
+	watch.stallTimer = time.AfterFunc(stallLimit, func() { cancel(errStalled) })
 	return watch
 }
 
-// reset starts the limit again after the provider sent bytes.
+// progress starts the stall limit again after the model sent output: text, reasoning or a part of a tool call.
+func (watch *idleWatch) progress() {
+	watch.stallTimer.Reset(watch.stallLimit)
+}
+
+// reset starts the idle limit again after the provider sent bytes.
 func (watch *idleWatch) reset() {
 	watch.timer.Reset(watch.limit)
 }
@@ -39,17 +50,22 @@ func (watch *idleWatch) reset() {
 func (watch *idleWatch) stop() {
 	watch.once.Do(func() {
 		watch.timer.Stop()
+		watch.stallTimer.Stop()
 		watch.cancel(context.Canceled)
 	})
 }
 
-// fired reports whether the attempt ended because the provider stayed silent.
+// fired reports whether the attempt ended because the provider stayed silent or stalled.
 func (watch *idleWatch) fired() bool {
-	return errors.Is(context.Cause(watch.context), errIdle)
+	cause := context.Cause(watch.context)
+	return errors.Is(cause, errIdle) || errors.Is(cause, errStalled)
 }
 
-// err is the provider failure of a silent attempt. A stalled connection is the provider's or the network's fault, so it carries the cause that scripts retry.
+// err is the provider failure of a silent or stalled attempt. A stalled connection is the provider's or the network's fault, so it carries the cause that scripts retry.
 func (watch *idleWatch) err() error {
+	if errors.Is(context.Cause(watch.context), errStalled) {
+		return &core.ProviderError{Cause: core.CauseProviderUnavailable, Err: fmt.Errorf("provider kept the connection open but sent no output for %s", watch.stallLimit)}
+	}
 	return &core.ProviderError{Cause: core.CauseProviderUnavailable, Err: fmt.Errorf("provider sent nothing for %s", watch.limit)}
 }
 

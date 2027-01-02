@@ -194,7 +194,11 @@ Each protocol has its own replay rules:
 
 Provider requests have no total timeout, because a long answer may stream for longer than any fixed limit. When `limits.timeout_seconds` is set, the run's deadline bounds the whole request. Silence is limited instead.
 
-`transport.IdleTimeout` is 7 minutes. This is longer than the slowest first byte seen, 389 seconds from Gemini. It runs from the moment a request is sent. It starts again on every read of the body that returns bytes. Keepalive comments and pings count as bytes, so a stalled stream that still sends them ends only at the run deadline, if one is set, or when the user stops the run. When it runs out, the context of the attempt is cancelled. The attempt fails as `provider.unavailable` (`internal/provider/transport/idle.go`).
+`transport.IdleTimeout` is 7 minutes. This is longer than the slowest first byte seen, 389 seconds from Gemini. It runs from the moment a request is sent. It starts again on every read of the body that returns bytes. When it runs out, the context of the attempt is cancelled. The attempt fails as `provider.unavailable` (`internal/provider/transport/idle.go`).
+
+Keepalive comments and pings count as bytes, so a broken connection that still sends them never reaches that limit. `transport.StallTimeout` covers it: 30 minutes without output from the model. It also runs from the moment a request is sent. Only output starts it again: text, reasoning, or a part of a tool call, which each adapter reports through its `delta` function. When it runs out, the attempt also fails as `provider.unavailable`. The limit is this long because a model can think for a long time while the provider sends only keepalives.
+
+For both limits, a stream that failed before any output is retried once. A stream that failed after output is not.
 
 ### Retries
 
