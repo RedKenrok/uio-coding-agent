@@ -76,9 +76,9 @@ func compactNow(ctx context.Context, dependencies Dependencies, heldLease *lease
 	admission := prepared.admission
 	admission.Tools = catalog.Tools.Enabled
 	admission.MaxSteps = 0
-	timeout := time.Duration(catalog.Limits.RunTimeout) * time.Second
-	admission.DeadlineMS = time.Now().Add(timeout).UnixMilli()
-	runContext, cancel := context.WithTimeout(ctx, timeout)
+	deadlineMS, timeout := runDeadline(catalog.Limits.RunTimeout, nil, time.Now())
+	admission.DeadlineMS = deadlineMS
+	runContext, cancel := withRunTimeout(ctx, timeout)
 	defer cancel()
 	run, err := conversationStore.AdmitCompaction(runContext, admission, heldLease.owner)
 	if err != nil {

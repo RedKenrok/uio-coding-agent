@@ -26,6 +26,7 @@ type Limits struct {
 	ResponseBytes int64 `toml:"-"`
 	Skills        int   `toml:"-"`
 
+	// MaxSteps and RunTimeout bound one prompt; zero means no limit.
 	MaxSteps   int `toml:"max_steps"`
 	RunTimeout int `toml:"timeout_seconds"`
 	// TokenBudget bounds the billed tokens of one primary run; zero means no limit.
@@ -306,7 +307,7 @@ func Path() (string, error) {
 
 // Defaults are the built-in settings that every settings file is merged over.
 func Defaults() Settings {
-	settings := Settings{Model: "openai/gpt-6-sol", Limits: Limits{MaxSteps: 50, RunTimeout: 1800, MaxOutput: 32768, MaxContext: 272000}}
+	settings := Settings{Model: "openai/gpt-6-sol", Limits: Limits{MaxOutput: 32768, MaxContext: 272000}}
 	settings.Subagents.MaxTokens, settings.Subagents.MaxCount = 2000000, 4
 	settings.Tools.OutputTokens, settings.Tools.TimeoutSeconds, settings.Tools.MaxParallel = 8192, 300, 8
 	settings.Tools.Enabled = true

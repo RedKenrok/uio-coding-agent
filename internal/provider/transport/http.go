@@ -77,7 +77,7 @@ func (options Options) EffortValue() string {
 	return options.Effort
 }
 
-// IdleTimeout is how long a provider may stay silent, before the response headers or between two reads of the body, before the attempt counts as broken. A total timeout would cut off long answers that stream steadily, so only silence is limited, and the run's deadline bounds the whole request. It is longer than the slowest first byte seen from a provider, 389 seconds from Gemini with high effort.
+// IdleTimeout is how long a provider may stay silent, before the response headers or between two reads of the body, before the attempt counts as broken. A total timeout would cut off long answers that stream steadily, so only silence is limited. A run deadline, if one is set, bounds the whole request. It is longer than the slowest first byte seen from a provider, 389 seconds from Gemini with high effort.
 const IdleTimeout = 7 * time.Minute
 
 // Client returns the HTTP client for provider requests. A service redirect is not an authorized destination for credentials or conversation contents, so redirects are never followed. The client has no total timeout, because an answer may stream for longer than any fixed limit; Send limits silence instead.

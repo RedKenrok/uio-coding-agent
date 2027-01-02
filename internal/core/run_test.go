@@ -107,6 +107,27 @@ func TestTokenBudgetAllowsForPrefixCacheMiss(t *testing.T) {
 	}
 }
 
+// patientProvider calls a tool in each of its first requests and answers in the one after them.
+type patientProvider struct{ requests, calls int }
+
+// Next counts the request and answers with a tool call until the calls are used up.
+func (provider *patientProvider) Next(context.Context, Request, func(string)) (Turn, error) {
+	provider.requests++
+	if provider.requests > provider.calls {
+		return Turn{Text: "done"}, nil
+	}
+	return Turn{Calls: []Call{{ID: "tool"}}}, nil
+}
+
+// TestZeroStepsMeansNoLimit protects the default of a prompt: without a step limit, a run goes on until the model answers.
+func TestZeroStepsMeansNoLimit(t *testing.T) {
+	provider := &patientProvider{calls: 200}
+	loop := Loop{Store: &budgetStore{}, Provider: provider, Tool: budgetTool{}, Pause: func(context.Context, string) error { return nil }}
+	if code, err := runCode(withSteps(loop, 0), context.Background(), Run{Tools: true}); code != ExitSuccess || err != nil || provider.requests != 201 {
+		t.Fatal(code, err, provider.requests)
+	}
+}
+
 // cachedProvider answers every request with a fully cached input, so each request only bills its output.
 type cachedProvider struct{ requests int }
 

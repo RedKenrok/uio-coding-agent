@@ -24,10 +24,10 @@ type CurrentBudget struct {
 	Run        string `json:"run_id"`
 	Sampled    int64  `json:"sampled_at_ms"`
 	Steps      int    `json:"steps_used"`
-	StepLimit  int    `json:"step_limit"`
-	StepsLeft  int    `json:"steps_remaining"`
-	Deadline   int64  `json:"deadline_ms"`
-	TimeLeft   int64  `json:"remaining_ms"`
+	StepLimit  *int   `json:"step_limit"`
+	StepsLeft  *int   `json:"steps_remaining"`
+	Deadline   *int64 `json:"deadline_ms"`
+	TimeLeft   *int64 `json:"remaining_ms"`
 	TokenLimit *int64 `json:"token_limit"`
 	Billed     *int64 `json:"billed_tokens"`
 	TokensLeft *int64 `json:"remaining_tokens"`
@@ -37,7 +37,7 @@ type CurrentBudget struct {
 
 // CurrentBudget uses the same ledger and child cap accounting as admission in one read transaction.
 func (store *Store) CurrentBudget(ctx context.Context, parent Parent) (CurrentBudget, error) {
-	result := CurrentBudget{Run: parent.Run, StepLimit: parent.MaxSteps, Deadline: parent.Deadline}
+	result := CurrentBudget{Run: parent.Run}
 	connection, err := store.DB.Conn(ctx)
 	if err != nil {
 		return result, err
@@ -45,11 +45,17 @@ func (store *Store) CurrentBudget(ctx context.Context, parent Parent) (CurrentBu
 	defer func() { _ = connection.Close() }()
 	err = readConnection(ctx, connection, func(connection *sql.Conn) error {
 		result.Sampled = time.Now().UnixMilli()
-		result.TimeLeft = max(0, result.Deadline-result.Sampled)
+		if parent.Deadline > 0 {
+			left := max(0, parent.Deadline-result.Sampled)
+			result.Deadline, result.TimeLeft = &parent.Deadline, &left
+		}
 		if err := connection.QueryRowContext(ctx, `SELECT token_limit,(SELECT count(*) FROM events WHERE conversation_id=r.conversation_id AND run_id=r.id AND kind='assistant_turn' AND id>(SELECT b.id FROM events b WHERE b.conversation_id=r.conversation_id AND b.run_id=r.id AND b.kind='run_started' AND b.kind IN ('run_started','user_message','run_finished'))),(SELECT count(*) FROM provider_requests WHERE run_id=r.id AND status='pending') FROM runs r WHERE id=? AND conversation_id=? AND finished_at_ms IS NULL`, parent.Run, parent.Conversation).Scan(&result.TokenLimit, &result.Steps, &result.Pending); err != nil {
 			return err
 		}
-		result.StepsLeft = max(0, result.StepLimit-result.Steps)
+		if parent.MaxSteps > 0 {
+			left := max(0, parent.MaxSteps-result.Steps)
+			result.StepLimit, result.StepsLeft = &parent.MaxSteps, &left
+		}
 		requests, err := runLedger(ctx, connection, parent.Run)
 		if err != nil {
 			return err

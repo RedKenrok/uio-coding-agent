@@ -188,6 +188,37 @@ func TestInterruptedDistinguishesStartedCalls(t *testing.T) {
 	}
 }
 
+// TestRunDeadlineWithoutLimits protects what ends a run: nothing without a timeout, its own timeout, and the deadline of its root run whenever that comes first or is the only one.
+func TestRunDeadlineWithoutLimits(t *testing.T) {
+	base := time.Unix(1_700_000_000, 0)
+	root := &store.Parent{Deadline: base.Add(time.Minute).UnixMilli()}
+	for _, testCase := range []struct {
+		name      string
+		timeout   int
+		parent    *store.Parent
+		remaining time.Duration
+	}{
+		{"primary without a timeout", 0, nil, 0},
+		{"primary with a timeout", 30, nil, 30 * time.Second},
+		{"subagent and root without a timeout", 0, &store.Parent{}, 0},
+		{"subagent with a timeout under a root without one", 30, &store.Parent{}, 30 * time.Second},
+		{"subagent without a timeout", 0, root, time.Minute},
+		{"subagent with a longer timeout", 90, root, time.Minute},
+		{"subagent with a shorter timeout", 30, root, 30 * time.Second},
+	} {
+		deadline, remaining := runDeadline(testCase.timeout, testCase.parent, base)
+		if testCase.remaining == 0 {
+			if deadline != 0 || remaining != nil {
+				t.Errorf("%s: deadline %d, remaining %v", testCase.name, deadline, remaining)
+			}
+			continue
+		}
+		if remaining == nil || timeoutSeconds(testCase.timeout, testCase.parent, base) != int(testCase.remaining/time.Second) || *remaining != testCase.remaining || deadline != base.Add(testCase.remaining).UnixMilli() {
+			t.Errorf("%s: deadline %d, remaining %v", testCase.name, deadline, remaining)
+		}
+	}
+}
+
 // TestRemainingUntilClampsClockJumps protects subagent timeout derivation against wall-clock jumps: a past deadline clamps to zero and a clock jump backward clamps to the configured limit.
 func TestRemainingUntilClampsClockJumps(t *testing.T) {
 	base := time.Unix(1_700_000_000, 0)

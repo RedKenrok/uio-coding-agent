@@ -82,9 +82,9 @@ var Flags = []Flag{
 		options.Schema = value
 		return nil
 	}},
-	{Names: []string{"--max-steps"}, Value: "N", Help: "step limit", misuse: runOption, set: setMaxSteps},
-	{Names: []string{"--max-tokens"}, Value: "N", Help: "billed token limit", misuse: runOption, set: setMaxTokens},
-	{Names: []string{"--timeout"}, Value: "SECONDS", Help: "run timeout", misuse: runOption, set: setTimeout},
+	{Names: []string{"--max-steps"}, Value: "N", Help: "step limit, 0 for none", misuse: runOption, set: setMaxSteps},
+	{Names: []string{"--max-tokens"}, Value: "N", Help: "billed token limit, 0 for none", misuse: runOption, set: setMaxTokens},
+	{Names: []string{"--timeout"}, Value: "SECONDS", Help: "run timeout, 0 for none", misuse: runOption, set: setTimeout},
 	{Names: []string{"--wait"}, Value: "SECONDS", OptionalValue: true, Help: "wait for a busy conversation up to SECONDS (default 60)", misuse: runOption, set: setWait},
 	{Names: []string{"--output"}, Value: "FILE", Path: "file", Help: "write the final answer to FILE on success", misuse: "--output requires a prompt or retry", set: func(options *Options, value string) error {
 		if value == "" {
@@ -269,17 +269,26 @@ func positive(flag, value string) (int64, error) {
 	return number, nil
 }
 
-// setMaxSteps stores --max-steps as an override of the step limit, rejecting values that are not positive whole numbers.
+// limit parses the value of a flag that bounds a run. Zero means no limit, so a flag can also lift a limit of the settings.
+func limit(flag, value string) (int64, error) {
+	number, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || number < 0 || number > config.MaxLimit {
+		return 0, fmt.Errorf("%s must be a whole number from 0 (no limit) to %d", flag, config.MaxLimit)
+	}
+	return number, nil
+}
+
+// setMaxSteps stores --max-steps as an override of the step limit.
 func setMaxSteps(options *Options, value string) error {
-	number, err := positive("--max-steps", value)
+	number, err := limit("--max-steps", value)
 	steps := int(number)
 	options.Overrides.MaxSteps = &steps
 	return err
 }
 
-// setMaxTokens stores --max-tokens as an override, rejecting values that are not positive whole numbers.
+// setMaxTokens stores --max-tokens as an override of the token limit.
 func setMaxTokens(options *Options, value string) error {
-	number, err := positive("--max-tokens", value)
+	number, err := limit("--max-tokens", value)
 	options.Overrides.MaxTokens = &number
 	return err
 }
@@ -319,7 +328,7 @@ func setNetwork(options *Options, value string) error {
 
 // setTimeout parses --timeout, which is given in seconds.
 func setTimeout(options *Options, value string) error {
-	number, err := positive("--timeout", value)
+	number, err := limit("--timeout", value)
 	seconds := int(number)
 	options.Overrides.Timeout = &seconds
 	return err

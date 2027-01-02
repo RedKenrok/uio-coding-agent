@@ -93,7 +93,7 @@ func TestModelListProblemsSayWhatToDo(t *testing.T) {
 func TestSettingsDescribeAndSuggestions(t *testing.T) {
 	fixture := setup(t)
 	output, _ := fixture.run(0, "settings", "describe")
-	for _, want := range []string{"Top level:", "limits:", "max_steps = 50", "Most provider requests one prompt may make.", "retention.inactive_days = 30"} {
+	for _, want := range []string{"Top level:", "limits:", "max_steps = 0", "Most provider requests one prompt may make; 0 means no limit.", "retention.inactive_days = 30"} {
 		if !strings.Contains(output, want) {
 			t.Fatal(want, output)
 		}

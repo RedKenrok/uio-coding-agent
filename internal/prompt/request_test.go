@@ -20,8 +20,9 @@ func TestContextSettingNotices(t *testing.T) {
 	changed.ToolTimeout = 5
 	changed.MaxParallel = 2
 	changed.TokenBudget = 9007199254740993
+	changed.MaxSteps = 0
 	text := strings.Join(settingNotices(&initial, changed, true, "primary"), "\n")
-	for _, expected := range []string{"tool timeout seconds changed: 600 -> 5", "9007199254740993", "max parallel commands changed: 8 -> 2"} {
+	for _, expected := range []string{"tool timeout seconds changed: 600 -> 5", "token budget changed: no limit -> 9007199254740993", "max steps changed: 50 -> no limit", "max parallel commands changed: 8 -> 2"} {
 		if !strings.Contains(text, expected) {
 			t.Fatal(text, expected)
 		}

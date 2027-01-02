@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
 	"github.com/RedKenrok/uio-coding-agent/internal/core"
@@ -193,7 +194,7 @@ func PreviewPrompt(ctx context.Context, dependencies Dependencies, request Previ
 		Limits: previewLimits{
 			MaxSteps:        catalog.Limits.MaxSteps,
 			MaxTokens:       catalog.Limits.TokenBudget,
-			TimeoutSeconds:  catalog.Limits.RunTimeout,
+			TimeoutSeconds:  timeoutSeconds(catalog.Limits.RunTimeout, dependencies.Parent, time.Now()),
 			MaxOutputTokens: catalog.Limits.MaxOutput,
 		},
 		Trust:  trust,
@@ -372,7 +373,13 @@ func printPreview(dependencies Dependencies, report previewReport) {
 		}
 		presentation.Println("Hooks: " + strings.Join(parts, " | "))
 	}
-	presentation.Println(fmt.Sprintf("Limits: max_steps=%d, max_tokens=%d, timeout=%ds, max_output_tokens=%d",
-		report.Limits.MaxSteps, report.Limits.MaxTokens, report.Limits.TimeoutSeconds, report.Limits.MaxOutputTokens))
+	bounded := func(limit int64, unit string) string {
+		if limit == 0 {
+			return "none"
+		}
+		return fmt.Sprint(limit) + unit
+	}
+	presentation.Println(fmt.Sprintf("Limits: max_steps=%s, max_tokens=%s, timeout=%s, max_output_tokens=%d",
+		bounded(int64(report.Limits.MaxSteps), ""), bounded(report.Limits.MaxTokens, ""), bounded(int64(report.Limits.TimeoutSeconds), "s"), report.Limits.MaxOutputTokens))
 	presentation.Println("Trust: directory " + report.Trust.Directory + "; project settings " + report.Trust.Settings)
 }

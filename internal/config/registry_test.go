@@ -55,7 +55,7 @@ func TestValidationReadsTableBounds(t *testing.T) {
 	for _, change := range []func(*Settings){
 		func(settings *Settings) { settings.Output.Theme = "blue" },
 		func(settings *Settings) { settings.Output.Verbosity = "loud" },
-		func(settings *Settings) { settings.Limits.MaxSteps = 0 },
+		func(settings *Settings) { settings.Limits.MaxSteps = -1 },
 		func(settings *Settings) { settings.Subagents.MaxCount = MaxLimit + 1 },
 		func(settings *Settings) { settings.Limits.TokenBudget = -1 },
 		func(settings *Settings) { settings.Retention.DeletedDays = maxRetentionDays + 1 },

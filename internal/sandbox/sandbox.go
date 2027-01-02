@@ -459,20 +459,23 @@ func ProjectFolder(dataDirectory, root string) string {
 	return filepath.Join(dataDirectory, "sandbox", hex.EncodeToString(digest[:8]))
 }
 
-// Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary folder of a run older than the longest a run may last, which a run that crashed left behind, and the copies of changed protected paths that a run kept for the user, after the same time. The output folder of a run of that age is listed as well, and so is a link to a private home, a temporary folder or an output folder that is gone.
-func Leftovers(dataDirectory string, workDirectories []string, runTimeout time.Duration, now time.Time) []string {
+// runFolderAge is how long the folder of a run that is not active stays, so a folder that is only just left behind is not removed while its run still ends.
+const runFolderAge = 30 * time.Minute
+
+// Leftovers lists the sandbox folders that nothing uses any more: the whole folder of a project that no stored conversation works in, with its private home, the temporary, output and session folder of a run that is not in activeRuns and whose folder is older than runFolderAge, which a run that crashed left behind. Also listed is a link to a private home, a temporary folder or an output folder that is gone.
+func Leftovers(dataDirectory string, workDirectories, activeRuns []string, now time.Time) []string {
 	used := usedProjects(dataDirectory, workDirectories)
 	base := filepath.Join(dataDirectory, "sandbox")
 	projects, _ := os.ReadDir(base)
-	leftovers := append(unusedLinks(dataDirectory), expiredRuns(outputFolders(dataDirectory), runTimeout, now)...)
-	leftovers = append(leftovers, expiredRuns(filepath.Dir(SessionFolder(dataDirectory, "run")), runTimeout, now)...)
+	leftovers := append(unusedLinks(dataDirectory), expiredRuns(outputFolders(dataDirectory), activeRuns, now)...)
+	leftovers = append(leftovers, expiredRuns(filepath.Dir(SessionFolder(dataDirectory, "run")), activeRuns, now)...)
 	for _, project := range projects {
 		folder := filepath.Join(base, project.Name())
 		if !used[folder] {
 			leftovers = append(leftovers, folder)
 			continue
 		}
-		leftovers = append(leftovers, expiredRuns(filepath.Join(folder, "tmp"), runTimeout, now)...)
+		leftovers = append(leftovers, expiredRuns(filepath.Join(folder, "tmp"), activeRuns, now)...)
 	}
 	return leftovers
 }
@@ -495,12 +498,15 @@ func usedProjects(dataDirectory string, workDirectories []string) map[string]boo
 	return used
 }
 
-// expiredRuns lists the folders in parent, one for each run, that are older than the longest a run may last.
-func expiredRuns(parent string, runTimeout time.Duration, now time.Time) []string {
+// expiredRuns lists the folders in parent, one for each run and named after it, that are older than runFolderAge and whose run is not active.
+func expiredRuns(parent string, activeRuns []string, now time.Time) []string {
 	var expired []string
 	runs, _ := os.ReadDir(parent)
 	for _, run := range runs {
-		if info, err := run.Info(); err == nil && info.ModTime().Before(now.Add(-runTimeout)) {
+		if slices.Contains(activeRuns, run.Name()) {
+			continue
+		}
+		if info, err := run.Info(); err == nil && info.ModTime().Before(now.Add(-runFolderAge)) {
 			expired = append(expired, filepath.Join(parent, run.Name()))
 		}
 	}

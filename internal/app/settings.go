@@ -370,7 +370,7 @@ func selectedKeys(options cli.Options) []string {
 	return nil
 }
 
-// derivedSettings adds what a run would derive from the settings: the plan's values, the starting choice for new subagents and, for a child, the deadline it shares with its root run.
+// derivedSettings adds what a run would derive from the settings: the plan's values, the starting choice for new subagents and, for a child, the deadline it shares with its root run, if that has one.
 func derivedSettings(catalog models.Catalog, parent *store.Parent, historical *store.SubagentChoice) (map[string]any, error) {
 	plan, err := catalog.Plan(catalog.Model, catalog.Effort)
 	if err != nil {
@@ -379,9 +379,11 @@ func derivedSettings(catalog models.Catalog, parent *store.Parent, historical *s
 	derived := catalog.Derived(plan)
 	childModel, childEffort, err := catalog.SubagentChoice(plan.Model, catalog.Effort)
 	if parent != nil {
-		derived["root_deadline_ms"] = parent.Deadline
-		// Rounded up, so a root with any time left never reads as zero seconds.
-		derived["remaining_root_seconds"] = max(int64(0), (time.Until(time.UnixMilli(parent.Deadline)).Milliseconds()+999)/1000)
+		if parent.Deadline > 0 {
+			derived["root_deadline_ms"] = parent.Deadline
+			// Rounded up, so a root with any time left never reads as zero seconds.
+			derived["remaining_root_seconds"] = max(int64(0), (time.Until(time.UnixMilli(parent.Deadline)).Milliseconds()+999)/1000)
+		}
 		derived["root_run_id"] = parent.Run
 		if parent.Model != "" {
 			childModel, childEffort, err = parent.Model, parent.Effort, nil

@@ -403,7 +403,7 @@ func TestSocketAtFullPath(t *testing.T) {
 	if err := Remove(space.policy.Temporary); err != nil {
 		t.Fatal(err)
 	}
-	if leftovers := Leftovers(data, []string{space.project}, time.Hour, time.Now()); !slices.Contains(leftovers, link) {
+	if leftovers := Leftovers(data, []string{space.project}, nil, time.Now()); !slices.Contains(leftovers, link) {
 		t.Fatalf("leftovers %v", leftovers)
 	}
 }

@@ -102,7 +102,7 @@ The model receives the tools `bash` and [`bash_session`](#bash_session). There a
 - `commands`: a list of one to `tools.max_parallel_commands` commands.
 - `timeout_seconds`: null uses the configured default timeout. A positive value replaces that timeout for each command of the call, also when it makes the timeout longer.
 
-The overall run deadline still applies. The [Bash tool reference](../reference/bash-tool.md) has the exact schema and result format.
+A run deadline, if one is set, still applies. The [Bash tool reference](../reference/bash-tool.md) has the exact schema and result format.
 
 Each command runs as `bash -c <command>`. This is not a login shell. The `-l` option reads the shell profiles again on every call, which is slow and has side effects. It is also not needed, because the environment is already the user's: `uio` was started from the user's shell. The command:
 
@@ -135,7 +135,7 @@ When the supervisor cannot start the shell or set up delegation, it writes the c
 
 A command can reach its own timeout or the total output limit. Then `Launch` stops the process group, drains what the command printed and returns a result with the status `timed_out` or `output_limit` and exit code 124. It does not return an error, so the run continues. The run deadline also gives a result, with the status `deadline`, so the command keeps its output and the time it ran. The loop records that result with a context that the deadline did not cancel, and the next request ends the run. An interruption still returns an error, and finalization records the outcome as unknown. Project checks use the same statuses to report a check that was stopped.
 
-A command that runs a subagent is not stopped at the command timeout while the subagent works. A subagent has its own deadline and the run's, and its answer is what the parent waits for. When the timeout passes, `Launch` asks the store for unfinished subagent runs of the run whose owner process is in the command's process group. While there is one, it checks again every second. When a check finds that the last one has ended, the command gets its full timeout again, because the time of the subagent used it up. So `uio "fix it"; make test` has the whole timeout for `make test`. This happens after each subagent that outlived a timeout. A subagent that ends before the timeout still counts against it. The run deadline bounds the whole command.
+A command that runs a subagent is not stopped at the command timeout while the subagent works. A subagent is bounded by its own limits and those of the run, and its answer is what the parent waits for. When the timeout passes, `Launch` asks the store for unfinished subagent runs of the run whose owner process is in the command's process group. While there is one, it checks again every second. When a check finds that the last one has ended, the command gets its full timeout again, because the time of the subagent used it up. So `uio "fix it"; make test` has the whole timeout for `make test`. This happens after each subagent that outlived a timeout. A subagent that ends before the timeout still counts against it. A run deadline, if one is set, bounds the whole command.
 
 A stopped subagent gets SIGTERM from up to three places: its process group, its supervisor, and the server of its caller. `interruptible` treats a repeated SIGTERM or SIGHUP within one second as the same stop, so the subagent finishes its run as `cancelled` and frees its place in the pool. A second SIGINT still ends uio at once.
 
@@ -590,7 +590,7 @@ A refused request exits 5, or 2 for arguments that do not parse, with an `error:
 - Trust in a project settings file is stored per resolved path with the SHA-256 of the bytes that uio loaded (`config.Loaded.ProjectHash`, the `trusted_settings` table). So a changed file, or a new file in a subfolder of a trusted directory, asks again. `usecase.confirm` asks one question for the directory and the file together when both need it.
 - `sandbox.Describe` gives `uio status` and `uio doctor` the state, the problem and the gaps.
 - `sandbox.IdleCaches` gives `uio cleanup` the private caches of projects without a turn for `sandbox.IdleCacheAge` and without a lease. Five days is the time after which Go removes unused build results. Commands can write in the private home, so the removal goes through `os.Root`, which follows no link out of it.
-- `sandbox.Leftovers` gives `uio cleanup` two kinds of folders: project folders whose hash matches no stored conversation's project root, and run folders (`tmp/RUN`) older than the run timeout.
+- `sandbox.Leftovers` gives `uio cleanup` two kinds of folders: project folders whose hash matches no stored conversation's project root, and the temporary, output and session folders of runs that `Store.ActiveRuns` does not list, when they are older than `runFolderAge` (30 minutes). A run can last without a limit, so the age of its folder does not show that it ended.
 - The run's own temporary folder is removed with `sandbox.Remove` when the run ends. `sandbox.Remove` makes read-only folders writable when a plain removal fails. `GOFLAGS=-modcacherw` keeps Go's module cache in a private home removable.
 
 Tests of the sandbox:

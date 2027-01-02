@@ -253,7 +253,7 @@ func TestJavaBuildVariables(t *testing.T) {
 	if strings.Contains(value("MAVEN_OPTS"), "proxy") || value("NODE_USE_ENV_PROXY") != "" {
 		t.Fatalf("environment without a proxy %v", space.policy.Env)
 	}
-	if leftovers := Leftovers(space.options.DataDirectory, []string{space.project}, time.Hour, time.Now()); len(leftovers) != 0 {
+	if leftovers := Leftovers(space.options.DataDirectory, []string{space.project}, nil, time.Now()); len(leftovers) != 0 {
 		t.Errorf("leftovers of a project in use: %v", leftovers)
 	}
 	if err := space.policy.RemoveTemporary(); err != nil {
@@ -262,7 +262,7 @@ func TestJavaBuildVariables(t *testing.T) {
 	if err := Remove(ProjectFolder(space.options.DataDirectory, space.project)); err != nil {
 		t.Fatal(err)
 	}
-	if leftovers := Leftovers(space.options.DataDirectory, []string{space.project}, time.Hour, time.Now()); !slices.Equal(leftovers, []string{link}) {
+	if leftovers := Leftovers(space.options.DataDirectory, []string{space.project}, nil, time.Now()); !slices.Equal(leftovers, []string{link}) {
 		t.Errorf("leftovers %v, want the link %s", leftovers, link)
 	}
 }

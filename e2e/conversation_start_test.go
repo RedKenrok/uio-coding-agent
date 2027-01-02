@@ -98,6 +98,8 @@ func TestStartFlagsStay(t *testing.T) {
 		{[]string{"--max-steps", "5"}, "limits.max_steps", 5.0, []string{"--max-steps", "4"}, 4.0, "--max-steps 5"},
 		{[]string{"--max-tokens", "2000000"}, "limits.max_tokens", 2000000.0, []string{"--max-tokens", "900000"}, 900000.0, "--max-tokens 2000000"},
 		{[]string{"--timeout", "70"}, "limits.timeout_seconds", 70.0, []string{"--timeout", "60"}, 60.0, "--timeout 70"},
+		{[]string{"--timeout", "70"}, "limits.timeout_seconds", 70.0, []string{"--timeout", "0"}, 0.0, "--timeout 70"},
+		{[]string{"--max-steps", "0"}, "limits.max_steps", 0.0, []string{"--max-steps", "4"}, 4.0, "--max-steps 0"},
 		{[]string{"--quiet"}, "output.verbosity", "quiet", []string{"--verbose"}, "verbose", ""},
 		{[]string{"--verbose"}, "output.verbosity", "verbose", []string{"--set", "output.verbosity=tools"}, "tools", ""},
 		{[]string{"--set", "tools.timeout_seconds=40"}, "tools.timeout_seconds", 40.0, []string{"--set", "tools.timeout_seconds=30"}, 30.0, "--set tools.timeout_seconds=40"},
@@ -466,7 +468,7 @@ func TestRetryKeepsStart(t *testing.T) {
 	expectSetting(fixture, "retry --tools=on", "tools.enabled", true)
 	fixture.run(0, "second")
 	expectSetting(fixture, "prompt after a retry", "tools.enabled", false)
-	expectSetting(fixture, "prompt after a retry", "limits.max_steps", 50.0)
+	expectSetting(fixture, "prompt after a retry", "limits.max_steps", 0.0)
 	fixture.run(0, "--tools=on", "--network", "--max-steps", "4", "third")
 	fixture.run(0, "retry", "--repeat")
 	expectSetting(fixture, "retry of extra access", "tools.enabled", false)
@@ -484,7 +486,7 @@ func TestRetryKeepsStart(t *testing.T) {
 	fixture.run(0, "--trust", "first")
 	fixture.run(0, "retry", "--repeat", "--max-steps", "5")
 	fixture.run(0, "second")
-	expectSetting(fixture, "after a retry with a flag", "limits.max_steps", 50.0)
+	expectSetting(fixture, "after a retry with a flag", "limits.max_steps", 0.0)
 }
 
 // TestCompactUsesStart protects uio compact: its run has the token limit that the conversation started with.
@@ -551,7 +553,7 @@ func TestConversationWithoutStart(t *testing.T) {
 	}
 	fixture.run(0, "--max-steps", "6", "second")
 	fixture.run(0, "third")
-	expectSetting(fixture, "older conversation", "limits.max_steps", 50.0)
+	expectSetting(fixture, "older conversation", "limits.max_steps", 0.0)
 	if start := latestSettings(fixture, "primary").Start; len(start) != 0 {
 		t.Fatal(start)
 	}

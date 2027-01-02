@@ -363,8 +363,16 @@ func sandboxLeftovers(ctx context.Context, dependencies Dependencies, idleAge ti
 	if err != nil {
 		return nil, err
 	}
-	runTimeout := time.Duration(dependencies.Catalog.Limits.RunTimeout) * time.Second
-	folders := sandbox.Leftovers(dependencies.DataDirectory, directories, runTimeout, time.Now())
+	// A run may last without a limit, so only the store can tell that the folders of an old run are still in use.
+	runs, err := dependencies.Store.ActiveRuns(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	active := make([]string, 0, len(runs))
+	for _, run := range runs {
+		active = append(active, run.RunID)
+	}
+	folders := sandbox.Leftovers(dependencies.DataDirectory, directories, active, time.Now())
 	since := time.Now().Add(-idleAge).UnixMilli()
 	idleCaches := func() ([]sandbox.IdleCache, error) {
 		active, err := dependencies.Store.ActiveWorkDirectories(ctx, since)

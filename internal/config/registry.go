@@ -200,10 +200,10 @@ var scalars = []Entry{
 		value:   func(settings *Settings) any { return settings.Limits.MaxContext },
 	},
 	{Key: "limits.max_output_tokens", Summary: "Most tokens the model may write in one response, capped by the model's own limit.", Type: "integer", Unit: "tokens", Scope: "run", Minimum: bound(1), Maximum: bound(MaxLimit), value: func(settings *Settings) any { return settings.Limits.MaxOutput }},
-	{Key: "limits.max_steps", Summary: "Most provider requests one prompt may make.", Type: "integer", Scope: "run", Minimum: bound(1), Maximum: bound(MaxLimit), value: func(settings *Settings) any { return settings.Limits.MaxSteps }},
+	{Key: "limits.max_steps", Summary: "Most provider requests one prompt may make; 0 means no limit.", Type: "integer", Scope: "run", Minimum: bound(0), Maximum: bound(MaxLimit), value: func(settings *Settings) any { return settings.Limits.MaxSteps }},
 	// Token budgets count billed tokens across a whole run, which can exceed 32 bits.
-	{Key: "limits.max_tokens", Summary: "Billed tokens one primary run may use before it stops.", Type: "integer", Unit: "tokens", Scope: "run", Minimum: bound(0), Details: "Zero means no configured billed-token cap.", value: func(settings *Settings) any { return settings.Limits.TokenBudget }},
-	{Key: "limits.timeout_seconds", Summary: "Longest one prompt may run, including every request and command.", Type: "integer", Unit: "seconds", Scope: "run", Minimum: bound(1), Maximum: bound(MaxLimit), value: func(settings *Settings) any { return settings.Limits.RunTimeout }},
+	{Key: "limits.max_tokens", Summary: "Billed tokens one primary run may use before it stops; 0 means no limit.", Type: "integer", Unit: "tokens", Scope: "run", Minimum: bound(0), value: func(settings *Settings) any { return settings.Limits.TokenBudget }},
+	{Key: "limits.timeout_seconds", Summary: "Longest one prompt may run, including every request and command; 0 means no limit.", Type: "integer", Unit: "seconds", Scope: "run", Minimum: bound(0), Maximum: bound(MaxLimit), value: func(settings *Settings) any { return settings.Limits.RunTimeout }},
 	{Key: "model", Summary: "Model for new conversations, written as provider/model.", Type: "string", Scope: "conversation", value: func(settings *Settings) any { return settings.Model }},
 	{
 		Key:     "output.reasoning_summary",

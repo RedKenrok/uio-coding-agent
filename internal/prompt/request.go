@@ -302,9 +302,9 @@ func settingNotices(previous *store.ContextSettings, current store.ContextSettin
 	values := func(settings store.ContextSettings) map[string]any {
 		return map[string]any{
 			"model": settings.Model, "effort": settings.Effort,
-			"max_steps":    settings.MaxSteps,
-			"token_budget": settings.TokenBudget, "subagent_budget": settings.SubagentBudget,
-			"run_timeout_seconds": settings.RunTimeout, "tool_timeout_seconds": settings.ToolTimeout,
+			"max_steps":    limitOrNone(int64(settings.MaxSteps)),
+			"token_budget": limitOrNone(settings.TokenBudget), "subagent_budget": settings.SubagentBudget,
+			"run_timeout_seconds": limitOrNone(int64(settings.RunTimeout)), "tool_timeout_seconds": settings.ToolTimeout,
 			"tool_output_model_tokens": settings.ToolOutput, "tool_output_total_bytes": settings.ToolTotal,
 			"max_parallel_commands": settings.MaxParallel,
 			"max_output_tokens":     settings.MaxOutput,
@@ -344,4 +344,18 @@ func displaySetting(value any) any {
 		return "unset"
 	}
 	return value
+}
+
+// noLimit is how a notice names a limit that is off.
+type noLimit struct{}
+
+// String returns the text for the model.
+func (noLimit) String() string { return "no limit" }
+
+// limitOrNone returns the limit of a run for a notice. Zero means no limit, which a bare 0 would not tell the model.
+func limitOrNone(limit int64) any {
+	if limit == 0 {
+		return noLimit{}
+	}
+	return limit
 }

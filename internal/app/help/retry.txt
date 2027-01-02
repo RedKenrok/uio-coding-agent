@@ -18,8 +18,8 @@ stays in the history, so the model sees what it already did.
 Without --repeat, retry only sends a prompt whose run failed, stopped or was
 interrupted before it ran anything. It keeps stricter limits of the earlier
 run: no tools, fewer steps, fewer tokens, a shorter timeout and less network.
---tools and --network give access back for this run. Extra access that a flag
-gave to the earlier run alone is not renewed. The values that the conversation
-started with apply as for a prompt, and flags of a retry never change them. It
-never undoes files or reruns old tool calls. To change the model or the input,
-send a new prompt instead.
+--tools, --network and the limit flags lift these for this run. Extra access
+that a flag gave to the earlier run alone is not renewed. The values that the
+conversation started with apply as for a prompt, and flags of a retry never
+change them. It never undoes files or reruns old tool calls. To change the
+model or the input, send a new prompt instead.

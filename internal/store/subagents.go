@@ -18,10 +18,11 @@ type Parent struct {
 	Call         string
 	Role         core.RunRole
 	// Model and Effort are the root run's starting choice for new subagents. Model is empty when the root recorded none, which refuses delegation.
-	Model        string
-	Effort       string
-	Scope        string
-	Owner        procinfo.Identity
+	Model  string
+	Effort string
+	Scope  string
+	Owner  procinfo.Identity
+	// Deadline and MaxSteps are zero when the root run has no such limit.
 	Deadline     int64
 	Budget       int64
 	MaxSubagents int
@@ -59,7 +60,7 @@ func (store *Store) rootPolicy(ctx context.Context, querier reader, id string) (
 	if !alive || finished.Valid {
 		return parent, errors.New("root run is no longer active")
 	}
-	if parent.Role != core.RolePrimary || parent.Budget <= 0 || parent.MaxSubagents <= 0 || parent.Deadline <= 0 || parent.MaxSteps <= 0 {
+	if parent.Role != core.RolePrimary || parent.Budget <= 0 || parent.MaxSubagents <= 0 {
 		return parent, errors.New("root budget metadata is missing or invalid")
 	}
 	return parent, nil
@@ -199,7 +200,7 @@ func (store *Store) childTokenLimit(ctx context.Context, connection *sql.Conn, a
 		return 0, &core.LimitError{Kind: core.LimitParent, Message: err.Error()}
 	}
 	if policy.Role != core.RolePrimary || admission.Tools && !policy.Tools ||
-		admission.DeadlineMS <= 0 || admission.DeadlineMS > policy.Deadline ||
+		policy.Deadline > 0 && (admission.DeadlineMS <= 0 || admission.DeadlineMS > policy.Deadline) ||
 		admission.TokenLimit <= 0 || admission.TokenLimit > policy.Budget ||
 		policy.MaxSteps > 0 && (admission.MaxSteps <= 0 || admission.MaxSteps > policy.MaxSteps) {
 		return 0, errors.New("subagent settings exceed the verified root policy")

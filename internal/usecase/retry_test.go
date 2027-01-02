@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/config"
+	"github.com/RedKenrok/uio-coding-agent/internal/core"
 	"github.com/RedKenrok/uio-coding-agent/internal/models"
 	"github.com/RedKenrok/uio-coding-agent/internal/store"
 )
@@ -30,6 +31,27 @@ func TestRestrictRetryKeepsStricterLimits(t *testing.T) {
 	}
 	if catalog.Origins["limits.max_steps"].Kind != "retry" || catalog.Origins["limits.max_steps"].Detail != "earlier" {
 		t.Fatal(catalog.Origins["limits.max_steps"])
+	}
+	// A limit of the earlier attempt also applies when the current settings have none.
+	catalog = current()
+	catalog.Limits.MaxSteps, catalog.Limits.RunTimeout = 0, 0
+	if err := restrictRetry(&catalog, source(map[string]any{"limits.max_tokens": float64(0), "limits.timeout_seconds": float64(60), "sandbox.network": "on"}), config.Overrides{}); err != nil {
+		t.Fatal(err)
+	}
+	if catalog.Limits.MaxSteps != 5 || catalog.Limits.RunTimeout != 60 {
+		t.Fatalf("%+v", catalog.Limits)
+	}
+	// A built-in default of the earlier attempt does not come back, and a flag of the retry lifts a limit that the user chose.
+	for _, kind := range []string{"builtin", "flag"} {
+		catalog = current()
+		catalog.Limits.MaxSteps, catalog.Limits.RunTimeout = 0, 0
+		earlier := source(map[string]any{"limits.max_tokens": float64(0), "limits.timeout_seconds": float64(1800), "sandbox.network": "on"})
+		earlier.Message.LocalSettings.Origins = map[string]core.SettingOrigin{"limits.max_steps": {Kind: kind}, "limits.timeout_seconds": {Kind: kind}}
+		catalog.Mark("limits.max_steps", kind, "")
+		catalog.Mark("limits.timeout_seconds", kind, "")
+		if err := restrictRetry(&catalog, earlier, config.Overrides{}); err != nil || catalog.Limits.MaxSteps != 0 || catalog.Limits.RunTimeout != 0 {
+			t.Fatalf("%s: %+v %v", kind, catalog.Limits, err)
+		}
 	}
 	// Looser earlier limits do not loosen the current ones, and --network grants the network again.
 	catalog = current()

@@ -21,7 +21,7 @@ func TestGrammar(t *testing.T) {
 			t.Errorf("%q: %v", arguments, err)
 		}
 	}
-	bad := [][]string{{"fix", "the", "tests"}, {"clear", "the", "cache"}, {"status", "extra"}, {"name"}, {"-c", "a", "--new", "hello"}, {"--new", "--name", "a", "hello"}, {"--name"}, {"--max-steps", "0", "hello"}, {"--bogus", "hello"}, {"history", "--new"}, {"--version", "hello"}}
+	bad := [][]string{{"fix", "the", "tests"}, {"clear", "the", "cache"}, {"status", "extra"}, {"name"}, {"-c", "a", "--new", "hello"}, {"--new", "--name", "a", "hello"}, {"--name"}, {"--max-steps", "-1", "hello"}, {"--timeout", "soon", "hello"}, {"--bogus", "hello"}, {"history", "--new"}, {"--version", "hello"}}
 	for _, arguments := range bad {
 		if _, err := parse(arguments); err == nil {
 			t.Errorf("accepted %q", arguments)

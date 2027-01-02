@@ -140,7 +140,7 @@ func TestConcurrentEditsAndRollback(t *testing.T) {
 		t.Fatal(loaded, err)
 	}
 	old, _ := os.ReadFile(path)
-	bad := "0"
+	bad := "-1"
 	if err = Edit(path, "limits.max_steps", &bad, nil); err == nil {
 		t.Fatal("accepted invalid limit")
 	}

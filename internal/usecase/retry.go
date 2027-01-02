@@ -109,7 +109,7 @@ func retryRisks(source store.RetrySource) []string {
 	return risks
 }
 
-// restrictRetry keeps each restriction of the earlier attempt that is stricter than the current settings: no tools, fewer steps, a lower token cap, a shorter timeout and less network. Only a flag of the retry itself gives back tools or network. Extra access that a flag gave to the earlier attempt alone is not renewed, because the current settings do not hold it. The settings come from the stored snapshot, so a run whose snapshot lacks them cannot be retried safely.
+// restrictRetry keeps each restriction of the earlier attempt that is stricter than the current settings: no tools, fewer steps, a lower token cap, a shorter timeout and less network. A flag of the retry itself wins over the earlier restriction. A limit that was only the built-in default of its time restricted nothing on purpose, so it does not come back. Extra access that a flag gave to the earlier attempt alone is not renewed, because the current settings do not hold it. The settings come from the stored snapshot, so a run whose snapshot lacks them cannot be retried safely.
 func restrictRetry(catalog *models.Catalog, source store.RetrySource, overrides config.Overrides) error {
 	missing := errors.New("its settings are not stored, so uio cannot tell which restrictions it ran under; send the prompt again yourself")
 	local := source.Message.LocalSettings
@@ -128,16 +128,19 @@ func restrictRetry(catalog *models.Catalog, source store.RetrySource, overrides 
 		catalog.Tools.Enabled = false
 		mark("tools.enabled")
 	}
-	if source.MaxSteps > 0 && catalog.Limits.MaxSteps > source.MaxSteps {
+	keeps := func(key string, earlier, current int64) bool {
+		return local.Origins[key].Kind != "builtin" && !chosen(key) && stricter(earlier, current)
+	}
+	if keeps("limits.max_steps", int64(source.MaxSteps), int64(catalog.Limits.MaxSteps)) {
 		catalog.Limits.MaxSteps = source.MaxSteps
 		mark("limits.max_steps")
 	}
-	if limit := int64(tokens); limit > 0 && (catalog.Limits.TokenBudget == 0 || catalog.Limits.TokenBudget > limit) {
-		catalog.Limits.TokenBudget = limit
+	if keeps("limits.max_tokens", int64(tokens), catalog.Limits.TokenBudget) {
+		catalog.Limits.TokenBudget = int64(tokens)
 		mark("limits.max_tokens")
 	}
-	if limit := int(timeout); limit > 0 && catalog.Limits.RunTimeout > limit {
-		catalog.Limits.RunTimeout = limit
+	if keeps("limits.timeout_seconds", int64(timeout), int64(catalog.Limits.RunTimeout)) {
+		catalog.Limits.RunTimeout = int(timeout)
 		mark("limits.timeout_seconds")
 	}
 	// The modes are ordered from no network to the whole network, so a lower position is stricter.

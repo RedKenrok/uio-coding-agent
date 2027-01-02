@@ -56,7 +56,7 @@ func TestOutputFolder(t *testing.T) {
 	if err = Remove(other); err != nil {
 		t.Fatal(err)
 	}
-	if leftovers := Leftovers(data, []string{space.project}, time.Hour, time.Now()); !slices.Contains(leftovers, otherPath) {
+	if leftovers := Leftovers(data, []string{space.project}, nil, time.Now()); !slices.Contains(leftovers, otherPath) {
 		t.Fatal("cleanup does not find the link", otherPath, leftovers)
 	}
 }

@@ -49,7 +49,7 @@ func TestSubagentInspectionParent(t *testing.T) {
 		t.Fatal(own, err)
 	}
 	budget, err := store.CurrentBudget(ctx, *own)
-	if err != nil || budget.StepsLeft != steps || budget.TokenLimit == nil || *budget.TokenLimit != tokens || budget.ChildBudget != nil {
+	if err != nil || budget.StepsLeft == nil || *budget.StepsLeft != steps || budget.TokenLimit == nil || *budget.TokenLimit != tokens || budget.ChildBudget != nil {
 		t.Fatal(budget, err)
 	}
 	if _, err = store.Scoped(ctx, parent.Conversation, own.Scope); !errors.Is(err, ErrNotFound) {
