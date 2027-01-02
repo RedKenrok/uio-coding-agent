@@ -325,7 +325,7 @@ func TestStructuredOutputField(t *testing.T) {
 	}
 }
 
-// TestHiddenOutputIsReported protects long thinking and long tool input from the stall limit: each of their deltas is reported as output, without text to show, while a ping is not.
+// TestHiddenOutputIsReported protects long thinking and long tool input from the idle limit: each of their deltas is reported as output, without text to show, while a ping is not.
 func TestHiddenOutputIsReported(t *testing.T) {
 	var reported []string
 	stream := "data: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n" +
