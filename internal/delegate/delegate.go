@@ -32,11 +32,13 @@ const (
 	BoundSchemaVariable = "UIO_DELEGATE_SCHEMA_FD"
 	// BoundFilesVariable holds a comma-separated list of inherited descriptor numbers matching promptReferences order.
 	BoundFilesVariable = "UIO_DELEGATE_FILE_FDS"
+	// BoundReachVariable holds the folders that the sandboxed caller can change, as a JSON array. The project of the started uio must lie in one of them.
+	BoundReachVariable = "UIO_DELEGATE_REACH"
 )
 
 // IsInternalVariable reports whether name is a delegation transport variable that must not be forwarded from untrusted callers.
 func IsInternalVariable(name string) bool {
-	return name == Variable || name == BoundMarkerVariable || name == BoundDirVariable || name == BoundSchemaVariable || name == BoundFilesVariable
+	return name == Variable || name == BoundMarkerVariable || name == BoundDirVariable || name == BoundSchemaVariable || name == BoundFilesVariable || name == BoundReachVariable
 }
 
 // Version is the version of the delegation request. The uio inside the sandbox can be another build than the run's own, for example one a project installed, so the supervisor refuses a request of another version instead of misreading it.

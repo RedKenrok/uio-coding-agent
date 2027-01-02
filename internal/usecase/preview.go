@@ -117,6 +117,12 @@ func PreviewPrompt(ctx context.Context, dependencies Dependencies, request Previ
 	if conversation.WorkDir != "" {
 		workDirectory = conversation.WorkDir
 	}
+	if err = checkReach(dependencies, workDirectory); err != nil {
+		return err
+	}
+	if err = checkPinned(dependencies, conversation, catalog.Sandbox.WritePaths); err != nil {
+		return err
+	}
 	projectRoot := workDirectory
 	if resolvedRoot, rootErr := sandbox.ProjectRoot(workDirectory); rootErr == nil && resolvedRoot != "" {
 		projectRoot = resolvedRoot

@@ -22,6 +22,7 @@ import (
 	"github.com/RedKenrok/uio-coding-agent/internal/output"
 	"github.com/RedKenrok/uio-coding-agent/internal/projection"
 	"github.com/RedKenrok/uio-coding-agent/internal/prompt"
+	"github.com/RedKenrok/uio-coding-agent/internal/sandbox"
 	"github.com/RedKenrok/uio-coding-agent/internal/schema"
 	"github.com/RedKenrok/uio-coding-agent/internal/session"
 	"github.com/RedKenrok/uio-coding-agent/internal/snapshot"
@@ -60,6 +61,10 @@ func prepareTurn(ctx context.Context, dependencies Dependencies, request PromptR
 	conversation, parent := request.Conversation, dependencies.Parent
 	currentDirectory, err := os.Getwd()
 	if err != nil {
+		return turn{}, exitcode.With(core.ExitFailure, err)
+	}
+	// A shell names its folder by the links it went through. The conversation keeps the folder itself, so a link on the way to it later means that the folder was replaced.
+	if currentDirectory, err = filepath.EvalSymlinks(currentDirectory); err != nil {
 		return turn{}, exitcode.With(core.ExitFailure, err)
 	}
 	prepared, err := prepareRun(ctx, dependencies, request.Overrides, conversation, run)
@@ -104,6 +109,12 @@ func prepareTurn(ctx context.Context, dependencies Dependencies, request PromptR
 	}
 	if request.Retry != nil {
 		currentTurn.message.RetryOf = request.Retry.source.RunID
+	}
+	if err = checkReach(dependencies, valueOr(conversation.WorkDir, currentDirectory)); err != nil {
+		return turn{}, err
+	}
+	if err = checkPinned(dependencies, conversation, catalog.Sandbox.WritePaths); err != nil {
+		return turn{}, err
 	}
 	if conversation.WorkDir == "" {
 		err = currentTurn.discover(ctx, dependencies, request.Trust)
@@ -156,6 +167,9 @@ func (currentTurn *turn) discover(ctx context.Context, dependencies Dependencies
 	catalog, currentDirectory := currentTurn.catalog, currentTurn.message.Cwd
 	if catalog.Discovery == nil {
 		return exitcode.With(core.ExitFailure, errors.New("instruction path selection is missing"))
+	}
+	if err := checkLocated(dependencies, *catalog.Discovery); err != nil {
+		return err
 	}
 	discoveryDone := measure.Begin(ctx, "discovery")
 	discovered, err := session.DiscoverSelected(currentDirectory, *catalog.Discovery, filepath.Dir(catalog.Path), catalog.Tools.Enabled, catalog.Limits.Instructions, catalog.Limits.Skills, catalog.Hints(), catalog.Sandbox.Hidden())
@@ -230,6 +244,9 @@ func (currentTurn *turn) discoverGrantedTools(ctx context.Context, dependencies 
 	if err != nil {
 		return exitcode.With(core.ExitFailure, err)
 	}
+	if err = checkLocated(dependencies, paths); err != nil {
+		return err
+	}
 	catalog := currentTurn.catalog
 	discovered, err := session.DiscoverSelected(workingDirectory, paths, filepath.Dir(catalog.Path), true, catalog.Limits.Instructions, catalog.Limits.Skills, catalog.Hints(), catalog.Sandbox.Hidden())
 	if err != nil {
@@ -249,6 +266,58 @@ func (currentTurn *turn) discoverGrantedTools(ctx context.Context, dependencies 
 		}
 	}
 	return nil
+}
+
+// checkReach refuses a folder whose project lies outside what the sandboxed command that started this process can change. The folder of a subagent was allowed when it started, but a command can put a link in its place since then, and uio runs outside the sandbox and would follow it.
+func checkReach(dependencies Dependencies, directory string) error {
+	if dependencies.Reach == nil {
+		return nil
+	}
+	// A missing folder is reported later, with advice on what to do.
+	if root, err := sandbox.ProjectRoot(directory); err == nil && !sandbox.Inside(root, dependencies.Reach) {
+		return outsideReach(directory, root)
+	}
+	return nil
+}
+
+// checkLocated is checkReach for the project that discovery found. Instructions and project skills are read only when they lie in that resolved folder, so a link that appears later cannot add a file of another project.
+func checkLocated(dependencies Dependencies, paths discovery.Paths) error {
+	if dependencies.Reach == nil || sandbox.Inside(paths.Boundary, dependencies.Reach) {
+		return nil
+	}
+	return outsideReach(paths.Start, paths.Boundary)
+}
+
+// outsideReach is the refusal of a project that the commands of the run cannot change.
+func outsideReach(directory, root string) error {
+	return exitcode.With(core.ExitRefused, fmt.Errorf("working directory %s belongs to %s, which this run's commands cannot change; %s", directory, root, AgentRestart))
+}
+
+// OtherProjects lists the project folders of all stored conversations, where commands could have placed links. Without the list nothing can be said about a link, so a failure counts every folder as one of them.
+func OtherProjects(dependencies Dependencies) func() []string {
+	return func() []string {
+		directories, err := dependencies.Store.WorkDirectories(context.Background())
+		if err != nil {
+			return []string{string(filepath.Separator)}
+		}
+		return sandbox.ProjectRoots(directories)
+	}
+}
+
+// checkPinned refuses the stored folder of a conversation when it passes through a link that commands can change, in a project or in one of the writePaths of the settings. A command could have moved the folder aside and put the link there, so the prompt would work in another project.
+func checkPinned(dependencies Dependencies, conversation store.Conversation, writePaths []string) error {
+	if conversation.WorkDir == "" {
+		return nil
+	}
+	link := sandbox.ChangeableLink(conversation.WorkDir, func() []string { return append(OtherProjects(dependencies)(), expandAll(writePaths)...) })
+	if link == "" {
+		return nil
+	}
+	advice := "go to the folder it should work in and move it there with uio fork --here, or start a new one with uio --new"
+	if dependencies.Parent != nil {
+		advice = AgentRestart
+	}
+	return exitcode.With(core.ExitRefused, fmt.Errorf("working directory %s passes through the link %s, which commands can change; %s", conversation.WorkDir, link, advice))
 }
 
 // continueIn checks that a continued conversation's pinned directory still exists and is trusted. An agent continues a subagent, which it cannot clear, so it only gets a note when it is elsewhere and its advice is to start another one.
@@ -304,6 +373,7 @@ func trustDirectory(ctx context.Context, dependencies Dependencies, trust bool, 
 		Discovery:    discovered,
 		Loosened:     append(loaded.LoosenedSandbox(), loaded.ProjectChecks()...),
 		Sandboxed:    loaded.Sandbox.Enabled,
+		Delegated:    dependencies.Reach != nil,
 	}
 	if err := confirm(ctx, dependencies.Store, dependencies.Presentation, request, trust); err != nil {
 		if ctx.Err() != nil {

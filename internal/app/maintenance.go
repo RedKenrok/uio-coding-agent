@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/RedKenrok/uio-coding-agent/internal/cli"
@@ -135,7 +136,10 @@ func handleMaintenance(invocation *invocation) error {
 	case "fork":
 		workDirectory := ""
 		if options.Here {
-			workDirectory, err = os.Getwd()
+			if workDirectory, err = os.Getwd(); err == nil {
+				// The fork keeps the folder itself, like a new conversation.
+				workDirectory, err = filepath.EvalSymlinks(workDirectory)
+			}
 			if err != nil {
 				return exitcode.With(core.ExitFailure, err)
 			}

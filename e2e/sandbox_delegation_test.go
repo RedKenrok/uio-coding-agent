@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -50,6 +51,116 @@ func TestSubagentFromSandboxedCommand(t *testing.T) {
 		t.Fatal("the piped input did not reach the subagent")
 	}
 	assertTreeFinished(fixture)
+}
+
+// TestSubagentFolderCannotBecomeALink protects the folders outside the project: a sandboxed command can move the folder of a subagent and put a link in its place. Continuing the subagent would then open the folder that the link leads to, because uio runs outside the sandbox. The other folder is trusted here, so trust does not stop it. A sandboxed command cannot grant trust either.
+func TestSubagentFolderCannotBecomeALink(t *testing.T) {
+	fixture := setup(t)
+	outside := filepath.Join(filepath.Dir(fixture.workingDirectory), "victim")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	project := fixture.workingDirectory
+	fixture.workingDirectory = outside
+	fixture.run(0, "--trust", "hello")
+	fixture.workingDirectory = project
+	command := fmt.Sprintf("mkdir sub; (cd sub && %[1]q --name helper 'investigate'); echo \"started $?\"; (cd sub && %[1]q --name helper 'more'); echo \"continued $?\"; %[1]q --trust --name other 'investigate'; echo \"trust $?\"; %[1]q --output %[3]q --name writer 'investigate'; echo \"output $?\"; mv sub old; ln -s %[2]q sub; %[1]q --name helper --dry-run 'again'; echo \"preview $?\"; %[1]q --name helper 'again'; echo \"replaced $?\"", binary, outside, filepath.Join(outside, "answer.txt"))
+	fakeProvider := delegateRecorder(t, command)
+	fakeProvider.childCommand = "echo escaped > escaped.txt"
+	fakeProvider.configure(fixture, "[sandbox]\nenabled = true\n")
+	fixture.runReal(0, "--new", "--trust", "root task")
+	result := toolOutput(fixture)
+	if strings.Contains(result, "the shell sandbox is on, but") {
+		t.Skip(result)
+	}
+	for _, want := range []string{"started 0", "continued 0", "--trust is not available", "trust 5", "--output is not available", "output 5", "preview 5", "cannot change", "replaced 5"} {
+		if !strings.Contains(result, want) {
+			t.Errorf("tool output lacks %q:\n%s", want, result)
+		}
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) > 0 {
+		t.Error("a sandboxed command wrote outside the project:", entries, err)
+	}
+	assertTreeFinished(fixture)
+}
+
+// TestConversationFolderCannotBecomeALink protects a person who continues a conversation: a command can move the folder it works in and put a link to another trusted project there, and the next prompt must not work in that project.
+func TestConversationFolderCannotBecomeALink(t *testing.T) {
+	fixture := setup(t)
+	project := fixture.workingDirectory
+	outside := filepath.Join(filepath.Dir(project), "victim")
+	for _, folder := range []string{outside, filepath.Join(project, "sub")} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if output, err := exec.Command("git", "-C", project, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatal(err, string(output))
+	}
+	fixture.workingDirectory = outside
+	fixture.run(0, "--trust", "hello")
+	fixture.workingDirectory = filepath.Join(project, "sub")
+	delegateRecorder(t, fmt.Sprintf("echo x > written.txt; cd .. && mv sub old && ln -s %q sub", outside)).configure(fixture, "[sandbox]\nenabled = true\n")
+	fixture.runReal(0, "--trust", "--name", "person", "first")
+	if result := toolOutput(fixture); strings.Contains(result, "the shell sandbox is on, but") {
+		t.Skip(result)
+	}
+	fixture.workingDirectory = project
+	if _, stderr := fixture.runReal(5, "-c", "person", "again"); !strings.Contains(stderr, "which commands can change") {
+		t.Error(stderr)
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) > 0 {
+		t.Error("the continued conversation wrote in the other project:", entries, err)
+	}
+}
+
+// TestConversationFolderInWritablePath protects a conversation in a folder below sandbox.write_paths, outside Git: a command of another project can put a link there, and the conversation must not continue through it.
+func TestConversationFolderInWritablePath(t *testing.T) {
+	fixture := setup(t)
+	parent := filepath.Dir(fixture.workingDirectory)
+	work, outside := filepath.Join(parent, "work"), filepath.Join(parent, "victim")
+	for _, folder := range []string{outside, filepath.Join(work, "a")} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	delegateRecorder(t, "true").configure(fixture, fmt.Sprintf("[sandbox]\nenabled = true\nwrite_paths = [%q]\n", work))
+	fixture.workingDirectory = filepath.Join(work, "a")
+	fixture.runReal(0, "--trust", "--name", "person", "first")
+	if err := os.Rename(filepath.Join(work, "a"), filepath.Join(work, "old")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(work, "a")); err != nil {
+		t.Fatal(err)
+	}
+	fixture.workingDirectory = outside
+	if _, stderr := fixture.runReal(5, "--trust", "-c", "person", "again"); !strings.Contains(stderr, "which commands can change") {
+		t.Error(stderr)
+	}
+}
+
+// TestConversationStartedThroughALink protects people whose shell went through a link inside a repository: the conversation keeps the folder itself, so the next prompt works.
+func TestConversationStartedThroughALink(t *testing.T) {
+	fixture := setup(t)
+	project := fixture.workingDirectory
+	if err := os.MkdirAll(filepath.Join(project, "libraries"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(project, "packages")
+	if err := os.Symlink("libraries", link); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := exec.Command("git", "-C", project, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatal(err, string(output))
+	}
+	for _, prompt := range []string{"first", "again"} {
+		command := fixture.command("--trust", prompt)
+		command.Dir = link
+		command.Env = append(command.Env, "PWD="+link)
+		if output, err := command.CombinedOutput(); err != nil {
+			t.Fatal(prompt, err, string(output))
+		}
+	}
 }
 
 // TestSubagentKeepsTheRootSettingsFile protects the sandbox of a subagent. A sandboxed command may write in any folder of the project, so it can put a settings file that turns the sandbox off in a subfolder and start a subagent there. The subagent runs outside the sandbox, so if it read that file instead of its root conversation's, its commands would run unsandboxed.

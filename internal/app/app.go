@@ -58,7 +58,7 @@ type invocation struct {
 
 // dependencies hands a use case what this invocation has opened.
 func (invocation *invocation) dependencies() usecase.Dependencies {
-	dependencies := usecase.Dependencies{Store: invocation.store, Catalog: invocation.catalog, Presentation: invocation.presentation, Parent: invocation.parent, DataDirectory: invocation.dataDirectory, Pause: invocation.pause, JSON: invocation.options.JSON, Stream: invocation.presentation.Stream(), FakeProvider: fakeProvider}
+	dependencies := usecase.Dependencies{Store: invocation.store, Catalog: invocation.catalog, Presentation: invocation.presentation, Parent: invocation.parent, Reach: delegatedInputs.reach, DataDirectory: invocation.dataDirectory, Pause: invocation.pause, JSON: invocation.options.JSON, Stream: invocation.presentation.Stream(), FakeProvider: fakeProvider}
 	withTestHooks(&dependencies)
 	return dependencies
 }

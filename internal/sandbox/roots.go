@@ -107,7 +107,7 @@ func privateFolders(options Options) []string {
 
 // skillFolders is the folder of global skills below the settings folder, resolved, or nothing when it does not exist. The model reads global skills by path, so this part of the settings folder stays readable.
 func skillFolders(options Options) []string {
-	if options.SettingsDirectory == "" {
+	if options.SettingsDirectory == "" || options.withoutSkills {
 		return nil
 	}
 	resolved, err := filepath.EvalSymlinks(filepath.Join(options.SettingsDirectory, "skills"))

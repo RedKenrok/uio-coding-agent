@@ -173,7 +173,10 @@ func Describe(enabled bool, options Options) State {
 		status := Check()
 		// Build refuses the same roots, so a person sees the reason before a run fails on it.
 		if root, err := ProjectRoot(options.WorkingDirectory); status.Problem == "" && err == nil {
-			if err = checkRoot(root, options); err != nil {
+			if err = checkRoot(root, options); err == nil {
+				_, _, err = extraPaths([]string{root}, options)
+			}
+			if err != nil {
 				status.Problem = err.Error()
 			} else {
 				facts := readGitFacts([]string{root})
@@ -247,6 +250,12 @@ type Options struct {
 	// ReadPaths and WritePaths are the user's extra paths, absolute, from sandbox.read_paths and sandbox.write_paths.
 	ReadPaths  []string
 	WritePaths []string
+	// Reach are the folders that the project must lie in, for a uio that a sandboxed command started: what that command could change itself. Nil allows any project.
+	Reach []string
+	// OtherProjects lists the project folders of stored conversations. Their commands could have placed a link on the way to a path of this policy. Nil checks only the folders of this run.
+	OtherProjects func() []string
+	// withoutSkills leaves the global skills out of reach, which Build sets when commands could have changed the way to them.
+	withoutSkills bool
 	// Hidden are the files commands may not read or change, from sandbox.hidden_files and sandbox.builtin_hidden_files.
 	Hidden Hidden
 	// ProtectedPatterns add files and folders that commands may not change, from sandbox.protected_paths. EditablePatterns let commands change files that uio protects by default, from sandbox.editable_paths.
@@ -294,6 +303,10 @@ func Build(options Options) (Policy, error) {
 	if err = checkRoot(root, options); err != nil {
 		return Policy{}, err
 	}
+	// The command that started this uio can replace a folder by a link at any moment, so the check is on the resolved root that the policy uses.
+	if options.Reach != nil && !Inside(root, options.Reach) {
+		return Policy{}, &RootError{"the project folder " + root + " is outside the folders that the run which started this subagent can change"}
+	}
 	project := ProjectFolder(options.DataDirectory, root)
 	policy := Policy{Root: root, Home: filepath.Join(project, "home"), Temporary: filepath.Join(project, "tmp", options.Run), SystemTemporary: "uio-" + filepath.Base(project)}
 	for _, folder := range []string{policy.Home, policy.Temporary} {
@@ -301,11 +314,16 @@ func Build(options Options) (Policy, error) {
 			return Policy{}, err
 		}
 	}
-	if policy.Home, err = filepath.EvalSymlinks(policy.Home); err != nil {
-		return Policy{}, err
-	}
-	if policy.Temporary, err = filepath.EvalSymlinks(policy.Temporary); err != nil {
-		return Policy{}, err
+	for _, folder := range []*string{&policy.Home, &policy.Temporary} {
+		// Commands write in these folders, so a link in the place of one was not made by uio, and following it would open what it leads to.
+		if information, err := os.Lstat(*folder); err != nil {
+			return Policy{}, err
+		} else if !information.IsDir() {
+			return Policy{}, fmt.Errorf("%s is a link instead of a folder; remove it and try again", *folder)
+		}
+		if *folder, err = filepath.EvalSymlinks(*folder); err != nil {
+			return Policy{}, err
+		}
 	}
 	policy.Network = options.Network
 	if policy.Network == NetworkProxy {
@@ -319,18 +337,29 @@ func Build(options Options) (Policy, error) {
 	policy.WriteRoots = []string{root, policy.Home, policy.Temporary}
 	policy.Hidden, policy.HiddenRoots = options.Hidden, []string{root}
 	// A rule for a path that does not exist would let commands create it, so it is skipped.
-	for _, path := range options.WritePaths {
-		if resolved, err := filepath.EvalSymlinks(path); err == nil && !slices.Contains(policy.WriteRoots, resolved) {
+	extra, places, err := extraPaths(policy.WriteRoots, options)
+	if err != nil {
+		return Policy{}, err
+	}
+	options.withoutSkills = extra.withoutSkills
+	for _, resolved := range extra.write {
+		if !slices.Contains(policy.WriteRoots, resolved) {
 			policy.WriteRoots = append(policy.WriteRoots, resolved)
 			policy.HiddenRoots = append(policy.HiddenRoots, resolved)
 		}
 	}
 	home, _ := os.UserHomeDir()
-	readable := append(collectReadablePaths(home, options.Executable, options.LinkDirectory, options.ReadPaths), options.Output)
+	readable := append(collectReadablePaths(home, options.Executable, options.LinkDirectory, extra.read), options.Output)
 	for _, path := range readable {
-		if resolved, err := filepath.EvalSymlinks(path); err == nil && path != "" && !slices.Contains(policy.ReadRoots, resolved) {
-			policy.ReadRoots = append(policy.ReadRoots, resolved)
+		resolved, links, err := followLinks(path)
+		if err != nil || slices.Contains(policy.ReadRoots, resolved) {
+			continue
 		}
+		// A toolchain folder that commands could have replaced by a link is left out. The link to uio itself is kept, because commands need it and whoever changes it decides what the user runs anyway.
+		if path != options.Executable && places.link(links) != "" {
+			continue
+		}
+		policy.ReadRoots = append(policy.ReadRoots, resolved)
 	}
 	for _, writableRoot := range policy.WriteRoots {
 		if writableRoot == policy.Home || writableRoot == policy.Temporary {
@@ -360,7 +389,7 @@ func Build(options Options) (Policy, error) {
 	policy.ProtectedPatterns = options.ProtectedPatterns
 	roots, hidden, editable := policy.HiddenRoots, policy.Hidden, Hidden{Patterns: options.EditablePatterns}
 	policy.found = sync.OnceValue(func() discovery { return discover(roots, hidden) })
-	readableParts := readableInside(roots, options.ReadPaths)
+	readableParts := readableInside(roots, extra.read)
 	policy.credentials = sync.OnceValue(func() []string {
 		return UntrackedCredentials(roots, policy.found().credentials, readableParts)
 	})

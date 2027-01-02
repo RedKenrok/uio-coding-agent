@@ -159,7 +159,16 @@ func handleStatus(invocation *invocation, conversation store.Conversation) error
 func (invocation *invocation) sandboxState() sandbox.State {
 	settings := invocation.catalog.Sandbox
 	workDirectory, _ := os.Getwd()
-	return sandbox.Describe(settings.Enabled && invocation.catalog.Tools.Enabled, settings.Options(workDirectory, invocation.dataDirectory))
+	return sandbox.Describe(settings.Enabled && invocation.catalog.Tools.Enabled, invocation.sandboxOptions(settings, workDirectory))
+}
+
+// sandboxOptions are the options that a prompt in workDirectory builds its sandbox from, as far as Describe looks at them.
+func (invocation *invocation) sandboxOptions(settings config.SandboxSettings, workDirectory string) sandbox.Options {
+	options := settings.Options(workDirectory, invocation.dataDirectory)
+	if invocation.store != nil {
+		options.OtherProjects = usecase.OtherProjects(invocation.dependencies())
+	}
+	return options
 }
 
 // conversationSandbox describes the shell sandbox that the next prompt of conversation gets.
@@ -172,7 +181,7 @@ func (invocation *invocation) conversationSandbox(conversation store.Conversatio
 				loadErr = loaded.ResolveSettings(snapshot.StartValues(), config.Overrides{})
 			}
 			if loadErr == nil {
-				return sandbox.Describe(loaded.Sandbox.Enabled && loaded.Tools.Enabled, loaded.Sandbox.Options(conversation.WorkDir, invocation.dataDirectory))
+				return sandbox.Describe(loaded.Sandbox.Enabled && loaded.Tools.Enabled, invocation.sandboxOptions(loaded.Sandbox, conversation.WorkDir))
 			}
 		}
 	}
